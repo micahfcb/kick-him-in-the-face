@@ -12,7 +12,9 @@ test("country browsing reaches every saved team exactly once", () => {
     countryGroups.flat().sort((a, b) => a - b),
     teams.map((_, i) => i),
   );
-  assert.equal(places[countryGroups[0][0]].city, "Houston");
+  assert.equal(places[countryGroups[0][0]].city, "Seattle");
+  assert.equal(teams[0].code, "HOU");
+  assert.notEqual(teamOrder[0], 0);
   for (const indexes of countryGroups) {
     const first = places[indexes[0]];
     assert.ok(first.region && first.country);
@@ -87,4 +89,49 @@ test("one carousel wraps, visits each city and reverses rapid alternating steps"
     assert.equal(stepTeam(stepTeam(id, 1), -1), id);
     assert.equal(stepTeam(stepTeam(id, -1), 1), id);
   }
+});
+
+test("geographic loop keeps nearby cities and sensible continental crossings together", () => {
+  const next = (code: string) =>
+    teams[
+      stepTeam(
+        teams.findIndex((t) => t.code === code),
+        1,
+      )
+    ].code;
+  for (const [from, to] of [
+    ["DAL", "HOU"],
+    ["HOU", "MIA"],
+    ["NYC", "TOR"],
+    ["GDL", "MEX"],
+    ["BUE", "MVD"],
+    ["BCN", "MRS"],
+    ["MAN", "LIV"],
+    ["BOM", "CCU"],
+    ["OSA", "TYO"],
+    ["SYD", "SEA"],
+  ]) {
+    assert.equal(next(from), to, `${from} → ${to}`);
+  }
+  for (const id of teamOrder) {
+    assert.equal(stepTeam(id, teams.length * 3), id);
+    assert.equal(stepTeam(id, -teams.length * 3), id);
+  }
+});
+
+test("geographic loop reduces total flights including the Pacific seam", () => {
+  const radians = Math.PI / 180;
+  let distance = 0;
+  for (const id of teamOrder) {
+    const a = places[id],
+      b = places[stepTeam(id, 1)];
+    const h =
+      Math.sin(((b.lat - a.lat) * radians) / 2) ** 2 +
+      Math.cos(a.lat * radians) *
+        Math.cos(b.lat * radians) *
+        Math.sin(((b.lon - a.lon) * radians) / 2) ** 2;
+    distance += 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  // Previous roster-within-region order: 111,118 km, including Sydney → Houston.
+  assert.ok(distance < 90000, `route length ${Math.round(distance)} km`);
 });

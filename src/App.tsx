@@ -94,7 +94,21 @@ function Icon({ name }: { name: string }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {name === "play" ? (
+      {name === "bolt" ? (
+        <path
+          d="m13 2-9 12h7l-1 8L21 9h-8z"
+          fill="currentColor"
+          stroke="none"
+        />
+      ) : name === "switch" ? (
+        <path d="M21 4v6h-6M20.5 10a8.5 8.5 0 1 0-1.5 7" />
+      ) : name === "fast" ? (
+        <path
+          d="m4 5 8 7-8 7zm9 0 8 7-8 7z"
+          fill="currentColor"
+          stroke="none"
+        />
+      ) : name === "play" ? (
         <path fill="currentColor" stroke="none" d="m7 3 15 9-15 9z" />
       ) : name === "pause" ? (
         <>
@@ -798,11 +812,6 @@ export function App() {
                 {city.flag} {city.name}
               </strong>
               <span className="country">{city.country}</span>
-              {activePowers.length > 0 && (
-                <span className="active-power city-power" role="status">
-                  {activePowers.join(" · ")}
-                </span>
-              )}
             </div>
             <button
               className="icon-button pause-button"
@@ -879,14 +888,15 @@ export function App() {
                     update((n) => n + 1);
                   }}
                 >
-                  Switch player ↻
+                  Switch player <Icon name="switch" />
                 </button>
                 <button
                   id="watch-speed"
                   aria-pressed={fastWatch}
                   onClick={() => setFastWatch(!fastWatch)}
                 >
-                  {fastWatch ? "Normal speed ▶" : "Fast forward »"}
+                  {fastWatch ? "Normal speed" : "Fast forward"}
+                  <Icon name={fastWatch ? "play" : "fast"} />
                 </button>
               </section>
             )}
@@ -974,7 +984,9 @@ export function App() {
                   onClick={() => openSheet("powers")}
                   aria-label={`Powers. ${me.energy} energy. ${powerReady ? "Power ready" : "Collect gifts or hit rivals to charge"}`}
                 >
-                  <span aria-hidden="true">ϟ</span>
+                  <span aria-hidden="true">
+                    <Icon name="bolt" />
+                  </span>
                   <b>{me.energy}</b>
                 </button>
                 <span className="control-label">
@@ -1259,7 +1271,10 @@ export function App() {
           ) : sheet === "powers" ? (
             <>
               <p className="power-summary" role="status">
-                <strong>{me.energy} ϟ</strong>
+                <strong>
+                  {me.energy}
+                  <Icon name="bolt" />
+                </strong>
                 <span>
                   {powerPreview ||
                     (me.energy
@@ -1312,7 +1327,10 @@ export function App() {
                     >
                       <PowerIcon name={p.id} />
                       <b>{label[p.id] || p.name}</b>
-                      <strong>{p.cost} ϟ</strong>
+                      <strong>
+                        {p.cost}
+                        <Icon name="bolt" />
+                      </strong>
                       {!block && (
                         <small
                           className="power-availability"

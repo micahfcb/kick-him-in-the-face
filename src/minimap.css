@@ -34,16 +34,6 @@
     left: max(10px, var(--game-safe-left));
   }
 }
-@container game (orientation: landscape) and (max-width: 960px) {
-  .game-screen:has(.city-power) .field-map {
-    top: min(124px, calc(calc(100 * var(--game-dvh)) - 228px));
-    width: clamp(
-      64px,
-      min(calc(17 * var(--game-dvh)), calc(100 * var(--game-dvh)) - 292px),
-      115px
-    );
-  }
-}
 @container game (orientation: landscape) and (max-height: 315px) {
   .game-screen .field-map {
     left: 144px;

@@ -6,7 +6,7 @@ A three-city football survival cup for phones and tablets. One player, 15 bots, 
 
 Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
 
-Swipe the globe or jersey to browse 60 teams from 33 football countries. The arrows and the left and right keys follow the same order. Cities in each country stay together. For example, after Houston comes New York, then Los Angeles. Gold marks the country, and the dot on the close-up map shows the city. Use **Find a city** to jump straight to a team.
+Swipe the globe or jersey to browse 60 teams from 33 football countries. The arrows and the left and right keys follow the same order. Follow a geographic loop that keeps each country's cities together. Houston is the default. From there, go left to Dallas or right to Miami. Gold marks the country, and the dot on the close-up map shows the city. Use **Find a city** to jump straight to a team.
 
 Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
 

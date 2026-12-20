@@ -98,9 +98,48 @@ export const places = teams.map((team) => {
     country: team.country === "USA" ? "United States" : team.country,
   };
 });
-export const countryGroups = Object.values(regions)
-  .flat()
-  .map((iso) => places.flatMap((p, i) => (p.iso === iso ? [i] : [])));
+// A geographic loop, west to east across the world, with each country kept together.
+// Country blocks and their entry/exit cities balance nearby stops with ocean crossings.
+// Enter the US on the Pacific coast. Around Houston, right goes east and left goes west.
+// Team codes are explicit: roster positions remain stable for saved selections.
+const countryRoutes = [
+  ["SEA", "LAX", "DAL", "HOU", "MIA", "ATL", "CHI", "NYC"],
+  ["TOR", "VAN"],
+  ["GDL", "MEX"],
+  ["BOG"],
+  ["UIO"],
+  ["LIM"],
+  ["SCL"],
+  ["BUE"],
+  ["MVD"],
+  ["SAN", "SAO", "RIO"],
+  ["CPT", "JNB"],
+  ["LOS"],
+  ["ACC"],
+  ["DKR"],
+  ["RAK", "CAS"],
+  ["LIS", "OPO"],
+  ["SEV", "MAD", "VLC", "BCN"],
+  ["MRS", "PAR"],
+  ["LON", "MAN", "LIV"],
+  ["GLA"],
+  ["AMS"],
+  ["BRU"],
+  ["DOR", "BER", "MUN"],
+  ["MIL", "TRN", "ROM", "NAP"],
+  ["ATH"],
+  ["IST"],
+  ["CAI"],
+  ["RUH"],
+  ["DOH"],
+  ["BOM", "CCU"],
+  ["SEL"],
+  ["OSA", "TYO"],
+  ["SYD"],
+];
+export const countryGroups = countryRoutes.map((codes) =>
+  codes.map((code) => teams.findIndex((team) => team.code === code)),
+);
 
 /** Stable browsing order; saved team IDs always remain the original roster IDs. */
 export const teamOrder = countryGroups.flat();

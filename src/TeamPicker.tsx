@@ -28,6 +28,25 @@ const aliases: Record<string, string> = {
   BRA: "brasil",
   DEU: "germany deutschland",
 };
+const cityAliases: Record<string, string> = {
+  MUN: "munchen",
+  BOM: "bombay",
+  CCU: "calcutta",
+};
+const searchTerms = teams.map((t, i) => {
+  const p = places[i];
+  return normalize(
+    [
+      t.name,
+      t.country,
+      p.country,
+      p.city,
+      aliases[p.iso],
+      cityAliases[t.code],
+    ].join(" "),
+  );
+});
+
 function Chevron({ direction = 1 }: { direction?: number }) {
   return (
     <svg
@@ -164,13 +183,7 @@ export function TeamPicker({
     };
   });
   const needle = normalize(query);
-  const results = teams.flatMap((t, i) =>
-    normalize(
-      `${t.name} ${t.country} ${places[i].country} ${places[i].city} ${aliases[places[i].iso] ?? ""} ${t.code === "MUN" ? "munchen" : t.code === "BOM" ? "bombay" : t.code === "CCU" ? "calcutta" : ""}`,
-    ).includes(needle)
-      ? [i]
-      : [],
-  );
+  const results = teamOrder.filter((i) => searchTerms[i].includes(needle));
   return (
     <main className="atlas-screen screen" aria-label="Choose your city">
       <header className="atlas-heading">
@@ -193,6 +206,18 @@ export function TeamPicker({
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
           </select>
+          <svg
+            className="atlas-select-chevron"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </label>
         <button
           aria-label="Find a city"
@@ -256,9 +281,6 @@ export function TeamPicker({
                 <span aria-hidden="true">{teams[team].flag}</span>{" "}
                 {place.country}
               </p>
-              <span className="atlas-position">
-                Team {teamOrder.indexOf(team) + 1} of {teamOrder.length}
-              </span>
             </div>
             <button
               className="atlas-icon"
