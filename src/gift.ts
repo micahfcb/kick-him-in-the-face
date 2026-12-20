@@ -1,20 +1,25 @@
 import * as T from "three";
+import { cel } from "./cel.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 /** A wrapped parcel with satin ribbon, two bow loops and soft contact shadow. */
 export function makeGift() {
   const group = new T.Group();
-  const paper = new T.MeshStandardMaterial({
-    color: "#e89b28",
-    roughness: 0.83,
-    metalness: 0,
-  });
-  const ribbon = new T.MeshStandardMaterial({
-    color: "#fff5da",
-    roughness: 0.52,
-    metalness: 0.08,
-  });
+  const paper = cel(
+    new T.MeshStandardMaterial({
+      color: "#e89b28",
+      roughness: 0.83,
+      metalness: 0,
+    }),
+  );
+  const ribbon = cel(
+    new T.MeshStandardMaterial({
+      color: "#fff5da",
+      roughness: 0.52,
+      metalness: 0.08,
+    }),
+  );
   const add = (
     geo: T.BufferGeometry,
     mat: T.Material,

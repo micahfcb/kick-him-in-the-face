@@ -20,6 +20,8 @@ Every gold present gives you two energy. Each knockout earns one point and one e
 
 The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
+Watch for a flash at your boot when you kick. The cel-shaded players cartwheel after a ball hit, slip on traps and pedal their feet in midair after a car hit. Your device’s reduced motion setting turns off the big spins and jumps.
+
 The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous cars and blue nets are safe goals. Tap the map or press M to hide or show it. If you get knocked out, watch another team, switch players or fast-forward to the finish.
 
 On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse. Touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
@@ -57,7 +59,8 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
 | `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |
-| `src/sky.ts`                            | Venue sky and clouds                                             |
+| `src/sky.ts`, `src/cel.ts`              | Illustrated skies, cel shading and player outlines               |
+| `src/comedy.ts`, `src/effects.ts`       | Knockout poses, stars and kick arcs                               |
 | `src/scene.ts`                          | Three.js city, players, cues, effects, rendering                 |
 | `src/cities.ts`, `src/environment.ts`   | Teams, host cities and pitch scenery                             |
 | `src/MiniMap.tsx`, `src/minimap.css`    | Rotating field map and visibility toggle                         |

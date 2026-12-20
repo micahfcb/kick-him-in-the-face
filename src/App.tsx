@@ -344,7 +344,8 @@ export function App() {
           if (!live.players[0].alive) {
             outTime += dt;
             if (
-              outTime > 1.2 &&
+              live.winner === null &&
+              outTime > 1.45 &&
               (!live.players[live.watch]?.alive || live.watch === 0)
             ) {
               live.watch =
@@ -374,6 +375,9 @@ export function App() {
                   event.kind === "out" && event.source === 0
                     ? "hit"
                     : event.kind,
+                  event.kind === "out" && event.player === 0
+                    ? live.players[0].outBy
+                    : undefined,
                 );
               if (event.text) {
                 setFeedback(event.text);
@@ -384,7 +388,7 @@ export function App() {
           if (now > messageUntil) setFeedback("");
           // Let the last knockout finish on the field before showing the standings.
           finishTime = game.current.winner === null ? 0 : finishTime + dt;
-          if (finishTime >= 0.85) {
+          if (finishTime >= 1.55) {
             running.current = false;
             setScreen("result");
             update((n) => n + 1);
@@ -822,46 +826,44 @@ export function App() {
               ) : null}
             </div>
           </header>
-          {screen === "play" && !me.alive && g.winner === null && (
-            <section
-              className="watch-panel"
-              aria-label="Watch remaining players"
-            >
-              <div>
-                <b>
-                  {g.watch === 0
-                    ? "Choosing a player…"
-                    : `Watching ${g.players[g.watch].name}`}
-                </b>
-                <span>
-                  {g.watch !== 0 &&
-                    `${teams[g.players[g.watch].team].flag} ${teams[g.players[g.watch].team].country}`}{" "}
-                  · {fastWatch ? "4× speed" : "Normal speed"}
-                </span>
-              </div>
-              <button
-                id="watch-next"
-                onClick={() => {
-                  const live = g.players.filter((p) => p.alive && p.id !== 0);
-                  g.watch =
-                    live[
-                      (live.findIndex((p) => p.id === g.watch) + 1) %
-                        live.length
-                    ]?.id ?? 0;
-                  update((n) => n + 1);
-                }}
+          {screen === "play" &&
+            !me.alive &&
+            g.watch !== 0 &&
+            g.winner === null && (
+              <section
+                className="watch-panel"
+                aria-label="Watch remaining players"
               >
-                Switch player ↻
-              </button>
-              <button
-                id="watch-speed"
-                aria-pressed={fastWatch}
-                onClick={() => setFastWatch(!fastWatch)}
-              >
-                {fastWatch ? "Normal speed ▶" : "Fast forward »"}
-              </button>
-            </section>
-          )}
+                <div>
+                  <b>Watching {g.players[g.watch].name}</b>
+                  <span>
+                    {`${teams[g.players[g.watch].team].flag} ${teams[g.players[g.watch].team].country}`}{" "}
+                    · {fastWatch ? "4× speed" : "Normal speed"}
+                  </span>
+                </div>
+                <button
+                  id="watch-next"
+                  onClick={() => {
+                    const live = g.players.filter((p) => p.alive && p.id !== 0);
+                    g.watch =
+                      live[
+                        (live.findIndex((p) => p.id === g.watch) + 1) %
+                          live.length
+                      ]?.id ?? 0;
+                    update((n) => n + 1);
+                  }}
+                >
+                  Switch player ↻
+                </button>
+                <button
+                  id="watch-speed"
+                  aria-pressed={fastWatch}
+                  onClick={() => setFastWatch(!fastWatch)}
+                >
+                  {fastWatch ? "Normal speed ▶" : "Fast forward »"}
+                </button>
+              </section>
+            )}
           {screen === "play" && me.alive && !safe && g.winner === null && (
             <aside className="field-status" role="status">
               {laserDanger

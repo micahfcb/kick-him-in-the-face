@@ -1,3 +1,5 @@
+import type { Reaction } from "./comedy.ts";
+
 let context: AudioContext | undefined;
 let muted = false;
 export function setMuted(value: boolean) {
@@ -13,7 +15,39 @@ export function unlockAudio() {
     /* Audio is optional. */
   }
 }
-export function sound(kind: string) {
+// Short pitch bends follow the player's tumble, skid or lift. Keep distant
+// reactions quiet so the pitch never becomes a chorus of whistles.
+const bends: Record<Reaction, number[]> = {
+  ball: [180, 610, 310, 415, 175],
+  car: [135, 360, 215, 150, 90],
+  trap: [680, 800, 420, 220, 120],
+  plane: [190, 310, 280, 460, 410, 710, 1020],
+};
+
+function tumble(ctx: AudioContext, kind: Reaction) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const start = ctx.currentTime;
+  const duration = kind === "plane" ? 0.65 : 0.36;
+  const notes = bends[kind];
+  osc.type = kind === "car" ? "triangle" : "sine";
+  osc.frequency.setValueAtTime(notes[0], start);
+  notes.slice(1).forEach((pitch, i) => {
+    osc.frequency.exponentialRampToValueAtTime(
+      pitch,
+      start + (duration * (i + 1)) / (notes.length - 1),
+    );
+  });
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.linearRampToValueAtTime(0.095, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.045, start + duration * 0.6);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + duration + 0.01);
+}
+
+export function sound(kind: string, reaction?: Reaction) {
   if (!context || muted) return;
   const tones: Record<string, number[]> = {
     kick: [180, 110],
@@ -27,6 +61,7 @@ export function sound(kind: string) {
     wreck: [140, 75, 48],
   };
   try {
+    if (reaction) return tumble(context, reaction);
     (tones[kind] ?? [500]).forEach((frequency, i) => {
       const osc = context!.createOscillator(),
         gain = context!.createGain(),

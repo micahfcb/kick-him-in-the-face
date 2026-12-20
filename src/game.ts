@@ -46,6 +46,7 @@ export type Player = {
   ghost: number;
   armor: number;
   lifted?: boolean;
+  outBy?: "ball" | "trap" | "car" | "plane";
   color: string;
   x: number;
   z: number;
@@ -540,6 +541,7 @@ function hit(
   p: Player,
   shooter: number | null,
   cause: string,
+  outBy: NonNullable<Player["outBy"]> = "ball",
 ): boolean {
   if (
     !p.alive ||
@@ -556,6 +558,7 @@ function hit(
     return false;
   }
   p.alive = false;
+  p.outBy = outBy;
   p.moving = false;
   if (p.ball !== null) {
     const b = g.balls[p.ball];
@@ -581,7 +584,7 @@ function hit(
     shooter === 0
       ? `${p.name} out! +1 point +1 energy`
       : shooter === null && p.id !== 0
-        ? `A ${cause.includes("trap") ? "trap" : cause.includes("laser") ? "laser" : "car"} caught ${p.name}!`
+        ? `A ${outBy === "plane" ? "laser" : outBy} caught ${p.name}!`
         : cause;
   emit(g, "out", p, notice, shooter ?? -1);
   checkWinner(g);
@@ -1199,7 +1202,7 @@ function cars(g: Game, dt: number) {
     for (const q of g.players)
       if (q.alive && q.ghost <= 0 && distance(c, q) < 1.23) {
         const shield = q.shield;
-        hit(g, q, null, "Caught by a chasing car");
+        hit(g, q, null, "Caught by a chasing car", "car");
         if (shield) {
           c.warning = 1.3;
           const away = direction(c.x - q.x, c.z - q.z);
@@ -1334,7 +1337,7 @@ function projectiles(g: Game, dt: number) {
             p.alive &&
             distance(p, { x: shot.tx, z: shot.tz }) <= LASER_RADIUS
           ) {
-            if (hit(g, p, null, "Beamed up by an airplane laser"))
+            if (hit(g, p, null, "Beamed up by an airplane laser", "plane"))
               p.lifted = true;
             if (g.winner !== null) return;
           }
@@ -1651,7 +1654,7 @@ function tick(g: Game, input: Input, dt: number) {
           emit(g, "pickup", p, "+2 energy!");
         } else {
           emit(g, "trap", p, "Car trap!");
-          hit(g, p, null, "Caught by a car trap");
+          hit(g, p, null, "Caught by a car trap", "trap");
         }
         g.pickups.splice(i, 1);
         break;

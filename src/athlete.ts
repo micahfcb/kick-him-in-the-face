@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cel, installInk } from "./cel.ts";
 import { kitPrint } from "./kit.ts";
 
 type Profile = [
@@ -136,16 +137,19 @@ function tailor(id: number, color: string, accent: string) {
       normals.setXYZ(start, a.x, a.y, a.z);
       normals.setXYZ(end, a.x, a.y, a.z);
     }
-    const material = new T.MeshStandardMaterial({
-      vertexColors: true,
-      map: kitPrint(id, color, accent),
-      roughness: 0.82,
-    });
+    const material = cel(
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        map: kitPrint(id, color, accent),
+        roughness: 0.82,
+      }),
+    );
     const mesh = new T.SkinnedMesh(geo, material);
     mesh.name = "Player";
     mesh.add(bones[0]);
     mesh.castShadow = true;
     mesh.bind(new T.Skeleton(bones));
+    installInk(mesh);
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 1.12, 0), 1.72);
     return mesh;
   }

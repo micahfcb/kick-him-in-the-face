@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cel } from "./cel.ts";
 
 type Variant = "sport" | "truck" | "van";
 
@@ -107,11 +108,13 @@ function builder(root: T.Group) {
         }
       batches.clear();
       batches.set(
-        new T.MeshStandardMaterial({
-          vertexColors: true,
-          metalness: 0.48,
-          roughness: 0.5,
-        }),
+        cel(
+          new T.MeshStandardMaterial({
+            vertexColors: true,
+            metalness: 0.48,
+            roughness: 0.5,
+          }),
+        ),
         all,
       );
     }
@@ -185,32 +188,44 @@ function loft(sections: number[][]) {
 export function makeVehicle(variant: Variant = "sport", index = 0) {
   const root = new T.Group();
   root.userData.variant = variant;
-  const paint = new T.MeshStandardMaterial({
-    color: ["#287bb1", "#ba5232", "#d5d9d7", "#743b55"][index % 4],
-    metalness: 0.55,
-    roughness: 0.29,
-  });
-  const trim = new T.MeshStandardMaterial({ color: "#151c23", roughness: 0.8 });
-  const metal = new T.MeshStandardMaterial({
-    color: "#9da9b4",
-    metalness: 0.85,
-    roughness: 0.28,
-  });
-  const glass = new T.MeshStandardMaterial({
-    color: "#233d4c",
-    metalness: 0.48,
-    roughness: 0.16,
-  });
-  const light = new T.MeshStandardMaterial({
-    color: "#fff3cf",
-    emissive: "#fff1cd",
-    emissiveIntensity: 1.1,
-  });
-  const tail = new T.MeshStandardMaterial({
-    color: "#ad181c",
-    emissive: "#e01c21",
-    emissiveIntensity: 0.7,
-  });
+  const paint = cel(
+    new T.MeshStandardMaterial({
+      color: ["#168fd0", "#e86138", "#e9ecdf", "#a63e79"][index % 4],
+      metalness: 0.12,
+      roughness: 0.55,
+    }),
+  );
+  const trim = cel(
+    new T.MeshStandardMaterial({ color: "#151c23", roughness: 0.8 }),
+  );
+  const metal = cel(
+    new T.MeshStandardMaterial({
+      color: "#9da9b4",
+      metalness: 0.85,
+      roughness: 0.28,
+    }),
+  );
+  const glass = cel(
+    new T.MeshStandardMaterial({
+      color: "#233d4c",
+      metalness: 0.48,
+      roughness: 0.16,
+    }),
+  );
+  const light = cel(
+    new T.MeshStandardMaterial({
+      color: "#fff3cf",
+      emissive: "#fff1cd",
+      emissiveIntensity: 1.1,
+    }),
+  );
+  const tail = cel(
+    new T.MeshStandardMaterial({
+      color: "#ad181c",
+      emissive: "#e01c21",
+      emissiveIntensity: 0.7,
+    }),
+  );
   const b = builder(root),
     truck = variant === "truck",
     van = variant === "van";
@@ -368,21 +383,27 @@ export function makeVehicle(variant: Variant = "sport", index = 0) {
 
 export function makeAircraft() {
   const root = new T.Group();
-  const hull = new T.MeshStandardMaterial({
-    color: "#dbe2e7",
-    metalness: 0.55,
-    roughness: 0.31,
-  });
-  const blue = new T.MeshStandardMaterial({
-    color: "#24557c",
-    metalness: 0.5,
-    roughness: 0.3,
-  });
-  const dark = new T.MeshStandardMaterial({
-    color: "#152633",
-    metalness: 0.4,
-    roughness: 0.33,
-  });
+  const hull = cel(
+    new T.MeshStandardMaterial({
+      color: "#dbe2e7",
+      metalness: 0.55,
+      roughness: 0.31,
+    }),
+  );
+  const blue = cel(
+    new T.MeshStandardMaterial({
+      color: "#24557c",
+      metalness: 0.5,
+      roughness: 0.3,
+    }),
+  );
+  const dark = cel(
+    new T.MeshStandardMaterial({
+      color: "#152633",
+      metalness: 0.4,
+      roughness: 0.33,
+    }),
+  );
   const b = builder(root);
   // Executive jet: narrow fuselage, swept lifting surfaces and twin rear turbofans.
   const sections = [

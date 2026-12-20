@@ -180,6 +180,7 @@ test("a physical kicked ball eliminates in one hit and awards score and energy",
   assert.equal(g.players[1].alive, true);
   advance(g, 0.5);
   assert.equal(g.players[1].alive, false);
+  assert.equal(g.players[1].outBy, "ball");
   assert.equal(g.winner, 0);
   assert.equal(g.players[0].score, 4);
   assert.equal(g.players[0].energy, 1);
@@ -279,6 +280,7 @@ test("gifts use contact and armed traps eliminate on contact", () => {
   g.pickups = [{ x: 0, z: 66, kind: "trap" }];
   step(g, idle, 0.01);
   assert.equal(g.players[0].alive, false);
+  assert.equal(g.players[0].outBy, "trap");
   assert.match(g.cause, /car trap/);
 });
 test("radius waits twenty seconds and reaches seven at 95s; live objects remain inside", () => {
@@ -406,6 +408,7 @@ test("cars eliminate the user on contact and record a useful cause", () => {
   assert.equal(g.cars[0].x, -2);
   advance(g, 4);
   assert.equal(g.players[0].alive, false);
+  assert.equal(g.players[0].outBy, "car");
   assert.match(g.cause, /car/);
   assert.equal(g.winner, 1);
   assert.equal(g.players[1].score, 3);
@@ -873,6 +876,7 @@ test("Force Field protects from traps, balls, car contact, lightning and lasers 
   assert.ok(p.alive);
   assert.ok(p.shield);
   assert.ok(!p.lifted);
+  assert.equal(p.outBy, undefined);
   assert.ok(p.armor > 5.7);
   g.cars = [];
   advance(g, 5.9);
@@ -1011,6 +1015,7 @@ test("laser warns for a dodgeable interval, then beams up only players still in 
     advance(g, 1.4, dodge ? { ...idle, z: -1 } : idle);
     assert.equal(p.alive, dodge);
     assert.equal(!!p.lifted, !dodge);
+    assert.equal(p.outBy, dodge ? undefined : "plane");
     if (!dodge) assert.match(g.cause, /airplane laser/);
   }
   assert.ok(LASER_RADIUS < 4);

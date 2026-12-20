@@ -1,3 +1,6 @@
+import { cel } from "./cel.ts";
+import { reactionPose, type Reaction } from "./comedy.ts";
+import { comicEffects } from "./effects.ts";
 import { drawSky } from "./sky.ts";
 import { advanceGait, gait } from "./motion.ts";
 import * as T from "three";
@@ -171,7 +174,10 @@ function mini(id: number, color: string, accent: string): Mini {
 function football() {
   const g = new T.Group();
   const geo = new T.IcosahedronGeometry(0.43, 2);
-  const shell = new T.Mesh(geo, new T.MeshLambertMaterial({ color: white }));
+  const shell = new T.Mesh(
+    geo,
+    cel(new T.MeshLambertMaterial({ color: white })),
+  );
   shell.name = "shell";
   shell.castShadow = true;
   g.add(shell);
@@ -193,7 +199,7 @@ function football() {
     const directions = patches.filter((_, i) => !colored || i % 2 === 0);
     const panels = new T.InstancedMesh(
       new T.CircleGeometry(colored ? 0.145 : 0.155, 5),
-      new T.MeshLambertMaterial({ color: colored ? white : "#14243c" }),
+      cel(new T.MeshLambertMaterial({ color: colored ? white : "#14243c" })),
       directions.length,
     );
     const transform = new T.Object3D();
@@ -568,6 +574,8 @@ export function createScene(canvas: HTMLCanvasElement) {
   const retrieveDashes = path(retrievePath, gold);
   const fx = new T.Group();
   scene.add(fx);
+  const comics = comicEffects(fx);
+  let victoryStart = -1;
   type Particle = { mesh: T.Mesh; v: T.Vector3; life: number; ttl: number };
   const particles: Particle[] = [];
   const dustGeo = new T.SphereGeometry(0.7, 5, 4);
@@ -578,10 +586,18 @@ export function createScene(canvas: HTMLCanvasElement) {
   let elapsed = 0,
     lastW = 0,
     lastH = 0;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
   let environment: ReturnType<typeof createEnvironment> | null = null;
-  const knockouts: { age: number; puff: T.Mesh; burst: boolean }[] = [];
+  const gagCenter = new T.Vector3();
+  const knockouts: {
+    age: number;
+    puff: T.Mesh;
+    burst: boolean;
+    kind: Reaction;
+  }[] = [];
   function resetKnockouts() {
+    comics.reset();
+    victoryStart = -1;
     knockouts.forEach((k) => {
       scene.remove(k.puff);
       k.puff.geometry.dispose();
@@ -591,6 +607,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     players.forEach((m) => {
       m.root.scale.setScalar(1);
       m.body.scale.setScalar(1);
+      m.body.rotation.set(0, 0, 0);
     });
   }
   function buildCity(index: number) {
@@ -645,7 +662,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     camera.updateProjectionMatrix();
   }
   function burst(x: number, z: number, color: string, n = 9, height = 0.5) {
-    if (reduce) n = 3;
+    if (motionPreference.matches) n = 3;
     for (let i = 0; i < n; i++) {
       const mesh = new T.Mesh(dustGeo, mat(color));
       mesh.scale.setScalar(0.13 + Math.random() * 0.15);
@@ -665,6 +682,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   }
   return {
     draw(game: Game, dt: number) {
+      const reduce = motionPreference.matches;
       resize(budget(document.hidden ? 0 : dt));
       elapsed += Math.min(dt, 0.06);
       if (lastGame !== game) {
@@ -683,10 +701,14 @@ export function createScene(canvas: HTMLCanvasElement) {
         // New cups can assign new kits even when the same city and player IDs recur.
         players.forEach((m) => {
           scene.remove(m.root);
+          const releasedRigs = new Set<T.Skeleton>();
           m.root.traverse((o) => {
             if (o instanceof T.InstancedMesh) o.dispose();
             if (o instanceof T.Mesh) {
-              if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
+              if (o instanceof T.SkinnedMesh && !releasedRigs.has(o.skeleton)) {
+                releasedRigs.add(o.skeleton);
+                o.skeleton.dispose();
+              }
               for (const m of Array.isArray(o.material)
                 ? o.material
                 : [o.material])
@@ -905,7 +927,8 @@ export function createScene(canvas: HTMLCanvasElement) {
         const m = players[i]!;
         const nearby = Math.hypot(p.x - hero.x, p.z - hero.z) < 30;
         m.root.traverse((o) => {
-          if (o instanceof T.Mesh) o.castShadow = nearby;
+          if (o instanceof T.Mesh)
+            o.castShadow = nearby && o.name !== "athleteInk";
         });
         m.root.visible = p.alive;
         if (!p.alive) {
@@ -915,44 +938,52 @@ export function createScene(canvas: HTMLCanvasElement) {
             puff.position.set(p.x, ground(p.x, p.z) + 0.09, p.z);
             const material = puff.material as T.MeshBasicMaterial;
             material.transparent = true;
-            k = knockouts[i] = { age: 0, puff, burst: false };
+            k = knockouts[i] = {
+              age: 0,
+              puff,
+              burst: false,
+              kind: p.outBy ?? (p.lifted ? "plane" : "ball"),
+            };
+            comics.spawn("impact", p.x, ground(p.x, p.z) + 2.6, p.z);
           }
+          if (!k.puff.visible) return;
           k.age += Math.max(0, dt);
-          const progress = Math.min(1, k.age / (p.lifted ? 1.4 : 0.72));
+          const gag = reactionPose(k.age, k.kind, reduce);
+          const progress = gag.t;
           m.root.visible = progress < 1;
-          m.root.position.set(
-            p.x,
-            ground(p.x, p.z) +
-              (p.lifted
-                ? progress * (reduce ? 2 : 14)
-                : reduce
-                  ? Math.sin(progress * Math.PI) * 0.35
-                  : Math.sin(progress * Math.PI) * 1.8),
-            p.z,
+          m.root.position.set(p.x, ground(p.x, p.z), p.z);
+          m.body.rotation.set(
+            gag.pitch,
+            Math.atan2(-p.dx, -p.dz) + gag.spin,
+            gag.roll,
+            "YXZ",
           );
-          m.body.rotation.y =
-            Math.atan2(-p.dx, -p.dz) + (reduce ? 0 : progress * Math.PI * 3);
-          m.body.rotation.x = reduce ? 0 : -progress * 0.65;
-          m.body.position.y = 0;
-          const scale =
-            progress < 0.45
-              ? 1 + Math.sin((progress / 0.45) * Math.PI) * 0.18
-              : Math.max(0, (1 - progress) / 0.55);
-          m.body.scale.set(
-            scale,
-            scale * (1 + Math.sin(progress * Math.PI) * 0.15),
-            scale,
+          m.body.scale.setScalar(gag.scale);
+          gagCenter.set(0, 1.1 * gag.scale, 0).applyEuler(m.body.rotation);
+          m.body.position.set(
+            -gagCenter.x,
+            gag.height + 1.1 - gagCenter.y,
+            -gagCenter.z,
           );
+          // Reset the underlying rig before the comic override: knees and elbows
+          // must not freeze in the last running pose.
+          m.animate(0, false, 0, false, 0);
           m.arms.forEach((arm, j) => {
-            arm.rotation.z = (j ? -1 : 1) * 1.6;
-            arm.rotation.x = -0.5;
+            arm.rotation.z = (j ? 1 : -1) * gag.arms;
+            arm.rotation.x =
+              !reduce && k.kind === "plane"
+                ? Math.sin(k.age * 26 + j * 2) * 0.7
+                : -0.6;
           });
           m.legs.forEach((leg, j) => {
-            leg.rotation.x = (j ? 1 : -1) * 0.6;
+            leg.rotation.x = (j ? 1 : -1) * gag.legs;
+            leg.rotation.z = (j ? 1 : -1) * 0.24;
           });
           m.ring.visible = false;
           m.shield.visible = false;
-          k.puff.scale.setScalar(1 + progress * 2.8);
+          const puffScale = 1 + progress * 2.8;
+          k.puff.scale.set(puffScale, puffScale, 1);
+          conformRing(k.puff, p.x, p.z, puffScale, ground(p.x, p.z));
           (k.puff.material as T.MeshBasicMaterial).opacity =
             (1 - progress) * 0.85;
           k.puff.visible = progress < 1;
@@ -964,6 +995,8 @@ export function createScene(canvas: HTMLCanvasElement) {
           return;
         }
         m.body.scale.setScalar(1);
+        m.body.position.set(0, 0, 0);
+        m.body.rotation.x = m.body.rotation.z = 0;
         m.ring.visible = true;
         const pose = m.pose;
         advanceGait(
@@ -992,6 +1025,19 @@ export function createScene(canvas: HTMLCanvasElement) {
           pose.reverse,
           pose.strength,
         );
+        if (game.winner === i && !reduce) {
+          if (victoryStart < 0) {
+            victoryStart = elapsed;
+            comics.spawn("pickup", p.x, ground(p.x, p.z) + 2.5, p.z);
+          }
+          const age = elapsed - victoryStart;
+          const hop = Math.max(0, Math.sin(Math.min(1, age / 0.62) * Math.PI));
+          m.body.position.y += hop * 0.7;
+          m.body.rotation.z = Math.sin(age * 12) * 0.12;
+          m.arms.forEach((arm, j) => {
+            arm.rotation.z = (j ? 1 : -1) * (2.5 + Math.sin(age * 14) * 0.18);
+          });
+        }
         m.shield.visible =
           p.shield ||
           p.armor > 0 ||
@@ -1432,17 +1478,24 @@ export function createScene(canvas: HTMLCanvasElement) {
           e.player < game.players.length
         )
           powerBadgeUntil[e.player] = elapsed + 1.4;
-        if (e.kind === "kick") burst(e.x, e.z, gold, 10);
-        else if (e.kind === "power") burst(e.x, e.z, "#75efff", 20);
-        else if (e.kind === "pickup" || e.kind === "steal")
-          burst(e.x, e.z, gold, 10);
-        else if (e.kind === "trap") burst(e.x, e.z, "#ff5533", 14);
+        if (e.kind === "kick") {
+          // Offset the arc to the kicking foot, even for a rival facing across the pitch.
+          const p = game.players[e.player];
+          const x = e.x + p.dx * 0.52 - p.dz * 0.36;
+          const z = e.z + p.dz * 0.52 + p.dx * 0.36;
+          comics.spawn("kick", x, ground(x, z) + 0.42, z);
+        } else if (e.kind === "power") burst(e.x, e.z, "#75efff", 20);
+        else if (e.kind === "pickup" || e.kind === "steal") {
+          burst(e.x, e.z, gold, 6);
+          comics.spawn("pickup", e.x, ground(e.x, e.z) + 1, e.z);
+        } else if (e.kind === "trap") burst(e.x, e.z, "#ff5533", 14);
         else if (e.kind === "wreck") {
           wrecks.spawn(e.x, e.z);
           burst(e.x, e.z, "#ffe5a0", 24, 1);
           burst(e.x, e.z, "#c8eeff", 12, 0.6);
         }
       }
+      comics.draw(dt, camera, reduce);
       wrecks.draw(dt, reduce);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]!;
@@ -1562,8 +1615,9 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
       const geometries = new Set<T.BufferGeometry>();
       const materials = new Set<T.Material>();
+      const skeletons = new Set<T.Skeleton>();
       scene.traverse((o) => {
-        if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
+        if (o instanceof T.SkinnedMesh) skeletons.add(o.skeleton);
         if (o instanceof T.Mesh)
           for (const m of Array.isArray(o.material) ? o.material : [o.material])
             if ("map" in m) (m as T.MeshStandardMaterial).map?.dispose();
@@ -1579,6 +1633,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         }
         if (o instanceof T.Sprite) materials.add(o.material);
       });
+      for (const skeleton of skeletons) skeleton.dispose();
       for (const g of geometries)
         if (g !== cubeGeo && g !== circleGeo) g.dispose();
       for (const m of materials) {

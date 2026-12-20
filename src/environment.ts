@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cel } from "./cel.ts";
 import { arenaRadius, ground, weather } from "./field.ts";
 
 /** Open rolling soccer turf, with all original city architecture beyond the perimeter. */
@@ -85,8 +86,8 @@ export function createEnvironment(city: number): {
   groundGeometry.rotateX(-Math.PI / 2);
   const pos = groundGeometry.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
-  const light = new THREE.Color("#47885a"),
-    darkTurf = new THREE.Color("#3b7c50");
+  const light = new THREE.Color("#3b9d67"),
+    darkTurf = new THREE.Color("#2e895b");
   for (let i = 0; i < pos.count; i += 3) {
     const stripe = Math.floor(
       (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 / 12,
@@ -98,10 +99,10 @@ export function createEnvironment(city: number): {
         z = pos.getZ(k);
       pos.setY(k, ground(x, z));
       const tone =
-        0.985 +
-        0.038 * Math.sin(x * 0.16 + z * 0.21) +
-        0.024 * Math.cos(z * 0.31 - x * 0.11) +
-        0.023 * Math.sin(z * 0.062 + x * 0.23);
+        0.995 +
+        0.012 * Math.sin(x * 0.16 + z * 0.21) +
+        0.009 * Math.cos(z * 0.31 - x * 0.11) +
+        0.008 * Math.sin(z * 0.062 + x * 0.23);
       colors[3 * k] = color.r * tone;
       colors[3 * k + 1] = color.g * tone;
       colors[3 * k + 2] = color.b * tone;
@@ -121,23 +122,25 @@ export function createEnvironment(city: number): {
   }
   const grain = new Uint8Array(128 * 128 * 4);
   for (let i = 0; i < 128 * 128; i++) {
-    const v = 190 + Math.floor(rand() * 65);
+    const v = rand() < 0.035 ? 214 : 248 + Math.floor(rand() * 8);
     grain.set([v, v, v, 255], i * 4);
   }
   const turfTexture = new THREE.DataTexture(grain, 128, 128, THREE.RGBAFormat);
   turfTexture.wrapS = turfTexture.wrapT = THREE.RepeatWrapping;
-  turfTexture.repeat.set(120, 120);
+  turfTexture.repeat.set(78, 78);
   turfTexture.magFilter = THREE.LinearFilter;
   turfTexture.minFilter = THREE.LinearMipmapLinearFilter;
   turfTexture.generateMipmaps = true;
   turfTexture.needsUpdate = true;
-  const groundMaterial = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: turfTexture,
-    bumpMap: turfTexture,
-    bumpScale: 0.025,
-    roughness: 0.96,
-  });
+  const groundMaterial = cel(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: turfTexture,
+      bumpMap: turfTexture,
+      bumpScale: 0.008,
+      roughness: 0.96,
+    }),
+  );
   const terrain = new THREE.Mesh(groundGeometry, groundMaterial);
   terrain.name = "Unobstructed rolling soccer turf";
   terrain.receiveShadow = true;
@@ -311,6 +314,9 @@ export function createEnvironment(city: number): {
     };
     part(0, h / 2, 0, w, h, d, col);
     part(0, h + 0.25, 0, w + 0.7, 0.5, d + 0.7, cream);
+    // Ink-colored fascia and warm roof rims give the skyline a graphic rhythm.
+    part(0, h - 0.18, -d / 2 - 0.11, w + 0.22, 0.18, 0.2, dark);
+    part(-w / 2 + 0.1, h / 2, -d / 2 - 0.08, 0.18, h, 0.16, p[3]!);
     part(0, 0.6, -d / 2 - 0.05, w + 0.2, 1.2, 0.25, p[3]!);
     for (let row = 0; row < Math.floor((h - 2) / 2.7); row++)
       for (let c = -1; c <= 1; c++) {
@@ -1021,10 +1027,12 @@ export function createEnvironment(city: number): {
     }
   }
   const geometry = new THREE.BoxGeometry(1, 1, 1);
-  const material = new THREE.MeshStandardMaterial({
-    roughness: 0.91,
-    metalness: 0,
-  });
+  const material = cel(
+    new THREE.MeshStandardMaterial({
+      roughness: 0.91,
+      metalness: 0,
+    }),
+  );
   const meshes: THREE.InstancedMesh[] = [];
   const batch = (
     data: Block[],
