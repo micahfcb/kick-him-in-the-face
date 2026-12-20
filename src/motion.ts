@@ -45,6 +45,8 @@ export function gait(initialPhase: number) {
     phase: initialPhase,
     strength: 0,
     reverse: false,
+    direction: 1,
+    travel: 0,
     initialized: false,
   };
 }
@@ -66,21 +68,23 @@ export function advanceGait(
       ? distance
       : 0;
   pose.initialized = true;
+  pose.travel = travel;
   if (dt <= 0) return;
   const reversing =
     travel > 0.0001 ? dx * facingX + dz * facingZ < 0 : pose.reverse;
   const speed = travel / dt;
   const target = Math.min(1, speed / 5.78);
-  if (reversing !== pose.reverse) {
-    // Preserve the planted leg when changing the direction of travel.
-    pose.reverse = reversing;
-    pose.phase = (0.58 - 0.23 * pose.strength) * 2 * Math.PI - pose.phase;
-  }
+  pose.reverse = reversing;
+  pose.direction += ((reversing ? -1 : 1) - pose.direction) *
+    (1 - Math.exp(-dt * 21));
   pose.strength +=
     (target - pose.strength) *
     (1 - Math.exp(-dt * (target > pose.strength ? 21 : 27)));
   if (pose.strength < 0.002) pose.strength = 0;
   // The foot travels .86 units during the planted fraction of a full run.
   const stride = Math.max(0.68, (0.86 * target) / (0.58 - 0.23 * target));
-  pose.phase = (pose.phase + (travel * 2 * Math.PI) / stride) % (2 * Math.PI);
+  // Retrace the same foot path when backing up. Reflecting the phase and
+  // flipping the boot offset moved lifted feet and twisted the torso at once.
+  pose.phase = (pose.phase + (reversing ? -1 : 1) *
+    (travel * 2 * Math.PI) / stride) % (2 * Math.PI);
 }

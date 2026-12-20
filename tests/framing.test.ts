@@ -127,3 +127,39 @@ test("isolated hitches preserve detail and sustained low fps only reduces the 3D
   assert.equal(advance(240, 1 / 60), 0.84);
   assert.equal(advance(240, 1 / 60), 1);
 });
+
+test("running and turning keep the player fixed on screen across irregular frames", async () => {
+  const { followPosition } = await import("../src/framing.ts");
+  const f = framing(960, 600);
+  const camera = new T.PerspectiveCamera(f.fov, 960 / 600, 0.1, 360);
+  const follow = new T.Vector3(), target = new T.Vector3();
+  const point = new T.Vector3();
+  let yaw = 0, reference: T.Vector3 | undefined;
+  for (let frame = 0; frame < 240; frame++) {
+    const dt = [1 / 60, 1 / 30, 0.1, 1 / 120, 1 / 45][frame % 5];
+    yaw += dt * 0.85;
+    target.x += Math.sin(yaw) * 5.78 * dt;
+    target.z -= Math.cos(yaw) * 5.78 * dt;
+    followPosition(follow, target, dt);
+    const x = Math.sin(yaw), z = -Math.cos(yaw);
+    camera.position.set(follow.x - x * f.behind * 0.7 - z * 1.65,
+      follow.y + f.eye * 0.8, follow.z - z * f.behind * 0.7 + x * 1.65);
+    camera.lookAt(follow.x + x * f.ahead - z * 1.65,
+      follow.y + f.target, follow.z + z * f.ahead + x * 1.65);
+    camera.updateMatrixWorld();
+    point.set(target.x, 1.1, target.z).project(camera);
+    reference ??= point.clone();
+    assert.ok(point.distanceTo(reference) < 1e-12, `screen position moved ${point.distanceTo(reference)}`);
+  }
+});
+
+test("terrain height stays damped, paused redraws hold height, and warps snap", async () => {
+  const { followPosition } = await import("../src/framing.ts");
+  const follow = { x: 0, y: 0, z: 0 }, target = { x: 2, y: 1, z: 3 };
+  followPosition(follow, target, 0);
+  assert.deepEqual(follow, { x: 2, y: 0, z: 3 });
+  followPosition(follow, target, 1 / 60);
+  assert.ok(follow.y > 0 && follow.y < 0.2);
+  followPosition(follow, target, 0, true);
+  assert.deepEqual(follow, target);
+});

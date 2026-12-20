@@ -68,3 +68,34 @@ test("animation is distance-based and ignores suspends, idle frames and warp", (
   });
   assert.ok(Math.max(...phases) - Math.min(...phases) < 1e-6);
 });
+
+test("reversing retraces the stride without reflecting phase or snapping body lean", () => {
+  for (let k = 0; k < 64; k++) {
+    const pose = gait(k * Math.PI / 32);
+    pose.initialized = true;
+    pose.strength = 1;
+    const before = pose.phase;
+    advanceGait(pose, 0, 0.00578, 0, -1, 0.001, true);
+    const change = Math.atan2(Math.sin(pose.phase - before), Math.cos(pose.phase - before));
+    assert.ok(change < 0 && change > -0.02, `phase jumped by ${change}`);
+    assert.ok(pose.direction > 0.95, "body lean should ease through a reversal");
+    assert.ok(pose.reverse);
+    assert.equal(pose.travel, 0.00578);
+  }
+});
+
+test("dribble travel stops immediately on idle, freeze, pause and warp", () => {
+  const pose = gait(0);
+  pose.initialized = true;
+  advanceGait(pose, 0, -0.1, 0, -1, 1 / 60, true);
+  assert.ok(pose.travel > 0);
+  for (const [distance, dt, moving] of [
+    [0, 1 / 60, false],
+    [0.02, 1 / 60, false],
+    [0.1, 0, true],
+    [99, 1 / 60, true],
+  ] as const) {
+    advanceGait(pose, 0, distance, 0, -1, dt, moving);
+    assert.equal(pose.travel, 0);
+  }
+});

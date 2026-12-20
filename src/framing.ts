@@ -20,6 +20,20 @@ export function framing(width: number, height: number) {
   };
 }
 
+/** Translate with the athlete in XZ so uneven render intervals cannot vary
+ * their screen position. Only the rolling terrain needs a damped follow. */
+export function followPosition(
+  current: { x: number; y: number; z: number },
+  target: { x: number; y: number; z: number },
+  dt: number,
+  snap = false,
+) {
+  current.x = target.x;
+  current.z = target.z;
+  current.y = snap ? target.y : current.y +
+    (target.y - current.y) * (1 - Math.exp(-Math.max(0, dt) * 7));
+}
+
 export function renderPixelRatio(width: number, height: number, dpr: number) {
   // Keep the existing phone ceiling, with at most 1.6M shaded pixels on tablets.
   // DOM labels and controls retain the native screen resolution.

@@ -10,6 +10,8 @@ Swipe the globe or jersey to browse 60 teams from 33 football countries. The arr
 
 Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
 
+At kickoff, an original instrumental called *Sunny Side of the Pitch* starts playing. Pause or open Powers to pause the music. The speaker button controls both music and sound effects.
+
 All 15 rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can grow, shrink, shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Only you can use Lightning Strike, Stun Pulse, Slow Motion, Hand Laser and Mini Balls.
 
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
@@ -56,6 +58,8 @@ npm run icons
 
 Built with React, TypeScript, Vite, and Three.js. The title screen uses a still staged in the game’s 3D renderer. The artwork and fonts are bundled locally. Font licenses are included. See `DESIGN.md` for the rules and module contract.
 
+The game loads the 64-second music loop on the first unmuted kickoff or when you enable sound during play. To regenerate the track, use the Node and FFmpeg commands in `scripts/stadium-groove.cjs`.
+
 ## Geography
 
 The game bundles simplified [Natural Earth map units](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_map_units.geojson) and city coordinates from [Natural Earth populated places](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_populated_places_simple.geojson). Both datasets are [public domain](https://www.naturalearthdata.com/about/terms-of-use/). The map uses approximate borders and coastlines. England and Scotland have separate teams and highlights.
@@ -87,7 +91,7 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/wheel.ts`, `src/SteeringWheel.tsx` | Wheel input and touch controls                                   |
 | `src/steering.ts`                       | Optional motion controls and calibration                         |
 | `src/PowerIcon.tsx`, `src/SportsIcon.tsx` | Power, help and trophy illustrations                             |
-| `src/audio.ts`                          | Short synthesized game sounds                                    |
+| `src/audio.ts`, `src/music.ts`          | Synthesized effects, shared sound controls and match music        |
 | `src/styles.css`                        | Responsive sports UI and locally bundled fonts                   |
 | `src/store.js`, `src/shell.js`          | Safe storage and build label helpers                             |
 | `public/`                               | Original cover, icons, manifest, and font licenses               |

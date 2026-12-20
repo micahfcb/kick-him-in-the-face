@@ -549,13 +549,15 @@ export function makeAthlete(id: number, color: string, accent: string) {
     phase: number,
     moving: boolean,
     kick: number,
-    backwards: boolean,
+    backwards: boolean | number,
     intensity = 1,
   ) {
     const drive = moving ? T.MathUtils.clamp(intensity, 0, 1) : 0;
     const shot = T.MathUtils.clamp(kick, 0, 1);
     const run = drive * (1 - shot);
-    const direction = backwards ? -1 : 1;
+    const direction = typeof backwards === "number"
+      ? T.MathUtils.clamp(backwards, -1, 1)
+      : backwards ? -1 : 1;
     const swing = Math.sin(phase) * run;
     const pelvis = bones[base];
     // The pelvis carries the crouch, spring and weight transfer. The scene
@@ -567,7 +569,7 @@ export function makeAthlete(id: number, color: string, accent: string) {
     );
     pelvis.rotation.set(0, swing * 0.065 - shot * 0.1, 0);
     bones[torso].rotation.set(
-      -0.025 - run * (backwards ? -0.035 : 0.12) + shot * 0.065,
+      -0.025 - run * (0.0425 + direction * 0.0775) + shot * 0.065,
       -swing * 0.105 + shot * 0.21,
       Math.cos(phase) * run * 0.025 - shot * 0.065,
     );
@@ -593,7 +595,7 @@ export function makeAthlete(id: number, color: string, accent: string) {
           tangent * (2 * t ** 3 - 3 * t * t + t);
         lift = 0.29 * drive * Math.pow(Math.sin(t * Math.PI), 1.3);
       }
-      z = z * direction + 0.015;
+      z += 0.015;
       const footY = 0.107 + lift;
       const h = pelvis.position.y - footY;
       const upper = 0.478,
@@ -628,7 +630,7 @@ export function makeAthlete(id: number, color: string, accent: string) {
         0,
         0,
       );
-      const stride = Math.cos(phase + j * Math.PI) * direction * run;
+      const stride = Math.cos(phase + j * Math.PI) * run;
       arms[j].rotation.set(
         -0.12 - stride * 0.47 + shot * side * 0.48,
         -side * (0.06 + run * 0.075),

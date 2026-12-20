@@ -15,7 +15,7 @@ import { makeGift } from "./gift.ts";
 import { wreckVisuals } from "./wreck.ts";
 import { makeVehicle, preserveVehicleSlots } from "./vehicles.ts";
 import { aerialVisuals } from "./aerial.ts";
-import { framing, renderPixelRatio, renderBudget } from "./framing.ts";
+import { framing, followPosition, renderPixelRatio, renderBudget } from "./framing.ts";
 import { createEnvironment } from "./environment.ts";
 import {
   aim,
@@ -44,7 +44,7 @@ type Mini = {
     phase: number,
     moving: boolean,
     kick: number,
-    backwards: boolean,
+    backwards: boolean | number,
     intensity: number,
   ) => void;
   kickTime: number;
@@ -747,15 +747,11 @@ export function createScene(canvas: HTMLCanvasElement) {
       const desired = new T.Vector3(hero.x, ground(hero.x, hero.z), hero.z),
         yaw = hero.id === 0 ? game.yaw : Math.atan2(hero.dx, -hero.dz);
       if (!cameraReady || reduce || follow.distanceToSquared(desired) > 144) {
-        follow.copy(desired);
+        followPosition(follow, desired, dt, true);
         cameraYaw = yaw;
         cameraReady = true;
       } else {
-        // Track travel tightly in XZ. Dampen the slope separately so small
-        // changes in height or forward speed do not bounce the camera.
-        const oldY = follow.y;
-        follow.lerp(desired, 1 - Math.exp(-dt * 20));
-        follow.y = T.MathUtils.lerp(oldY, desired.y, 1 - Math.exp(-dt * 7));
+        followPosition(follow, desired, dt);
         const delta = Math.atan2(
           Math.sin(yaw - cameraYaw),
           Math.cos(yaw - cameraYaw),
@@ -1030,7 +1026,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           pose.phase,
           !reduce && pose.strength > 0,
           reduce ? 0 : kick,
-          pose.reverse,
+          pose.direction,
           pose.strength,
         );
         if (game.winner === i && !reduce) {
@@ -1167,7 +1163,8 @@ export function createScene(canvas: HTMLCanvasElement) {
             dribble.z * keepInside,
           );
           if (rolling > 0) {
-            const rotation = (pose.reverse ? -1 : 1) * dt * rolling * 20;
+            const rotation = (pose.reverse ? -1 : 1) * pose.travel /
+              (b.giant ? 0.55 : BALL_RADIUS);
             m.rotateOnWorldAxis(
               rollAxis.set(holder.dz, 0, -holder.dx),
               rotation,

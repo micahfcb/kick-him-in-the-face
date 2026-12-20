@@ -95,3 +95,26 @@ test("athletic tailoring keeps shoulders narrow and preserves external placement
   assert.deepEqual(body.position.toArray(), [3, 4, 5]);
   assert.deepEqual(body.rotation.toArray(), [0.1, 2, 0.2, "YXZ"]);
 });
+
+test("a direction change preserves each ankle and blends the torso without a pose jump", async () => {
+  const { gait, advanceGait } = await import("../src/motion.ts");
+  const { body, mesh, animate } = player();
+  const ankleBones = mesh.skeleton.bones.filter((bone) => bone.name === "Ankle");
+  const before = ankleBones.map(() => new Vector3());
+  const after = new Vector3();
+  for (let k = 0; k < 128; k++) {
+    const pose = gait(k * Math.PI / 64);
+    pose.initialized = true;
+    pose.strength = 1;
+    animate(pose.phase, true, 0, pose.direction, pose.strength);
+    body.updateMatrixWorld(true);
+    ankleBones.forEach((bone, i) => bone.getWorldPosition(before[i]));
+    advanceGait(pose, 0, 0.00578, 0, -1, 0.001, true);
+    animate(pose.phase, true, 0, pose.direction, pose.strength);
+    body.updateMatrixWorld(true);
+    ankleBones.forEach((bone, i) => {
+      bone.getWorldPosition(after);
+      assert.ok(after.distanceTo(before[i]) < 0.01, `ankle jumped ${after.distanceTo(before[i])}`);
+    });
+  }
+});

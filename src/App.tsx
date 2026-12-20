@@ -27,7 +27,14 @@ import { PowerIcon } from "./PowerIcon.tsx";
 import { CompactJersey } from "./Jersey.tsx";
 import { SportsIcon } from "./SportsIcon.tsx";
 import { TeamPicker } from "./TeamPicker.tsx";
-import { setMuted, sound, unlockAudio } from "./audio.ts";
+import {
+  mountAudio,
+  restartMatchMusic,
+  setMusicState,
+  setMuted,
+  sound,
+  unlockAudio,
+} from "./audio.ts";
 
 type ControlMode = SteerMode | "wheel";
 type Game = ReturnType<typeof createGame>;
@@ -212,12 +219,20 @@ export function App() {
   const [fastWatch, setFastWatch] = useState(false);
   const fastWatchRef = useRef(false);
   fastWatchRef.current = fastWatch;
+  useEffect(() => mountAudio(), []);
   const [screen, setScreen] = useState<Screen>("cover");
   const [sheet, setSheet] = useState<Sheet>(null);
   const [error, setError] = useState("");
   const [targets, setTargets] = useState<number[]>([]);
   const [tick, update] = useState(0);
-  const [stick, setStick] = useState({ x: 0, z: 0 });
+  // Thumb motion follows pointer events directly, without rerendering the HUD.
+  const stickThumb = useRef<HTMLSpanElement>(null);
+  const stickPosition = useRef({ x: 0, z: 0 });
+  const updateStick = (position: { x: number; z: number }) => {
+    stickPosition.current = position;
+    if (stickThumb.current)
+      stickThumb.current.style.transform = `translate(calc(-50% + ${position.x * 28}px), calc(-50% + ${position.z * 28}px))`;
+  };
   const [held, setHeld] = useState(false);
   const [keyboardHints, setKeyboardHints] = useState(
     () => window.matchMedia("(any-pointer: fine)").matches,
@@ -245,6 +260,9 @@ export function App() {
     setMuted(saved.muted);
     store.save(saved);
   }, [saved]);
+  useEffect(() => {
+    setMusicState(screen !== "play" || error ? "stopped" : sheet ? "paused" : "playing");
+  }, [screen, sheet, error]);
   const resetInput = () => {
     input.current = { x: 0, z: 0, kick: false, chase: false, auto: false };
     keys.current.clear();
@@ -253,7 +271,7 @@ export function App() {
     wheelActive.current = false;
     setWheelKey((n) => n + 1);
     kickPointer.current = null;
-    setStick({ x: 0, z: 0 });
+    updateStick({ x: 0, z: 0 });
     setHeld(false);
   };
   const openSheet = (value: Sheet) => {
@@ -562,6 +580,7 @@ export function App() {
   }, [screen]);
   const start = (next = false) => {
     unlockAudio();
+    restartMatchMusic();
     resetInput();
     game.current = createGame(
       next ? g.round + 1 : 1,
@@ -587,13 +606,13 @@ export function App() {
       z = point.y,
       len = Math.max(1, Math.hypot(x, z));
     pointerMove.current = { x: x / len, z: z / len };
-    setStick({ x: x / len, z: z / len });
+    updateStick({ x: x / len, z: z / len });
   };
   const releaseStick = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== stickPointer.current) return;
     stickPointer.current = null;
     pointerMove.current = { x: 0, z: 0 };
-    setStick({ x: 0, z: 0 });
+    updateStick({ x: 0, z: 0 });
   };
   const kick = (event: PointerEvent<HTMLButtonElement>) => {
     if (
@@ -960,8 +979,9 @@ export function App() {
                     <span className="pad-arrow west">◀</span>
                     <span
                       className="stick"
-                      style={{
-                        transform: `translate(calc(-50% + ${stick.x * 28}px), calc(-50% + ${stick.z * 28}px))`,
+                      ref={(node) => {
+                        stickThumb.current = node;
+                        if (node) updateStick(stickPosition.current);
                       }}
                     />
                   </div>

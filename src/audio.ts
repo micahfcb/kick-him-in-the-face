@@ -1,16 +1,69 @@
+import { createMatchMusic, type MusicState } from "./music.ts";
 import type { Reaction } from "./comedy.ts";
 
 let context: AudioContext | undefined;
 let muted = false;
+let music: ReturnType<typeof createMatchMusic> | undefined;
+let musicState: MusicState = "stopped";
+let visible = true;
+
+export function setMusicState(value: MusicState) {
+  musicState = value;
+  music?.setState(value);
+}
+export function restartMatchMusic() {
+  musicState = "playing";
+  music?.restart();
+}
+// React owns listeners and the shared context. Cleanup is safe during the
+// development StrictMode mount/cleanup/remount cycle and during a late decode.
+export function mountAudio() {
+  const visibility = () => {
+    visible = !document.hidden;
+    music?.setVisible(visible);
+  };
+  const gesture = () => {
+    // Do not create a context until kickoff or an existing Sound button does.
+    if (context && context.state !== "running") unlockAudio();
+  };
+  visibility();
+  document.addEventListener("visibilitychange", visibility);
+  window.addEventListener("pointerdown", gesture, true);
+  window.addEventListener("keydown", gesture, true);
+  return () => {
+    document.removeEventListener("visibilitychange", visibility);
+    window.removeEventListener("pointerdown", gesture, true);
+    window.removeEventListener("keydown", gesture, true);
+    music?.dispose();
+    music = undefined;
+    musicState = "stopped";
+    const old = context;
+    context = undefined;
+    if (old && old.state !== "closed") void old.close().catch(() => {});
+  };
+}
 export function setMuted(value: boolean) {
   muted = value;
+  music?.setMuted(value);
 }
 export function unlockAudio() {
   try {
-    const nav = navigator as Navigator & { audioSession?: { type: string } };
-    if (nav.audioSession) nav.audioSession.type = "playback";
-    context ??= new AudioContext();
-    if (context.state === "suspended") void context.resume();
+    if (!context) {
+      context = new AudioContext();
+      try {
+        const nav = navigator as Navigator & { audioSession?: { type: string } };
+        if (nav.audioSession) nav.audioSession.type = "playback";
+      } catch { /* AudioSession is optional. */ }
+    }
+    if (!music) {
+      music = createMatchMusic(context);
+      music.setMuted(muted);
+      music.setVisible(visible);
+      music.setState(musicState);
+    }
+    // Safari may report "interrupted" after a call or an app switch.
+    if (context.state !== "running" && context.state !== "closed")
+      void context.resume().catch(() => {});
   } catch {
     /* Audio is optional. */
   }

@@ -35,7 +35,9 @@ Change reaction time, shot timing, aim, movement, hazard avoidance and gift deto
 
 Use the same steering curve for touch, tilt, wheel and keyboard. Ease into a run, brake promptly and keep turns continuous as the thumb passes sideways. Within 3.8 units of the boundary, guide runners pushing outward along the edge. Respect their chosen turn and leave chase, idle aim, safe goals and inward movement alone.
 
-Drive strides and dribbling from distance traveled. The planted boot moves opposite the runner during ground contact. The legs bend to keep the feet on the turf. Damp camera height separately and snap on a warp. After sustained slow frames, reduce only the resolution of the 3D scene. Keep text, controls and camera framing unchanged. Restore detail after sustained fast frames. Vehicle wheels roll according to distance and the chassis follows the slope. Reuse gift and trap models independently so collecting a parcel cannot change the appearance of others. Gift scale is 0.76. Keep sight lines clear with floodlights, stands and landmarks outside the pitch.
+Play the original music loop under the effects during a match. Use the existing sound toggle for both. Pause the track during menus and when the page is hidden. Start each round from the first beat.
+
+Drive strides and ball rotation from distance traveled. When reversing, retrace the stride and ease into the new body lean. The planted boot moves opposite the runner during ground contact. The legs bend to keep the feet on the turf. Track the player horizontally on each frame. Smooth the camera height over hills and snap on a warp. After sustained slow frames, reduce only the resolution of the 3D scene. Keep text, controls and camera framing unchanged. Restore detail after sustained fast frames. Vehicle wheels roll according to distance and the chassis follows the slope. Reuse gift and trap models independently so collecting a parcel cannot change the appearance of others. Gift scale is 0.76. Keep sight lines clear with floodlights, stands and landmarks outside the pitch.
 
 ## Rules and data contract
 
