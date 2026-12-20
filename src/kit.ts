@@ -2,7 +2,8 @@ import * as T from "three";
 import { teams } from "./cities.ts";
 
 /** Stable player identity, shared by the mesh texture and compact roster art. */
-export const kitNumber = (id: number) => [7, 9, 10, 4, 17, 5, 11, 8][id % 8];
+export const kitNumber = (id: number) =>
+  [7, 9, 10, 4, 17, 5, 11, 8, 3, 6, 12, 14, 15, 18, 21, 23][id % 16];
 
 /** Shared print colors for the product illustration and the actual kit. */
 export function kitInk(color: string) {

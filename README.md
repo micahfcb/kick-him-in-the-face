@@ -2,7 +2,7 @@
 
 [Play on GitHub Pages](https://micahfcb.github.io/kick-him-in-the-face/)
 
-A three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Choose one of 60 cities to represent. Each cup visits three different venues from 24 cities worldwide. The top corner shows where you are playing. The highest total score takes the trophy. Players who tie share it.
+A three-city football survival cup for phones and tablets. One player, 15 bots, and a city full of trouble. Choose one of 60 cities to represent. Each cup visits three different venues from 24 cities worldwide. The top corner shows where you are playing. The highest total score takes the trophy. Players who tie share it.
 
 Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
 
@@ -10,13 +10,17 @@ Swipe the globe or jersey to browse 60 teams from 33 football countries. The arr
 
 Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
 
-All seven rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Lightning Strike, Stun Pulse and Slow Motion stay under your control.
+All 15 rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Lightning Strike, Stun Pulse and Slow Motion stay under your control.
 
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
 Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it with your thumb to steer, and turn the yellow marker to the bottom to back up. Let go to stop.
 
-Every gold present gives you two energy. Each knockout earns one point and one energy. Hit a car, truck or van with a kick to destroy it for the same reward. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
+**Cup points** stay with you across all three cities. You earn one point for each knockout or vehicle you destroy. Finish first, second or third to earn an extra 3, 2 or 1 points. Getting hit or losing your ball never costs points.
+
+**Energy** buys powers for the current city. Collect a gold present for two energy. A knockout or wreck gives you one energy too. Tap the lightning button to pause and choose a power. Spending energy keeps your score intact. Everyone starts the next city with zero energy and no active powers.
+
+Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
 
 The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
@@ -58,6 +62,7 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/Globe.tsx`, `src/world.json`         | Rotating globe, country outlines and close-up map                   |
 | `src/atlas.ts`                          | Team city coordinates, country groups and regions                |
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
+| `src/visual-scale.ts`                   | Normal and giant ball dimensions                                  |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
 | `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |
 | `src/sky.ts`, `src/cel.ts`              | Illustrated skies, cel shading and player outlines               |

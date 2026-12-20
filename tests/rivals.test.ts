@@ -44,13 +44,13 @@ test("difficulty defaults to easy, persists through the cup and resets on a fres
   assert.equal(second.difficulty, "hard");
   assert.equal(third.difficulty, "hard");
   assert.equal(third.players[3].score, 7);
-  assert.equal(third.players[3].energy, 4);
+  assert.equal(third.players[3].energy, 0);
   assert.equal(createGame(1, third).difficulty, "easy");
-  assert.equal(third.players.length, 8);
+  assert.equal(third.players.length, 16);
 });
 
 test("every rival pays the same energy for powers and never spends score", () => {
-  for (let actor = 0; actor < 8; actor++) {
+  for (let actor = 0; actor < 16; actor++) {
     const g = seeded("easy");
     const p = g.players[actor];
     p.energy = 2;

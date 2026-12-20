@@ -7,6 +7,7 @@ import { buildId } from "./shell.js";
 import { createStore } from "./store.js";
 import {
   createGame,
+  placementBonus,
   step,
   usePower,
   powers,
@@ -211,9 +212,7 @@ export function App() {
   );
   const [wheelKey, setWheelKey] = useState(0);
   const wheelActive = useRef(false);
-  const [powerPreview, setPowerPreview] = useState(
-    "Collect gifts or hit rivals for energy.",
-  );
+  const [powerPreview, setPowerPreview] = useState("");
   const [feedback, setFeedback] = useState("");
   const [initialGame] = useState(() => createGame());
   const game = useRef<Game>(initialGame);
@@ -246,6 +245,7 @@ export function App() {
     setHeld(false);
   };
   const openSheet = (value: Sheet) => {
+    if (value === "powers") setPowerPreview("");
     resetInput();
     running.current = false;
     setSheet(value);
@@ -703,6 +703,11 @@ export function App() {
   const standings = [...g.players].sort(
     (a, b) => b.score - a.score || a.id - b.id,
   );
+  const cupPlace = 1 + standings.filter((p) => p.score > me.score).length;
+  const tiedPlace = standings.some((p) => p.id !== 0 && p.score === me.score);
+  const aliveCount = g.players.filter((p) => p.alive).length;
+  const roundGain = me.score - me.roundStartScore;
+  const finishBonus = placementBonus(me.place ?? 0);
   const champions = standings.filter((p) => p.score === standings[0].score);
   void tick;
   return (
@@ -711,7 +716,7 @@ export function App() {
         <main className="cover screen">
           <img
             className="cover-art"
-            src={`${import.meta.env.BASE_URL}cover.webp?v=match1`}
+            src={`${import.meta.env.BASE_URL}cover.webp?v=match2`}
             width="1536"
             height="864"
             alt="Houston number 7 lines up a kick on the pitch, with rivals and a blue sports car ahead."
@@ -809,11 +814,10 @@ export function App() {
             </button>
             <div className="score-strip">
               <span>
-                <b>{me.score}</b>{" "}
-                {Math.abs(me.score) === 1 ? "point" : "points"}
+                <b>{me.score}</b> cup points
               </span>
               <span>
-                <b>{g.players.filter((p) => p.alive).length}</b> left
+                <b>{aliveCount}</b> left
               </span>
             </div>
             <div
@@ -823,7 +827,12 @@ export function App() {
             >
               {!me.alive ? (
                 <>
-                  <strong>YOU’RE OUT!</strong>
+                  <strong>
+                    {me.place ? `FINISHED #${me.place}` : "YOU’RE OUT!"}
+                    {me.place && me.place <= 3
+                      ? ` · +${placementBonus(me.place)} BONUS`
+                      : ""}
+                  </strong>
                   <span>{g.cause || "A rival got you."}</span>
                   {g.watch !== 0 && feedback && feedback !== g.cause && (
                     <span className="watch-event">{feedback}</span>
@@ -838,6 +847,8 @@ export function App() {
                 </>
               ) : feedback ? (
                 <strong>{feedback}</strong>
+              ) : aliveCount <= 3 ? (
+                <strong>FINAL {aliveCount} · Keep going!</strong>
               ) : null}
             </div>
           </header>
@@ -1026,45 +1037,81 @@ export function App() {
           {screen === "result" && (
             <section className="result-overlay" aria-live="polite">
               <div className="result-panel">
-                <span className="eyebrow">
-                  {g.round === 3
-                    ? "THREE CITY CUP"
-                    : `${city.name}, ${city.country}`}
-                </span>
-                <div className="trophy" aria-hidden="true">
-                  {g.round === 3 ? <SportsIcon name="trophy" /> : <BallIcon />}
+                <div className="result-summary">
+                  {g.round === 3 && (
+                    <div className="cup-trophy" aria-hidden="true">
+                      <SportsIcon name="trophy" />
+                    </div>
+                  )}
+                  <span className="eyebrow">
+                    {g.round === 3
+                      ? "THREE CITY CUP"
+                      : `${city.name}, ${city.country}`}
+                  </span>
+                  <h2>
+                    {g.round === 3
+                      ? champions.some((p) => p.id === 0)
+                        ? "YOU WON!"
+                        : "GREAT CUP!"
+                      : g.winner === 0
+                        ? "YOU SURVIVED!"
+                        : `FINISHED #${me.place ?? "–"}`}
+                  </h2>
+                  {g.round === 3 && (
+                    <p className="final-finish">
+                      Round 3 finish: #{me.place ?? "–"}
+                    </p>
+                  )}
+                  {!me.alive && g.cause && (
+                    <p className="result-cause">{g.cause}</p>
+                  )}
+                  <p className="round-reward">
+                    <strong>+{roundGain}</strong>{" "}
+                    {roundGain === 1 ? "point" : "points"} this round
+                  </p>
+                  <p className="round-breakdown">
+                    {roundGain - finishBonus} from attacks
+                    {finishBonus > 0 ? ` + ${finishBonus} finish bonus` : ""}
+                  </p>
+                  <p className="cup-total">
+                    <b>
+                      {me.score} cup {me.score === 1 ? "point" : "points"}
+                    </b>
+                    <span>
+                      {tiedPlace ? "Tied " : ""}#{cupPlace} of{" "}
+                      {g.players.length} in the cup
+                    </span>
+                  </p>
+                  {g.round === 3 ? (
+                    <p className="cup-winners">
+                      {champions
+                        .map((p) => (p.id === 0 ? "You" : p.name))
+                        .join(" & ")}{" "}
+                      {champions.length > 1
+                        ? "share the trophy!"
+                        : champions[0].id === 0
+                          ? "take the trophy!"
+                          : "takes the trophy!"}
+                    </p>
+                  ) : (
+                    <p className="round-reset">
+                      Energy resets to 0. You keep your points.
+                    </p>
+                  )}
+                  {g.round === 3 && (
+                    <p className="cup-best">YOUR BEST: {saved.best}</p>
+                  )}
                 </div>
-                <h2>
-                  {g.round === 3
-                    ? champions.some((p) => p.id === 0)
-                      ? "YOU WON!"
-                      : "GREAT CUP!"
-                    : g.winner === 0
-                      ? "YOU SURVIVED!"
-                      : `${g.players[g.winner ?? 0].name.toUpperCase()} WINS!`}
-                </h2>
-                {!me.alive && g.cause && (
-                  <p className="result-cause">{g.cause}</p>
-                )}
-                <p>
-                  {g.round === 3
-                    ? `${champions.map((p) => p.name).join(" & ")} ${champions.length > 1 ? "share the trophy" : "takes the trophy"}.`
-                    : ""}{" "}
-                  <strong>
-                    You have {me.score}{" "}
-                    {Math.abs(me.score) === 1 ? "point" : "points"}
-                  </strong>
-                </p>
-                {g.round === 3 && (
-                  <p className="cup-best">YOUR BEST: {saved.best}</p>
-                )}
-                <ol className="standings">
-                  {standings.map((p, i) => (
+                <ol
+                  className="standings"
+                  aria-label="Cup standings. Scroll for all teams."
+                  tabIndex={0}
+                >
+                  {standings.map((p) => (
                     <li key={p.id} className={p.id === 0 ? "you-row" : ""}>
                       <span>
-                        {i > 0 && p.score === standings[i - 1].score
-                          ? "="
-                          : i + 1}
+                        {standings.filter((other) => other.score > p.score)
+                          .length + 1}
                       </span>
                       <i style={{ background: p.color }} />
                       <b>
@@ -1130,13 +1177,16 @@ export function App() {
                 <p>
                   <SportsIcon name="gift" />
                   <span>
-                    <b>Powers</b>Grab gifts for energy. Tap ϟ for powers. Rivals
-                    use them too!
+                    <b>Powers</b>Gifts give +2 energy. Hits give +1 point and +1
+                    energy. Use energy this round!
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="goal" />
                   <span>
+                    <b>Stay in to score</b>Top three earn +3, +2, +1 cup points.
+                    Cup points stay!
+                    <br />
                     <b>Three safe goals</b>Rest inside for 11 seconds. Leave to
                     kick. Goals move!
                   </span>
@@ -1210,8 +1260,12 @@ export function App() {
             <>
               <p className="power-summary" role="status">
                 <strong>{me.energy} ϟ</strong>
-                <span>{powerPreview}</span>
-                <small>PAUSED</small>
+                <span>
+                  {powerPreview ||
+                    (me.energy
+                      ? "Use your energy now. It resets next round."
+                      : "Get energy from gifts and hits. It resets each round.")}
+                </span>
               </p>
               <div className="power-list compact-powers">
                 {powerMenu.map((p) => {
@@ -1274,8 +1328,14 @@ export function App() {
             </>
           ) : (
             <>
-              <p className="small-copy">Tap jerseys, then Zap. Game paused.</p>
-              <div className="target-grid">
+              <p className="small-copy target-copy">
+                Choose up to 2 rivals · {targets.length}/2 selected · Paused
+              </p>
+              <div
+                className="target-grid"
+                tabIndex={0}
+                aria-label="Rivals. Scroll to see all targets."
+              >
                 {g.players
                   .filter((p) => p.id !== 0 && p.alive && !inGoal(g, p))
                   .map((p) => (
@@ -1302,7 +1362,7 @@ export function App() {
                   ))}
               </div>
               <button
-                className="btn-primary"
+                className="btn-primary zap-action"
                 disabled={!targets.length}
                 onClick={() => {
                   if (usePower(g, "lightning", targets)) {
@@ -1311,7 +1371,8 @@ export function App() {
                   }
                 }}
               >
-                ZAP {targets.length || ""} RIVALS ϟ
+                ZAP {targets.length || ""}{" "}
+                {targets.length === 1 ? "RIVAL" : "RIVALS"} ϟ
               </button>
             </>
           )}

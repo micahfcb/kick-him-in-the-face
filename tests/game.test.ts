@@ -40,7 +40,7 @@ function clearBalls(g: Game) {
 }
 function duel(): Game {
   const g = createGame();
-  for (let i = 2; i < 8; i++) {
+  for (let i = 2; i < g.players.length; i++) {
     g.players[i].alive = false;
     g.players[i].ball = null;
     g.balls[i].holder = null;
@@ -66,7 +66,7 @@ test("massive opening keeps rivals away and gives a safe gift ahead", () => {
   assert.equal(p.team, 1);
   assert.equal(p.name, teams[1].name);
   assert.equal(p.color, teams[1].color);
-  assert.equal(new Set(g.players.map((p) => p.team)).size, 8);
+  assert.equal(new Set(g.players.map((p) => p.team)).size, 16);
   assert.ok(
     g.players.slice(1).every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 40),
   );
@@ -78,7 +78,7 @@ test("massive opening keeps rivals away and gives a safe gift ahead", () => {
   g.players.slice(1).forEach((q) => (q.freeze = 100));
   step(g, { ...idle, kick: true }, 0.01);
   advance(g, 2);
-  assert.equal(g.players.filter((q) => q.alive).length, 8);
+  assert.equal(g.players.filter((q) => q.alive).length, 16);
   assert.equal(g.players[0].score, 0);
 });
 test("cup route samples three distinct valid city indices and stays fixed for three rounds", () => {
@@ -100,12 +100,12 @@ test("cup route samples three distinct valid city indices and stays fixed for th
   }
   assert.ok(routes.size > 1);
 });
-test("new rounds carry scores and energy, while a replay resets the cup", () => {
+test("new rounds carry scores and reset energy, while a replay resets the cup", () => {
   const previous = createGame();
   Object.assign(previous.players[0], { score: 3, energy: 8, shield: true });
   const g = createGame(2, previous);
   assert.equal(g.players[0].score, 3);
-  assert.equal(g.players[0].energy, 8);
+  assert.equal(g.players[0].energy, 0);
   assert.equal(g.players[0].shield, false);
   assert.equal(g.radius, 106);
   assert.equal(g.yaw, 0);
@@ -186,7 +186,7 @@ test("a physical kicked ball eliminates in one hit and awards score and energy",
   assert.equal(g.players[0].energy, 1);
   assert.ok(g.events.some((e) => e.player === 0 && e.text.includes("+1")));
 });
-test("stealing loses one available score and energy, once, floored at zero", () => {
+test("stealing preserves score and energy for the previous owner", () => {
   for (const available of [0, 3]) {
     const g = createGame();
     clearBalls(g);
@@ -199,10 +199,10 @@ test("stealing loses one available score and energy, once, floored at zero", () 
     Object.assign(g.balls[0], { x: 0, z: 66, owner: 1 });
     step(g, idle, 0.01);
     assert.equal(g.players[0].ball, 0);
-    assert.equal(g.players[1].score, Math.max(0, available - 1));
-    assert.equal(g.players[1].energy, Math.max(0, available - 1));
+    assert.equal(g.players[1].score, available);
+    assert.equal(g.players[1].energy, available);
     advance(g, 0.2);
-    assert.equal(g.players[1].energy, Math.max(0, available - 1));
+    assert.equal(g.players[1].energy, available);
   }
 });
 test("eliminated holders leave neutral recoverable balls", () => {
@@ -362,8 +362,12 @@ test("all three rounds converge physically and preserve the cup route", () => {
       assert.notEqual(g.winner, null, `${context}: stalled`);
       assert.equal(g.players.filter((p) => p.alive).length, 1, context);
       const outs = g.events.filter((event) => event.kind === "out");
-      assert.equal(outs.length, 7, context);
-      assert.equal(new Set(outs.map((event) => event.player)).size, 7, context);
+      assert.equal(outs.length, 15, context);
+      assert.equal(
+        new Set(outs.map((event) => event.player)).size,
+        15,
+        context,
+      );
       assert.ok(!outs.some((event) => event.player === g.winner), context);
       assert.deepEqual(
         g.events
@@ -979,13 +983,15 @@ test("Slow Motion slows bots, cars, aircraft and enemy balls while the user keep
     });
     g.cars.push({ x: -90, z: -20, dx: 1, dz: 0, warning: 0, target: 1 });
   }
+  const start = { ...normal.players[1] };
   assert.ok(usePower(slow, "slow"));
   assert.equal(slow.slow, 7);
   advance(normal, 0.5, { ...idle, z: -1 });
   advance(slow, 0.5, { ...idle, z: -1 });
   assert.equal(normal.players[0].z, slow.players[0].z);
   assert.ok(
-    Math.abs(slow.players[1].x + 66) < Math.abs(normal.players[1].x + 66),
+    Math.hypot(slow.players[1].x - start.x, slow.players[1].z - start.z) <
+      Math.hypot(normal.players[1].x - start.x, normal.players[1].z - start.z),
   );
   assert.ok(slow.cars[0].x < normal.cars[0].x);
   assert.ok(slow.flights[0].x < normal.flights[0].x);

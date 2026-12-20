@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Color } from "three";
-import { kitInk } from "../src/kit.ts";
+import { kitInk, kitNumber } from "../src/kit.ts";
 import { teams } from "../src/cities.ts";
 
 const luminance = (hex: string) => {
@@ -15,4 +15,10 @@ test("every city has readable shirt lettering on its real fabric color", () => {
     const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     assert.ok(contrast >= 4.5, `${team.name}: ${contrast}`);
   }
+});
+
+test("sixteen players have distinct shirt numbers and retain the original eight", () => {
+  const numbers = Array.from({ length: 16 }, (_, id) => kitNumber(id));
+  assert.equal(new Set(numbers).size, 16);
+  assert.deepEqual(numbers.slice(0, 8), [7, 9, 10, 4, 17, 5, 11, 8]);
 });

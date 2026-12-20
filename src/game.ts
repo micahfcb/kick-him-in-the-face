@@ -55,6 +55,8 @@ export type Player = {
   moving: boolean;
   alive: boolean;
   score: number;
+  roundStartScore: number;
+  place?: number;
   energy: number;
   ball: number | null;
   shield: boolean;
@@ -341,15 +343,17 @@ export function createGame(
   team = 0,
   difficulty: Difficulty = "easy",
 ): Game {
+  // Two staggered rings leave shooting lanes and room to learn at kickoff.
   const positions = [
     [0, 66],
-    [-66, 0],
-    [66, 0],
-    [-66, -44],
-    [66, -44],
-    [-22, -66],
-    [22, -66],
-    [-44, 44],
+    ...Array.from({ length: 9 }, (_, i) => {
+      const angle = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 10;
+      return [Math.cos(angle) * 78, Math.sin(angle) * 78];
+    }),
+    ...Array.from({ length: 6 }, (_, i) => {
+      const angle = (i * Math.PI) / 3;
+      return [Math.cos(angle) * 32, Math.sin(angle) * 32];
+    }),
   ];
   const carried = round > 1 ? previous : undefined;
   team = Number.isInteger(team) && teams[team] ? team : 0;
@@ -362,7 +366,7 @@ export function createGame(
   }
   const rgb = (color: string) =>
     [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  while (roster.length < 8) {
+  while (roster.length < positions.length) {
     const ranked = available
       .map((id) => {
         const color = rgb(teams[id].color);
@@ -394,7 +398,8 @@ export function createGame(
     moving: false,
     alive: true,
     score: carried?.players[id]?.score ?? 0,
-    energy: carried?.players[id]?.energy ?? 0,
+    roundStartScore: carried?.players[id]?.score ?? 0,
+    energy: 0,
     ball: id,
     shield: false,
     speed: 0,
@@ -413,7 +418,7 @@ export function createGame(
   }));
   const g: Game = {
     difficulty: carried?.difficulty ?? difficulty,
-    goal: { x: 85, z: 46, remaining: 0 },
+    goal: { x: 80, z: 58, remaining: 0 },
     goals: [],
     flights: [],
     shots: [],
@@ -438,6 +443,15 @@ export function createGame(
     { x: -83, z: -43, remaining: 0 },
     { x: 30, z: -88, remaining: 0 },
   ];
+  // Every rival gets the same nearby opening opportunity as the home player.
+  for (const p of players.slice(1)) {
+    const inward = direction(-p.x, -p.z);
+    g.pickups.push({
+      x: p.x + inward.x * 8,
+      z: p.z + inward.z * 8,
+      kind: "gift",
+    });
+  }
   const s = state(g);
   for (let x = -88; x <= 88; x += 17)
     for (let z = -88; z <= 88; z += 17) {
@@ -449,11 +463,9 @@ export function createGame(
       if (random(g) < 0.25) continue;
       // More gifts reward moving across the field.
       const offset = () => (random(g) < 0.5 ? -1 : 1) * (1.6 + random(g) * 2.2);
-      g.pickups.push({
-        x: x + offset(),
-        z: z + offset(),
-        kind: "gift",
-      });
+      const item: Pickup = { x: x + offset(), z: z + offset(), kind: "gift" };
+      if (g.pickups.every((other) => distance(item, other) >= 3.2))
+        g.pickups.push(item);
     }
   if (!g.route.length) {
     const indices = cities.map((_, index) => index);
@@ -478,9 +490,9 @@ function targetFor(g: Game, p: Player, autoAim = false): Player | undefined {
     const dir = direction(q.x - p.x, q.z - p.z);
     const dot = dir.x * p.dx + dir.z * p.dz;
     if (autoAim && (dot < Math.cos(0.65) || d > 26)) continue;
-    // The first city lets the child learn. Later cities challenge the user earlier.
+    // Every kickoff gives the child room to learn before later-city pursuit.
     const level = clamp(g.round, 1, 3);
-    const playerBias = g.time < 5 - level ? 100 : [12, -1.25, -2][level - 1];
+    const playerBias = g.time < 16 ? 16 : [12, -1.25, -2][level - 1];
     const bias = autoAim ? (1 - dot) * 6 : q.id === 0 ? playerBias : 0;
     const score = d + bias;
     if (score < bestScore) {
@@ -524,13 +536,19 @@ export function aim(g: Game): {
   return target ? direction(target.x - p.x, target.z - p.z) : facing;
 }
 
+/** Cup points for surviving to the podium. These never grant round energy. */
+export function placementBonus(place: number): number {
+  return place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
+}
+
 function checkWinner(g: Game) {
   if (g.winner !== null) return;
   const alive = g.players.filter((p) => p.alive);
   if (alive.length === 1) {
     const p = alive[0];
     g.winner = p.id;
-    p.score += 3;
+    p.place = 1;
+    p.score += placementBonus(1);
     p.moving = false;
     emit(g, "win", p, "Round won! +3");
   }
@@ -557,6 +575,8 @@ function hit(
     emit(g, "power", p, "Shield saved you!");
     return false;
   }
+  p.place = g.players.filter((q) => q.alive).length;
+  p.score += placementBonus(p.place);
   p.alive = false;
   p.outBy = outBy;
   p.moving = false;
@@ -1507,22 +1527,7 @@ function balls(g: Game, dt: number, hazardDt = dt) {
       ) {
         if (b.owner !== null && b.owner !== p.id) {
           const previous = g.players[b.owner];
-          const lostScore = previous.score > 0;
-          const lostEnergy = previous.energy > 0;
-          previous.score = Math.max(0, previous.score - 1);
-          previous.energy = Math.max(0, previous.energy - 1);
-          emit(
-            g,
-            "steal",
-            previous,
-            lostScore && lostEnergy
-              ? "Ball stolen! −1 point, −1 energy"
-              : lostScore
-                ? "Ball stolen! −1 point"
-                : lostEnergy
-                  ? "Ball stolen! −1 energy"
-                  : "Ball stolen!",
-          );
+          emit(g, "steal", previous, "Ball stolen! Get another ball");
           emit(g, "steal", p, "You got the ball!");
         } else emit(g, "pickup", p, "Ball ready!");
         b.owner = p.id;

@@ -1,3 +1,8 @@
+import {
+  BALL_RADIUS,
+  BALL_MODEL_RADIUS,
+  ballRenderScale,
+} from "./visual-scale.ts";
 import { cel } from "./cel.ts";
 import { reactionPose, type Reaction } from "./comedy.ts";
 import { comicEffects } from "./effects.ts";
@@ -173,7 +178,7 @@ function mini(id: number, color: string, accent: string): Mini {
 }
 function football() {
   const g = new T.Group();
-  const geo = new T.IcosahedronGeometry(0.43, 2);
+  const geo = new T.IcosahedronGeometry(BALL_MODEL_RADIUS, 2);
   const shell = new T.Mesh(
     geo,
     cel(new T.MeshLambertMaterial({ color: white })),
@@ -925,11 +930,17 @@ export function createScene(canvas: HTMLCanvasElement) {
           scene.add(players[i]!.root);
         }
         const m = players[i]!;
-        const nearby = Math.hypot(p.x - hero.x, p.z - hero.z) < 30;
-        m.root.traverse((o) => {
-          if (o instanceof T.Mesh)
-            o.castShadow = nearby && o.name !== "athleteInk";
-        });
+        // Hysteresis keeps shadows stable at the limit and avoids traversing
+        // all sixteen articulated rigs every frame.
+        const distance = Math.hypot(p.x - hero.x, p.z - hero.z);
+        const nearby = distance < (m.root.userData.nearby ? 33 : 29);
+        if (m.root.userData.nearby !== nearby) {
+          m.root.userData.nearby = nearby;
+          m.root.traverse((o) => {
+            if (o instanceof T.Mesh)
+              o.castShadow = nearby && o.name !== "athleteInk";
+          });
+        }
         m.root.visible = p.alive;
         if (!p.alive) {
           let k = knockouts[i];
@@ -1102,9 +1113,14 @@ export function createScene(canvas: HTMLCanvasElement) {
         ).material;
         shell.color.set(teamColor);
         shell.emissive.set(teamColor).multiplyScalar(owned ? 0.14 : 0);
+        const detailed =
+          Math.hypot(b.x - hero.x, b.z - hero.z) <
+          (m.userData.detailed ? 48 : 44);
+        m.userData.detailed = detailed;
         m.children.forEach((child) => {
+          if (child instanceof T.InstancedMesh) child.visible = detailed;
           if (child.name === "orange" || child.name === "rim") {
-            child.visible = owned;
+            child.visible = owned && detailed;
             if (child instanceof T.Mesh)
               (child.material as T.MeshBasicMaterial).color.set(
                 child.name === "rim"
@@ -1135,7 +1151,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           m.position.set(
             dribble.x * keepInside,
             ground(dribble.x * keepInside, dribble.z * keepInside) +
-              0.275 +
+              (b.giant ? 0.55 : BALL_RADIUS) +
               dribbleBob,
             dribble.z * keepInside,
           );
@@ -1145,11 +1161,15 @@ export function createScene(canvas: HTMLCanvasElement) {
           }
         } else {
           visual.release = Math.min(1, visual.release + Math.max(0, dt) / 0.13);
-          m.position.set(b.x, ground(b.x, b.z) + (b.giant ? 0.55 : 0.275), b.z);
+          m.position.set(
+            b.x,
+            ground(b.x, b.z) + (b.giant ? 0.55 : BALL_RADIUS),
+            b.z,
+          );
           if (visual.release < 1)
             m.position.lerp(visual.from, 1 - visual.release);
         }
-        m.scale.setScalar(b.giant ? 1.24 : 0.626);
+        m.scale.setScalar(ballRenderScale(b.giant));
         if (dt > 0) {
           m.rotation.x += b.vz * dt * 2;
           m.rotation.z -= b.vx * dt * 2;
