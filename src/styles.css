@@ -1229,7 +1229,7 @@ dialog .sheet-heading {
 }
 
 
-/* Every power remains visible: 5 columns, 3 rows, including short phones. */
+/* Every power remains visible: 5 columns, 4 rows, including short phones. */
 dialog:has(.compact-powers) {
   width: min(820px, calc(100 * var(--game-dvw) - 24px));
   padding: 12px;
@@ -1954,8 +1954,8 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
   right: 7px;
   font-size: 12px;
 }
-.power-list.compact-powers button:last-child {
-  grid-column: span 2;
+.power-list.compact-powers button {
+  grid-column: auto;
 }
 @container game (max-height: 384px) {
   dialog:has(.compact-powers) {

@@ -24,7 +24,8 @@ export type Power =
   | "grow"
   | "shrink"
   | "laser"
-  | "mini";
+  | "mini"
+  | "boomerang";
 export const powers: { id: Power; cost: number; name: string }[] = [
   { id: "grow", cost: 4, name: "Giant" },
   { id: "shrink", cost: 2, name: "Tiny" },
@@ -45,6 +46,7 @@ export const powers: { id: Power; cost: number; name: string }[] = [
   { id: "warp", cost: 3, name: "Safe Warp" },
   { id: "refill", cost: 2, name: "Gift Rush" },
   { id: "slow", cost: 3, name: "Slow Motion" },
+  { id: "boomerang", cost: 3, name: "Boomerang" },
 ];
 export type Player = {
   id: number;
@@ -678,7 +680,8 @@ function kick(
     b = g.balls[index];
   if (!b || b.holder !== p.id) return;
   const giant = p.armed === "thunder",
-    triple = p.armed === "triple";
+    triple = p.armed === "triple",
+    boomerang = p.armed === "boomerang";
   p.ball = null;
   p.armed = null;
   const speed = kickSpeed(giant);
@@ -700,9 +703,11 @@ function kick(
       hot: true,
       giant,
     });
+    boomerangs.delete(ball);
     state(g).ages[i] = 0;
   };
   launch(b, dir, index);
+  if (boomerang) boomerangs.set(b, { owner: p.id, elapsed: 0, returning: false });
   if (triple)
     for (const angle of [-0.24, 0.24]) {
       const d = {
@@ -715,13 +720,20 @@ function kick(
       // Recycle a dormant loose ball before growing the array.
       let slot = g.balls.findIndex(
         (v, i) =>
-          i !== index && v.holder === null && !v.hot && state(g).ages[i] > 10,
+          i !== index &&
+          v.holder === null &&
+          !v.hot &&
+          !boomerangs.has(v) &&
+          state(g).ages[i] > 10,
       );
       if (slot < 0) slot = g.balls.length;
       g.balls[slot] = extra;
       launch(extra, d, slot);
     }
-  emit(g, "kick", p, giant ? "Thunder kick!" : triple ? "Triple kick!" : "");
+  emit(
+    g, "kick", p,
+    giant ? "Thunder kick!" : triple ? "Triple kick!" : boomerang ? "Boomerang kick!" : "",
+  );
 }
 
 // A clear path must exist before energy is spent. Cover can still break
@@ -775,10 +787,12 @@ export function powerBlock(g: Game, id: Power, actor = 0): string {
     !g.players.some((q) => q.alive && q.id !== p.id && !inGoal(g, q))
   )
     return "No exposed rivals";
+  if (id === "boomerang" && g.balls.some((b) => boomerangs.get(b)?.owner === actor))
+    return "Boomerang is flying";
   if (id === "recall" && p.ball !== null) return "You have a ball";
-  if ((id === "triple" || id === "thunder") && p.ball === null)
+  if ((id === "triple" || id === "thunder" || id === "boomerang") && p.ball === null)
     return "Get a ball first";
-  if ((id === "triple" || id === "thunder") && p.armed !== null)
+  if ((id === "triple" || id === "thunder" || id === "boomerang") && p.armed !== null)
     return "Kick your powered ball first";
   if (
     (id === "laser" || id === "mini") &&
@@ -990,7 +1004,10 @@ export function usePowerFor(
     state(g).ages[slot] = 0;
     p.ball = slot;
     message = "Ball recalled!";
-  } else p.armed = power;
+  } else {
+    p.armed = power;
+    if (power === "boomerang") message = "Next kick comes back!";
+  }
   emit(g, "power", p, message, p.id);
   g.events[g.events.length - 1].power = power;
   return true;
@@ -1000,7 +1017,10 @@ export function freeBall(g: Game, p: Player): Ball | undefined {
   let nearest: Ball | undefined,
     best = Infinity;
   for (const b of g.balls)
-    if (b.holder === null && !b.hot && Math.hypot(b.vx, b.vz) < 5) {
+    if (
+      b.holder === null && !b.hot && !boomerangs.has(b) &&
+      Math.hypot(b.vx, b.vz) < 5
+    ) {
       const d = distance(p, b);
       if (d < best) {
         nearest = b;
@@ -1645,12 +1665,61 @@ function wreck(g: Game, car: Car, b: Ball) {
   });
 }
 
+// Keep return state on the ball itself, so recall/recycling and a new round
+// cannot leave callbacks that reclaim a different ball in the same array slot.
+const boomerangs = new WeakMap<
+  Ball, { owner: number; elapsed: number; returning: boolean }
+>();
+
+function returnBall(g: Game, b: Ball, index: number, dt: number): boolean {
+  const flight = boomerangs.get(b);
+  if (!flight) return false;
+  const p = g.players[flight.owner];
+  flight.elapsed += dt;
+  if (!p?.alive || p.ball !== null || b.holder !== null || flight.elapsed > 5) {
+    boomerangs.delete(b);
+    // Never alter another player's held ball, even if possession changed.
+    if (b.holder === null) {
+      b.hot = false;
+      b.giant = false;
+      b.vx = b.vz = 0;
+    }
+    return false;
+  }
+  if (!flight.returning && flight.elapsed < 1.05 && b.hot) return false;
+  if (!flight.returning) {
+    flight.returning = true;
+    emit(g, "power", p, "Boomerang coming back!");
+    g.events[g.events.length - 1].power = "boomerang";
+  }
+  b.hot = false;
+  b.giant = false;
+  const dx = p.x - b.x, dz = p.z - b.z;
+  const length = Math.hypot(dx, dz), travel = 32 * dt;
+  if (length <= Math.max(1, travel)) {
+    boomerangs.delete(b);
+    b.owner = p.id;
+    b.holder = p.id;
+    b.vx = b.vz = 0;
+    p.ball = index;
+    state(g).ages[index] = 0;
+    emit(g, "pickup", p, "Boomerang caught!");
+  } else {
+    b.vx = dx / length * 32;
+    b.vz = dz / length * 32;
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+  }
+  return true;
+}
+
 function balls(g: Game, dt: number, hazardDt = dt) {
   const s = state(g);
   for (let index = 0; index < g.balls.length; index++) {
     const b = g.balls[index];
     const ballDt = b.owner === 0 ? dt : hazardDt;
     s.ages[index] = (s.ages[index] ?? 0) + ballDt;
+    if (returnBall(g, b, index, ballDt)) continue;
     if (b.holder !== null) {
       const p = g.players[b.holder];
       b.x = p.x + p.dx * 0.9 * playerScale(p);
@@ -1736,6 +1805,7 @@ function balls(g: Game, dt: number, hazardDt = dt) {
       if (!p.alive) continue;
       if (
         !b.hot &&
+        !boomerangs.has(b) &&
         p.ball === null &&
         p.freeze <= 0 &&
         d < (p.id === 0 ? 1.42 : 1.04) * Math.max(1, playerScale(p)) &&

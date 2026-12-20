@@ -73,6 +73,14 @@ export function PowerIcon({ name }: { name: string }) {
         <path d="m8 12 5 5m40 30 5 5M7 48l6-5m39-27 6-5" stroke="#c5adff" />
       </>
     ),
+    boomerang: (
+      <>
+        <path d="M13 22a22 22 0 1 1 1 26" stroke="#ffdb34" strokeWidth="8" />
+        <path d="m4 8 1 23 23-3Z" fill="#ffaf71" />
+        <circle cx="34" cy="34" r="11" fill="white" />
+        <path d="m34 27 7 5-3 8h-8l-3-8Z" fill="#102b40" />
+      </>
+    ),
     recall: (
       <>
         <path

@@ -6,7 +6,7 @@ import {
 import { cel } from "./cel.ts";
 import { reactionPose, type Reaction } from "./comedy.ts";
 import { comicEffects } from "./effects.ts";
-import { drawSky } from "./sky.ts";
+import { createSky } from "./sky.ts";
 import { advanceGait, gait } from "./motion.ts";
 import * as T from "three";
 import { handShots } from "./hand-shots.ts";
@@ -28,6 +28,7 @@ import {
 } from "./game.ts";
 import { teams } from "./cities.ts";
 import { conformRing } from "./field-surface.ts";
+import { contactMaterial, contactShadow, placeContact, athleteShadows } from "./ground-contact.ts";
 import { ground, weather, type Weather } from "./field.ts";
 
 type Mini = {
@@ -38,6 +39,7 @@ type Mini = {
   legs: T.Bone[];
   shield: T.Mesh;
   ring: T.Mesh;
+  contact: T.Mesh;
   animate: (
     phase: number,
     moving: boolean,
@@ -106,30 +108,6 @@ function label(text: string, color = white, bg = "transparent", size = 128) {
   s.scale.set(2.2, (2.2 * size) / 256, 1);
   return s;
 }
-function disc(
-  g: T.Object3D,
-  x: number,
-  z: number,
-  r: number,
-  color: string,
-  opacity = 1,
-  y = 0.035,
-) {
-  const m = new T.Mesh(
-    circleGeo,
-    new T.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthWrite: false,
-    }),
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
-  m.scale.setScalar(r);
-  g.add(m);
-  return m;
-}
 function ring(g: T.Object3D, r: number, color: string, width = 0.08) {
   const m = new T.Mesh(
     new T.RingGeometry(r - width, r, 40),
@@ -141,7 +119,7 @@ function ring(g: T.Object3D, r: number, color: string, width = 0.08) {
   g.add(m);
   return m;
 }
-function mini(id: number, color: string, accent: string): Mini {
+function mini(id: number, color: string, accent: string, contactMat: T.MeshBasicMaterial): Mini {
   const root = new T.Group();
   const { body, arms, legs, animate, raiseHands } = makeAthlete(
     id,
@@ -151,8 +129,8 @@ function mini(id: number, color: string, accent: string): Mini {
   root.add(body);
   body.rotation.order = "YXZ";
   root.userData.kit = color + accent;
-  const shadow = disc(root, 0.13, 0.1, 0.8, ink, 0.35, 0.018);
-  shadow.scale.z = 0.8;
+  const shadow = contactShadow(contactMat);
+  root.add(shadow);
   const r = ring(
     root,
     id === 0 ? 0.98 : 0.7,
@@ -180,6 +158,7 @@ function mini(id: number, color: string, accent: string): Mini {
     animate,
     shield,
     ring: r,
+    contact: shadow,
     kickTime: 1,
     pose: gait(id),
   };
@@ -261,13 +240,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const aerial = aerialVisuals(scene);
   const wrecks = wreckVisuals(scene);
   const previousCars: Game["cars"] = [];
-  const skyCanvas = document.createElement("canvas");
-  skyCanvas.width = 1024;
-  skyCanvas.height = 512;
-  const skyContext = skyCanvas.getContext("2d")!;
-  const skyTexture = new T.CanvasTexture(skyCanvas);
-  skyTexture.colorSpace = T.SRGBColorSpace;
-  scene.background = skyTexture;
+  const sky = createSky(scene);
   scene.fog = new T.Fog("#c8d9d7", 110, 338);
   scene.add(new T.HemisphereLight("#dceafa", "#647956", 1.6));
   const sun = new T.DirectionalLight("#ffdfae", 3.0);
@@ -337,6 +310,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   scene.add(world);
   let city = -1;
   let lastGame: Game | null = null;
+  const playerContactMaterial = contactMaterial();
   const players: Mini[] = [],
     balls: T.Group[] = [],
     ballDanger: T.Group[] = [],
@@ -641,8 +615,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           : venueWeather === "snow"
             ? ["#819cc1", "#b4d0df", "#e1eceb"]
             : ["#327baa", "#9ec8db", "#e3e9df"];
-    drawSky(skyContext, colors, venueWeather, index);
-    skyTexture.needsUpdate = true;
+    sky.setVenue(colors, venueWeather, index);
     (scene.fog as T.Fog).color.set(colors[1]!);
     sun.color.set(
       venueWeather === "sunset"
@@ -727,7 +700,8 @@ export function createScene(canvas: HTMLCanvasElement) {
               for (const m of Array.isArray(o.material)
                 ? o.material
                 : [o.material])
-                if ("map" in m) (m as T.MeshStandardMaterial).map?.dispose();
+                if (m !== playerContactMaterial && "map" in m)
+                  (m as T.MeshStandardMaterial).map?.dispose();
               if (o.geometry !== cubeGeo && o.geometry !== circleGeo)
                 o.geometry.dispose();
               const materials = Array.isArray(o.material)
@@ -736,6 +710,7 @@ export function createScene(canvas: HTMLCanvasElement) {
               materials.forEach((material) => {
                 if (
                   material !== flat &&
+                  material !== playerContactMaterial &&
                   ![...materialCache.values()].includes(
                     material as T.MeshLambertMaterial,
                   )
@@ -806,6 +781,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         follow.z + forwardZ * view.ahead + forwardX * 1.65,
       );
       camera.updateMatrixWorld();
+      sky.update(camera, dt, reduce);
       const radius = game.radius;
       if (boundary.userData.radius !== radius) {
         boundary.userData.radius = radius;
@@ -943,7 +919,7 @@ export function createScene(canvas: HTMLCanvasElement) {
 
       game.players.forEach((p, i) => {
         if (!players[i]) {
-          players[i] = mini(i, p.color, teams[p.team]?.accent ?? white);
+          players[i] = mini(i, p.color, teams[p.team]?.accent ?? white, playerContactMaterial);
           scene.add(players[i]!.root);
         }
         const m = players[i]!;
@@ -953,10 +929,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         const nearby = distance < (m.root.userData.nearby ? 33 : 29);
         if (m.root.userData.nearby !== nearby) {
           m.root.userData.nearby = nearby;
-          m.root.traverse((o) => {
-            if (o instanceof T.Mesh)
-              o.castShadow = nearby && o.name !== "athleteInk";
-          });
+          athleteShadows(m.body, nearby);
         }
         m.root.visible = p.alive;
         if (!p.alive) {
@@ -1008,6 +981,7 @@ export function createScene(canvas: HTMLCanvasElement) {
             leg.rotation.z = (j ? 1 : -1) * 0.24;
           });
           m.ring.visible = false;
+          m.contact.visible = false;
           m.shield.visible = false;
           const puffScale = 1 + progress * 2.8;
           k.puff.scale.set(puffScale, puffScale, 1);
@@ -1031,6 +1005,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         m.body.position.set(0, 0, 0);
         m.body.rotation.x = m.body.rotation.z = 0;
         m.ring.visible = true;
+        m.contact.visible = true;
         const pose = m.pose;
         advanceGait(
           pose,
@@ -1086,7 +1061,8 @@ export function createScene(canvas: HTMLCanvasElement) {
         (m.ring.material as T.MeshBasicMaterial).color.set(
           p.id === hero.id ? gold : p.color,
         );
-        const ringScale = p.id === hero.id ? 1.04 : 1;
+        placeContact(m.contact, p.x, p.z, scale);
+        const ringScale = (p.id === hero.id ? 1.04 : 1) * scale;
         m.ring.scale.set(ringScale, ringScale, 1);
         conformRing(m.ring, p.x, p.z, ringScale, ground(p.x, p.z));
         if (p.speed > 0 && p.moving && dt > 0 && Math.random() < 0.16)
@@ -1157,6 +1133,15 @@ export function createScene(canvas: HTMLCanvasElement) {
         ballDanger[i]!.visible = b.hot && b.owner !== hero.id;
         ballDanger[i]!.position.set(b.x, ground(b.x, b.z) + 0.025, b.z);
         ballDanger[i]!.rotation.y = Math.atan2(-b.vx, -b.vz);
+        if (ballDanger[i]!.visible)
+          conformRing(
+            ballDanger[i]!.children[0] as T.Mesh,
+            b.x,
+            b.z,
+            1,
+            ground(b.x, b.z),
+            ballDanger[i]!.rotation.y,
+          );
         if (b.holder !== null) {
           const holder = game.players[b.holder];
           const pose = players[holder.id].pose;
@@ -1663,6 +1648,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       renderer.render(scene, camera);
     },
     dispose() {
+      sky.dispose();
       wrecks.dispose();
       resetKnockouts();
       if (environment) {
@@ -1676,7 +1662,8 @@ export function createScene(canvas: HTMLCanvasElement) {
         if (o instanceof T.SkinnedMesh) skeletons.add(o.skeleton);
         if (o instanceof T.Mesh)
           for (const m of Array.isArray(o.material) ? o.material : [o.material])
-            if ("map" in m) (m as T.MeshStandardMaterial).map?.dispose();
+            if (m !== playerContactMaterial && "map" in m)
+              (m as T.MeshStandardMaterial).map?.dispose();
         if (o instanceof T.InstancedMesh) o.dispose();
         if (
           o instanceof T.Mesh ||
@@ -1696,11 +1683,13 @@ export function createScene(canvas: HTMLCanvasElement) {
         if (m instanceof T.SpriteMaterial) m.map?.dispose();
         if (
           m !== flat &&
+          m !== playerContactMaterial &&
           ![...materialCache.values()].includes(m as T.MeshLambertMaterial)
         )
           m.dispose();
       }
-      skyTexture.dispose();
+      playerContactMaterial.map?.dispose();
+      playerContactMaterial.dispose();
       sun.shadow.map?.dispose();
       renderer.dispose();
     },

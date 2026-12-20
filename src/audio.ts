@@ -60,6 +60,7 @@ export function sound(kind: string, reaction?: Reaction) {
     grow: [196, 294, 392, 588],
     shrink: [988, 784, 587, 494],
     mini: [740, 988, 831, 1109, 1245],
+    boomerang: [440, 660, 880, 660, 440],
     laser: [1220, 910, 710],
     trap: [220, 120],
     wreck: [140, 75, 48],

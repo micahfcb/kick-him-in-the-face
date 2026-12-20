@@ -236,7 +236,7 @@ test("powers spend energy without spending score and cannot overwrite an armed s
   assert.equal(g.players[0].score, 3);
   assert.deepEqual(
     powers.map((p) => p.cost),
-    [4, 2, 4, 3, 1, 2, 3, 3, 4, 1, 2, 3, 4, 6, 2, 4, 3, 2, 3],
+    [4, 2, 4, 3, 1, 2, 3, 3, 4, 1, 2, 3, 4, 6, 2, 4, 3, 2, 3, 3],
   );
 });
 test("triple creates three shots and thunder pierces rivals", () => {

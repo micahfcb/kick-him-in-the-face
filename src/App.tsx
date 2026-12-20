@@ -66,6 +66,7 @@ const descriptions: Record<string, string> = {
   shield: "Block one ball or car hit",
   triple: "Next kick: three balls",
   thunder: "Next kick: giant piercing ball",
+  boomerang: "Next kick flies back to you",
   lightning: "Zap up to two rivals",
   recall: "Get a ball now",
   magnet: "Pull in nearby gifts · 10s",
@@ -697,7 +698,13 @@ export function App() {
     ...(me.speed > 0 ? [`Speed ${Math.ceil(me.speed)}s`] : []),
     ...(me.shield ? ["Shield"] : []),
     ...(me.armed
-      ? [me.armed === "triple" ? "Next kick ×3" : "Next kick: giant"]
+      ? [
+          me.armed === "triple"
+            ? "Next kick ×3"
+            : me.armed === "boomerang"
+              ? "Next kick comes back"
+              : "Next kick: giant",
+        ]
       : []),
   ];
   const powerReady = powers.some((p) => !powerBlock(g, p.id));
@@ -1289,6 +1296,7 @@ export function App() {
                     triple: "Triple",
                     thunder: "Thunder",
                     lightning: "Lightning",
+                    boomerang: "Boomerang",
                     clear: "Sweep",
                     armor: "Force field",
                     warp: "Warp",

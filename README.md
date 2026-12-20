@@ -22,7 +22,7 @@ Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it 
 
 Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
 
-The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
+The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Clouds drift across the stadium unless you enable reduced motion. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
 Watch for a flash at your boot when you kick. The cel-shaded players cartwheel after a ball hit, slip on traps and pedal their feet in midair after a car hit. Your device’s reduced motion setting turns off the big spins and jumps.
 
@@ -30,10 +30,9 @@ The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous
 
 On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse. Touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
 
-The paused **Powers** menu shows all 19 powers together. Sweep removes traps and incoming trap shots. Force Field protects you for eight seconds. Warp moves you to a fresh goal. Gift Rush places two extra presents on the pitch. Slow Motion slows rivals and hazards for seven seconds.
+The paused **Powers** menu shows all 20 powers in four rows of five. Sweep removes traps and incoming trap shots. Force Field protects you for eight seconds. Warp moves you to a fresh goal. Gift Rush places two extra presents on the pitch. Slow Motion slows rivals and hazards for seven seconds.
 
-Four powers change how you play.
-
+- **Boomerang** costs 3 energy. Kick as usual and the ball flies back to you. Only the outward kick can knock someone out. If you pick up another ball, the first one stops coming back.
 - **Giant** costs 4 energy. Reach farther to collect gifts and balls. One hit brings you back to normal size.
 - **Tiny** costs 2 energy. Run 25% faster and present a smaller target. Both size powers last up to eight seconds and replace each other.
 - **Hand Laser** costs 4 energy. It locks onto the nearest rival in clear range. A goal can break the lock before the beam hits.
@@ -75,7 +74,7 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/visual-scale.ts`                   | Normal and giant ball dimensions                                  |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
 | `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |
-| `src/sky.ts`, `src/cel.ts`              | Illustrated skies, cel shading and player outlines               |
+| `src/sky.ts`, `src/cel.ts`              | Drifting clouds, cel shading and player outlines               |
 | `src/comedy.ts`, `src/effects.ts`       | Knockout poses, stars and kick arcs                               |
 | `src/scene.ts`                          | Three.js city, players, cues, effects, rendering                 |
 | `src/cities.ts`, `src/environment.ts`   | Teams, host cities and pitch scenery                             |
