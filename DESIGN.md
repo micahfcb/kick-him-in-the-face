@@ -8,6 +8,8 @@ Design first for a child holding an 8-inch tablet sideways. Keep the two main ac
 
 Use the available viewport to frame more of the pitch as the screen grows. Keep number 7, the matching ball and the next turn legible. Check a common opening scene on a wide phone, a small tablet, a large tablet and a computer. Keep the touch controls usable when a keyboard is connected.
 
+Keep the middle of the pitch clear during play. Put the city and country in two lines above the map. Pair the score and remaining count beside Pause. Use clear padding around small controls to preserve their touch areas. Keep Kick and Chase in the same place. Show the same white football with dark pentagons on Kick and in the instructions. When powers stack, summarize them beside the energy button so the timers stay clear of the player. On wider screens, limit the width of menu actions with short labels.
+
 ## Flow and art direction
 
 1. Use a still from the game for the cover. Frame the orange number 7 at roughly half the height of the 16:9 still. Include two nearby rivals at similar depth and leave the ball visible on the right. Leave the left side clear for the white and yellow title and a large Play button. Show the same kit, stadium and lighting as a match. Keep the title screen independent of WebGL startup.

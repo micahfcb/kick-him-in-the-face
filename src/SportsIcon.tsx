@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 type SportIconName = "move" | "ball" | "gift" | "goal" | "warning" | "trophy";
 
 /** One consistent 48-unit drawing grid for help and result artwork. */
 export function SportsIcon({ name }: { name: SportIconName }) {
+  const ballId = useId();
   const colors: Record<SportIconName, string> = {
     move: "#f1f7fb",
     ball: "#f1f7fb",
@@ -20,13 +21,23 @@ export function SportsIcon({ name }: { name: SportIconName }) {
     ),
     ball: (
       <>
-        <circle cx="24" cy="24" r="19" />
-        <path
-          d="m24 14 10 7-4 12H18l-4-12Z"
-          fill="currentColor"
-          stroke="none"
-        />
-        <path d="M24 5v9M6 18l8 3m-3 17 7-5m12 0 7 5m-3-17 8-3" />
+        <defs>
+          <radialGradient id={`${ballId}-shade`} cx="32%" cy="24%" r="78%">
+            <stop offset="0" stopColor="#fff" />
+            <stop offset=".65" stopColor="#f1f5f5" />
+            <stop offset="1" stopColor="#a7bac6" />
+          </radialGradient>
+          <clipPath id={`${ballId}-edge`}>
+            <circle cx="24" cy="24" r="21" />
+          </clipPath>
+        </defs>
+        <circle cx="24" cy="24" r="21" fill={`url(#${ballId}-shade)`} stroke="#152b3b" strokeWidth="1.8" />
+        <g clipPath={`url(#${ballId}-edge)`} stroke="#263e4c" strokeWidth="1.2" strokeLinejoin="round">
+          <path d="m24 15 9 6.5L29.5 32h-11L15 21.5Z" fill="#152b3b" />
+          <path d="m18 3 12 0-1 6-5 3-5-3ZM2 15l7-1 3 5-2 6-8 2Zm7 21 6-1 4 5-1 7-9-4Zm21 4 4-5 6 1 2 7-11 4Zm8-21 3-5 7 1v12l-10-2Z" fill="#152b3b" />
+          <path d="m24 12 0 3m-5-6-7 10m-2 6 5 10m4 5h11m4-5 4-10m0-6L29 9M15 21.5 12 19m6.5 13L15 35m14.5-3 4.5 3m-1-13.5 5-2.5" fill="none" />
+        </g>
+        <path d="M11 14a17 17 0 0 1 9-7" stroke="#fff" strokeWidth="2" opacity=".7" />
       </>
     ),
     gift: (

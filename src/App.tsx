@@ -145,21 +145,7 @@ function placeLabel(place: number) {
 }
 
 function BallIcon() {
-  return (
-    <svg
-      className="ball-icon"
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="24" cy="24" r="20" />
-      <path d="m24 14 10 7-4 12H18l-4-12z" fill="currentColor" stroke="none" />
-      <path d="M24 4v10M5 18l9 3M11 39l7-6m12 0 7 6m-3-18 9-3" />
-    </svg>
-  );
+  return <SportsIcon name="ball" />;
 }
 function Modal({
   children,
@@ -820,11 +806,10 @@ export function App() {
           <MiniMap game={g} />
           <header className="hud">
             <div className="city">
-              <span className="eyebrow">City {g.round} of 3</span>
+              <span className="eyebrow">City {g.round} / 3 · {city.country}</span>
               <strong>
                 {city.flag} {city.name}
               </strong>
-              <span className="country">{city.country}</span>
             </div>
             <button
               className="icon-button pause-button"
@@ -832,7 +817,7 @@ export function App() {
               onClick={() => openSheet("pause")}
             >
               <Icon name="pause" />
-              {keyboardHints && <small className="pause-key">Esc</small>}
+              <span className="pause-label">{keyboardHints ? "Esc" : "Pause"}</span>
             </button>
             <div className="score-strip">
               <span>
@@ -986,8 +971,30 @@ export function App() {
               </div>
               <div className="power-wrap">
                 {activePowers.length > 0 && (
-                  <span className="active-power control-power" role="status">
-                    {activePowers.join(" · ")}
+                  <span
+                    className="active-power control-power"
+                    role="status"
+                    aria-label={`Active powers: ${activePowers.join(", ")}`}
+                  >
+                    {activePowers.slice(0, 2).map((power, index) => (
+                      <span
+                        className={index === 1 ? "power-second" : undefined}
+                        key={power.split(" ")[0]}
+                        aria-hidden="true"
+                      >
+                        {power}
+                      </span>
+                    ))}
+                    {activePowers.length > 1 && (
+                      <span className="power-more-compact" aria-hidden="true">
+                        +{activePowers.length - 1}
+                      </span>
+                    )}
+                    {activePowers.length > 2 && (
+                      <span className="power-more-wide" aria-hidden="true">
+                        +{activePowers.length - 2}
+                      </span>
+                    )}
                   </span>
                 )}
                 <button
@@ -1053,7 +1060,7 @@ export function App() {
                       : me.ball === null
                         ? held
                           ? "Chasing…"
-                          : "Hold to get a ball"
+                          : "Hold"
                         : "Tap to shoot"}
                 </span>
               </div>

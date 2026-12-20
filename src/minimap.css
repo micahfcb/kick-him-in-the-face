@@ -1,12 +1,12 @@
 .game-screen .field-map {
   position: absolute;
-  left: max(18px, var(--game-safe-left));
-  top: max(100px, calc(var(--game-safe-top) + 84px));
+  left: max(12px, var(--game-safe-left));
+  top: max(82px, calc(var(--game-safe-top) + 72px));
   padding: 0;
   width: clamp(
     64px,
     min(calc(17 * var(--game-dvh)), calc(100 * var(--game-dvh)) - 260px),
-    144px
+    112px
   );
   aspect-ratio: 1;
   border: none;
@@ -34,9 +34,6 @@
     left: max(10px, var(--game-safe-left));
   }
 }
-@container game (orientation: landscape) and (max-height: 315px) {
-  .game-screen .field-map {
-    left: 144px;
-    top: 82px;
-  }
+@container game (orientation: landscape) and (max-height: 400px) {
+  .game-screen .field-map { width: 64px; }
 }

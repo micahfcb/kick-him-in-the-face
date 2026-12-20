@@ -42,7 +42,10 @@ export function MiniMap({ game }: { game: Game }) {
           : "Your arrow faces forward. Dots are rivals. Blue goals are safe. Tap to hide (M)."
       }
       aria-expanded={!hidden}
-      onClick={() => setHidden(!hidden)}
+      onClick={(event) => {
+        setHidden(!hidden);
+        if (event.detail > 0) event.currentTarget.blur();
+      }}
     >
       {hidden ? (
         <svg
