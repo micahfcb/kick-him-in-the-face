@@ -2,20 +2,33 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { buildId } from "./shell.js";
 import { createStore } from "./store.js";
-import { createGame, step, usePower, powers } from "./game.ts";
+import {
+  createGame,
+  step,
+  usePower,
+  powers,
+  powerBlock,
+  inGoal,
+} from "./game.ts";
+import { createSteering } from "./steering.ts";
+import type { SteerMode } from "./steering.ts";
 import { createScene } from "./scene.ts";
-import { cities } from "./cities.ts";
+import { cities, teams } from "./cities.ts";
+import { MiniMap } from "./MiniMap.tsx";
+import { PowerIcon } from "./PowerIcon.tsx";
 import { setMuted, sound, unlockAudio } from "./audio.ts";
 
 type Game = ReturnType<typeof createGame>;
 type Power = Parameters<typeof usePower>[1];
-type Screen = "cover" | "play" | "result";
+type Screen = "cover" | "team" | "play" | "result";
 type Sheet = null | "help" | "pause" | "powers" | "targets";
 const store = createStore(
-  { muted: false, best: 0 },
+  { muted: false, best: 0, team: 0 },
   {
-    validate: (value: { muted?: unknown; best?: unknown }) => ({
+    validate: (value: { muted?: unknown; best?: unknown; team?: unknown }) => ({
       muted: value.muted === true,
+      team:
+        typeof value.team === "number" && teams[value.team] ? value.team : 0,
       best:
         typeof value.best === "number" && Number.isFinite(value.best)
           ? Math.max(0, value.best)
@@ -23,20 +36,59 @@ const store = createStore(
     }),
   },
 );
-const symbols: Record<string, string> = {
-  speed: "»",
-  shield: "⬡",
-  triple: "✣",
-  thunder: "●",
-  lightning: "ϟ",
-};
 const descriptions: Record<string, string> = {
-  speed: "Run super fast",
-  shield: "Block one hit",
-  triple: "Kick three balls",
-  thunder: "Giant piercing ball",
+  speed: "Run faster · 7s",
+  shield: "Block one ball or car hit",
+  triple: "Next kick: three balls",
+  thunder: "Next kick: giant piercing ball",
   lightning: "Zap up to two rivals",
+  recall: "Get a ball now",
+  magnet: "Pull in nearby gifts · 10s",
+  ice: "Freeze all cars · 7s",
+  pulse: "Stun nearby rivals · 4s",
+  ghost: "Pass through cars · 10s",
 };
+const powerMenu = [...powers].sort(
+  (a, b) =>
+    a.cost - b.cost ||
+    Number(b.id === "speed" || b.id === "shield") -
+      Number(a.id === "speed" || a.id === "shield"),
+);
+
+function Shirt({ team, small = false }: { team: number; small?: boolean }) {
+  const t = teams[team] ?? teams[0];
+  return (
+    <svg
+      className={small ? "shirt shirt-small" : "shirt"}
+      viewBox="0 0 80 80"
+      aria-hidden="true"
+    >
+      <path
+        d="M24 8 8 20l9 19 9-5v37h28V34l9 5 9-19L56 8 47 12H33Z"
+        fill={t.color}
+        stroke="#09244c"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m33 12 7 8 7-8M27 53h26"
+        fill="none"
+        stroke={t.accent}
+        strokeWidth="6"
+      />
+      <text
+        x="40"
+        y="46"
+        textAnchor="middle"
+        fontSize="20"
+        fontWeight="900"
+        fill={t.accent}
+      >
+        7
+      </text>
+    </svg>
+  );
+}
 
 function Icon({ name }: { name: string }) {
   return (
@@ -83,7 +135,7 @@ function BallIcon() {
         cx="24"
         cy="24"
         r="21"
-        fill="var(--orange)"
+        fill="var(--team-color, var(--orange))"
         stroke="var(--ink)"
         strokeWidth="3"
       />
@@ -114,7 +166,7 @@ function Modal({
   }, []);
   useEffect(() => {
     const el = ref.current!;
-    el.querySelector<HTMLButtonElement>(".sheet-heading button")?.focus({
+    el.querySelector<HTMLElement>(".sheet-heading button")?.focus({
       preventScroll: true,
     });
     el.scrollTop = 0;
@@ -141,6 +193,25 @@ function Modal({
 
 export function App() {
   const [saved, setSaved] = useState(() => store.load());
+  const [allTeams, setAllTeams] = useState(false);
+  const [steerMode, setSteerMode] = useState<SteerMode>("touch");
+  const [steerMessage, setSteerMessage] = useState("");
+  const steering = useRef<ReturnType<typeof createSteering> | null>(null);
+  const steerModeRef = useRef<SteerMode>("touch");
+  steerModeRef.current = steerMode;
+  useEffect(() => {
+    setSteerMode("touch");
+    setSteerMessage("");
+    steering.current = createSteering((mode, message) => {
+      setSteerMode(mode);
+      setSteerMessage(message);
+    });
+    return () => steering.current?.dispose();
+  }, []);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [fastWatch, setFastWatch] = useState(false);
+  const fastWatchRef = useRef(false);
+  fastWatchRef.current = fastWatch;
   const [screen, setScreen] = useState<Screen>("cover");
   const [sheet, setSheet] = useState<Sheet>(null);
   const [error, setError] = useState("");
@@ -156,7 +227,7 @@ export function App() {
   const game = useRef<Game>(initialGame);
   const dirty = useRef(true);
   dirty.current = true;
-  const input = useRef({ x: 0, z: 0, kick: false, chase: false });
+  const input = useRef({ x: 0, z: 0, kick: false, chase: false, auto: false });
   const keys = useRef(new Set<string>());
   const pointerMove = useRef({ x: 0, z: 0 });
   const running = useRef(false);
@@ -172,7 +243,7 @@ export function App() {
     store.save(saved);
   }, [saved]);
   const resetInput = () => {
-    input.current = { x: 0, z: 0, kick: false, chase: false };
+    input.current = { x: 0, z: 0, kick: false, chase: false, auto: false };
     keys.current.clear();
     pointerMove.current = { x: 0, z: 0 };
     stickPointer.current = null;
@@ -186,13 +257,14 @@ export function App() {
     setSheet(value);
   };
   useEffect(() => {
-    if (screen === "cover") return;
+    if (screen !== "play" && screen !== "result") return;
     let frame = 0,
       last = 0,
       accumulator = 0,
       finishTime = 0,
       lastHud = 0,
-      messageUntil = 0;
+      messageUntil = 0,
+      outTime = 0;
     try {
       engine.current = createScene(canvas.current!);
     } catch (error) {
@@ -223,11 +295,35 @@ export function App() {
             Number(key.has("arrowdown") || key.has("s")) -
             Number(key.has("arrowup") || key.has("w"));
           const length = Math.max(1, Math.hypot(x, z));
-          const steering = [...key].some((k) => k !== " ");
-          input.current.x = steering ? x / length : pointerMove.current.x;
-          input.current.z = steering ? z / length : pointerMove.current.z;
-          input.current.chase = key.has(" ") || kickPointer.current !== null;
-          const speed = game.current.players[0].alive ? 1 : 4;
+          const manual = x !== 0 || z !== 0 || stickPointer.current !== null;
+          input.current.chase =
+            !inGoal(game.current, game.current.players[0]) &&
+            (key.has(" ") || kickPointer.current !== null);
+          const tilt =
+            steerModeRef.current === "tilt" && !manual && !input.current.chase;
+          input.current.auto = tilt;
+          input.current.x = tilt
+            ? (steering.current?.read() ?? 0)
+            : x || z
+              ? x / length
+              : pointerMove.current.x;
+          input.current.z = tilt
+            ? -1
+            : x || z
+              ? z / length
+              : pointerMove.current.z;
+          const live = game.current;
+          if (!live.players[0].alive) {
+            outTime += dt;
+            if (
+              outTime > 1.2 &&
+              (!live.players[live.watch]?.alive || live.watch === 0)
+            ) {
+              live.watch =
+                live.players.find((p) => p.alive && p.id !== 0)?.id ?? 0;
+            }
+          } else outTime = 0;
+          const speed = !live.players[0].alive && fastWatchRef.current ? 4 : 1;
           accumulator += dt * speed;
           let loops = 0;
           while (
@@ -240,11 +336,21 @@ export function App() {
             accumulator -= 1 / 60;
           }
           for (const event of game.current.events) {
-            if (event.player === 0 || event.kind === "win") {
-              if (event.kind !== "win") sound(event.kind);
+            if (
+              event.player === 0 ||
+              event.kind === "win" ||
+              (event.kind === "out" &&
+                (event.source === 0 || !game.current.players[0].alive))
+            ) {
+              if (event.kind !== "win")
+                sound(
+                  event.kind === "out" && event.source === 0
+                    ? "hit"
+                    : event.kind,
+                );
               if (event.text) {
                 setFeedback(event.text);
-                messageUntil = now + 1800;
+                messageUntil = now + (event.kind === "out" ? 3600 : 2200);
               }
             }
           }
@@ -278,7 +384,7 @@ export function App() {
       engine.current?.dispose();
       engine.current = null;
     };
-  }, [screen === "cover"]);
+  }, [screen === "play" || screen === "result"]);
   useEffect(() => {
     const hidden = () => {
       if (document.hidden && running.current) openSheet("pause");
@@ -364,8 +470,12 @@ export function App() {
     if (screen === "play") canvas.current?.focus({ preventScroll: true });
     else
       document
-        .querySelector<HTMLButtonElement>(
-          screen === "cover" ? "#start" : ".result-panel .btn-primary",
+        .querySelector<HTMLElement>(
+          screen === "cover"
+            ? "#start"
+            : screen === "team"
+              ? "#kickoff"
+              : ".result-panel .btn-primary",
         )
         ?.focus({ preventScroll: true });
   }, [screen, sheet]);
@@ -395,7 +505,12 @@ export function App() {
   const start = (next = false) => {
     unlockAudio();
     resetInput();
-    game.current = createGame(next ? g.round + 1 : 1, next ? g : undefined);
+    game.current = createGame(
+      next ? g.round + 1 : 1,
+      next ? g : undefined,
+      saved.team,
+    );
+    setFastWatch(false);
     setFeedback("");
     setSheet(null);
     setScreen("play");
@@ -444,25 +559,65 @@ export function App() {
       return;
     }
     if (usePower(g, power)) {
-      setFeedback(`${powers.find((p) => p.id === power)?.name} ready!`);
+      setFeedback(`${powers.find((p) => p.id === power)?.name} activated!`);
       setSheet(null);
       update((n) => n + 1);
     }
   };
+  const steerControls = (
+    <div className="steer-settings">
+      <div className="steer-options" role="group" aria-label="Steering">
+        <button
+          id="steer-touch"
+          aria-pressed={steerMode === "touch"}
+          onClick={() => steering.current?.disable()}
+        >
+          Touch
+        </button>
+        <button
+          id="steer-tilt"
+          aria-pressed={steerMode === "tilt"}
+          disabled={steerMode === "waiting"}
+          onClick={() => {
+            void steering.current?.enable();
+          }}
+        >
+          Tilt
+        </button>
+        {steerMode === "tilt" && (
+          <button id="steer-center" onClick={() => steering.current?.center()}>
+            Center
+          </button>
+        )}
+      </div>
+      {(steerMessage || steerMode === "tilt") && (
+        <p
+          className={`steer-hint ${!steerMessage ? "tilt-ready-hint" : ""}`}
+          role="status"
+        >
+          {steerMessage || "Tilt to turn. Runs for you."}
+        </p>
+      )}
+    </div>
+  );
+  const safe = inGoal(g, me);
   const city = cities[g.route[g.round - 1]];
   const activePowers = [
+    ...(me.magnet > 0 ? [`Magnet ${Math.ceil(me.magnet)}s`] : []),
+    ...(me.ghost > 0 ? [`Ghost ${Math.ceil(me.ghost)}s`] : []),
+    ...(g.ice > 0 ? [`Cars frozen ${Math.ceil(g.ice)}s`] : []),
     ...(me.speed > 0 ? [`Speed ${Math.ceil(me.speed)}s`] : []),
     ...(me.shield ? ["Shield on"] : []),
     ...(me.armed
       ? [me.armed === "triple" ? "Next kick ×3" : "Next kick: giant"]
       : []),
   ];
-  const powerReady = powers.some(
-    (p) =>
-      me.energy >= p.cost &&
-      !(p.id === "shield" && me.shield) &&
-      !(p.id === "speed" && me.speed > 0) &&
-      !((p.id === "triple" || p.id === "thunder") && me.armed !== null),
+  const powerReady = powers.some((p) => !powerBlock(g, p.id));
+  const nearbyCars = g.cars.filter(
+    (c) => Math.hypot(c.x - me.x, c.z - me.z) < 24,
+  );
+  const carWait = Math.min(
+    ...nearbyCars.filter((c) => c.warning > 0).map((c) => c.warning),
   );
   const nextCity = g.round < 3 ? cities[g.route[g.round]] : null;
   const standings = [...g.players].sort(
@@ -490,7 +645,7 @@ export function App() {
             <button
               id="start"
               className="btn-primary play-button"
-              onClick={() => start()}
+              onClick={() => setScreen("team")}
             >
               <Icon name="play" />
               PLAY
@@ -527,20 +682,121 @@ export function App() {
             )}
           </div>
         </main>
+      ) : screen === "team" ? (
+        <main className="team-screen screen" aria-label="Choose your city">
+          <header className="team-heading">
+            <div>
+              <span className="eyebrow">THREE CITY CUP</span>
+              <h1>Choose your city</h1>
+            </div>
+            <button
+              className="icon-button"
+              aria-label="Back to title"
+              onClick={() => setScreen("cover")}
+            >
+              <Icon name="close" />
+            </button>
+          </header>
+          <div className="team-layout">
+            <aside className="team-preview">
+              <Shirt team={saved.team} />
+              <h2>
+                {teams[saved.team].flag} {teams[saved.team].name}
+              </h2>
+              <p>{teams[saved.team].country}</p>
+              {steerControls}
+              <button
+                id="kickoff"
+                className="btn-primary"
+                onClick={() => start()}
+              >
+                LET’S PLAY <Icon name="play" />
+              </button>
+            </aside>
+            <section className="team-options" aria-label="City teams">
+              <label className="team-search-label" htmlFor="team-search">
+                City or country
+              </label>
+              <div className="team-find">
+                {" "}
+                <input
+                  id="team-search"
+                  type="search"
+                  value={teamSearch}
+                  onChange={(e) => setTeamSearch(e.target.value)}
+                  placeholder="Search cities…"
+                />
+                <button
+                  className="all-cities"
+                  aria-expanded={allTeams}
+                  onClick={() => setAllTeams(!allTeams)}
+                >
+                  {allTeams ? "Show fewer" : "Show all"} {allTeams ? "−" : "+"}
+                </button>
+              </div>
+              <div
+                className={`team-grid ${!allTeams && !teamSearch ? "team-grid-short" : ""}`}
+              >
+                {teams
+                  .map((t, i) => ({ t, i }))
+                  .filter(
+                    ({ i }) =>
+                      allTeams || teamSearch || i < 6 || i === saved.team,
+                  )
+                  .filter(({ t }) =>
+                    `${t.name} ${t.country}`
+                      .toLowerCase()
+                      .includes(teamSearch.toLowerCase()),
+                  )
+                  .map(({ t, i }) => (
+                    <button
+                      key={t.code}
+                      data-team={i}
+                      className="team-card"
+                      aria-pressed={saved.team === i}
+                      onClick={() => setSaved({ ...saved, team: i })}
+                    >
+                      <Shirt team={i} />
+                      <b>
+                        {t.flag} {t.name}
+                      </b>
+                      <small>{t.country}</small>
+                      {saved.team === i && (
+                        <span className="team-check">✓</span>
+                      )}
+                    </button>
+                  ))}
+              </div>
+              {!teams.some((t) =>
+                `${t.name} ${t.country}`
+                  .toLowerCase()
+                  .includes(teamSearch.toLowerCase()),
+              ) && (
+                <p className="no-teams">No city found. Try a country name.</p>
+              )}
+            </section>
+          </div>
+        </main>
       ) : (
-        <main className="game-screen screen" aria-label="Block Kick arena">
+        <main
+          style={{ "--team-color": me.color } as React.CSSProperties}
+          className="game-screen screen"
+          aria-label="Block Kick arena"
+        >
           <h1 className="sr-only">Block Kick</h1>
           <canvas
             ref={canvas}
             tabIndex={-1}
             aria-label="Football survival arena. Drag up to run, sideways to turn, down to back up. Kick with the ball button."
           />
+          <MiniMap game={g} />
           <header className="hud">
             <div className="city">
               <span className="eyebrow">City {g.round} of 3</span>
               <strong>
                 {city.flag} {city.name}
               </strong>
+              <span className="country">{city.country}</span>
               {activePowers.length > 0 && (
                 <span className="active-power city-power" role="status">
                   {activePowers.join(" · ")}
@@ -573,13 +829,74 @@ export function App() {
                 <>
                   <strong>YOU’RE OUT!</strong>
                   <span>{g.cause || "A rival got you."}</span>
+                  {g.watch !== 0 && feedback && feedback !== g.cause && (
+                    <span className="watch-event">{feedback}</span>
+                  )}
+                </>
+              ) : safe ? (
+                <>
+                  <strong className="safe-message">
+                    SAFE · {Math.ceil(g.goal?.remaining || 11)}s
+                  </strong>
+                  <span>Leave the goal to kick</span>
                 </>
               ) : feedback ? (
                 <strong>{feedback}</strong>
               ) : null}
             </div>
           </header>
-          {screen === "play" && g.winner === null && (
+          {screen === "play" && !me.alive && g.winner === null && (
+            <section
+              className="watch-panel"
+              aria-label="Watch remaining players"
+            >
+              <div>
+                <b>
+                  {g.watch === 0
+                    ? "Choosing a player…"
+                    : `Watching ${g.players[g.watch].name}`}
+                </b>
+                <span>
+                  {g.watch !== 0 &&
+                    `${teams[g.players[g.watch].team].flag} ${teams[g.players[g.watch].team].country}`}{" "}
+                  · {fastWatch ? "4× speed" : "Normal speed"}
+                </span>
+              </div>
+              <button
+                id="watch-next"
+                onClick={() => {
+                  const live = g.players.filter((p) => p.alive && p.id !== 0);
+                  g.watch =
+                    live[
+                      (live.findIndex((p) => p.id === g.watch) + 1) %
+                        live.length
+                    ]?.id ?? 0;
+                  update((n) => n + 1);
+                }}
+              >
+                Switch player ↻
+              </button>
+              <button
+                id="watch-speed"
+                aria-pressed={fastWatch}
+                onClick={() => setFastWatch(!fastWatch)}
+              >
+                {fastWatch ? "Normal speed ▶" : "Fast forward »"}
+              </button>
+            </section>
+          )}
+          {screen === "play" && me.alive && !safe && g.winner === null && (
+            <aside className="field-status" role="status">
+              {g.ice > 0
+                ? ""
+                : nearbyCars.some((c) => c.warning <= 0)
+                  ? "⚠ Dodge the car"
+                  : Number.isFinite(carWait)
+                    ? `Cars start in ${Math.ceil(carWait)}s`
+                    : ""}
+            </aside>
+          )}
+          {screen === "play" && me.alive && g.winner === null && (
             <footer className={`controls ${!me.alive ? "spectating" : ""}`}>
               <div className="movement">
                 <div
@@ -615,7 +932,11 @@ export function App() {
                   />
                 </div>
                 <span className="control-label">
-                  {keyboardHints ? "WASD / arrows" : "Move"}
+                  {keyboardHints
+                    ? "WASD / arrows"
+                    : steerMode === "tilt"
+                      ? "Tilt or drag"
+                      : "Move"}
                 </span>
               </div>
               <div className="power-wrap">
@@ -625,6 +946,7 @@ export function App() {
                   </span>
                 )}
                 <button
+                  id="powers-open"
                   className={`power-button ${powerReady ? "is-ready" : "is-empty"}`}
                   disabled={!me.alive}
                   onClick={() => openSheet("powers")}
@@ -645,11 +967,13 @@ export function App() {
                 <button
                   className={`kick-button ${me.ball === null ? "is-chasing" : ""} ${held ? "is-held" : ""}`}
                   aria-label={
-                    me.ball === null
-                      ? "Hold to chase the nearest free ball"
-                      : "Kick ball"
+                    safe
+                      ? "Leave the goal to kick"
+                      : me.ball === null
+                        ? "Hold to chase the nearest free ball"
+                        : "Kick ball"
                   }
-                  disabled={!me.alive}
+                  disabled={!me.alive || safe}
                   onPointerDown={kick}
                   onPointerUp={releaseKick}
                   onPointerCancel={releaseKick}
@@ -668,20 +992,22 @@ export function App() {
                       <BallIcon />
                     )}
                   </span>
-                  <b>{me.ball === null ? "Chase" : "Kick"}</b>
+                  <b>{safe ? "Safe" : me.ball === null ? "Chase" : "Kick"}</b>
                 </button>
                 <span
                   className={`control-label ${!keyboardHints && me.ball !== null && g.time > 5 ? "hint-learned" : ""}`}
                 >
-                  {keyboardHints
-                    ? me.ball === null
-                      ? "Hold Space"
-                      : "Space"
-                    : me.ball === null
-                      ? held
-                        ? "Chasing…"
-                        : "Hold to get a ball"
-                      : "Tap to shoot"}
+                  {safe
+                    ? ""
+                    : keyboardHints
+                      ? me.ball === null
+                        ? "Hold Space"
+                        : "Space"
+                      : me.ball === null
+                        ? held
+                          ? "Chasing…"
+                          : "Hold to get a ball"
+                        : "Tap to shoot"}
                 </span>
               </div>
             </footer>
@@ -704,14 +1030,17 @@ export function App() {
                       : "GREAT CUP!"
                     : g.winner === 0
                       ? "YOU SURVIVED!"
-                      : `${g.players[g.winner ?? 0].name.toUpperCase()} WINS THIS CITY!`}
+                      : `${g.players[g.winner ?? 0].name.toUpperCase()} WINS!`}
                 </h2>
+                {!me.alive && g.cause && (
+                  <p className="result-cause">{g.cause}</p>
+                )}
                 <p>
                   {g.round === 3
-                    ? `${champions.map((p) => p.name).join(" & ")} ${champions.length > 1 ? "share the trophy" : champions[0].id === 0 ? "take the trophy" : "takes the trophy"}.`
-                    : "Everyone returns in the next city."}{" "}
+                    ? `${champions.map((p) => p.name).join(" & ")} ${champions.length > 1 ? "share the trophy" : "takes the trophy"}.`
+                    : ""}{" "}
                   <strong>
-                    Your cup total: {me.score}{" "}
+                    You have {me.score}{" "}
                     {Math.abs(me.score) === 1 ? "point" : "points"}
                   </strong>
                 </p>
@@ -727,18 +1056,29 @@ export function App() {
                           : i + 1}
                       </span>
                       <i style={{ background: p.color }} />
-                      <b>{p.name}</b>
+                      <b>
+                        {p.id === 0 ? "You · " : ""}
+                        {teams[p.team].flag} {p.name}
+                        <small>{teams[p.team].country}</small>
+                      </b>
                       <strong>{p.score}</strong>
                     </li>
                   ))}
                 </ol>
                 <button
                   className="btn-primary"
-                  onClick={() => start(g.round < 3)}
+                  onClick={() =>
+                    g.round < 3 ? start(true) : setScreen("team")
+                  }
                 >
-                  {g.round < 3
-                    ? `NEXT: ${nextCity!.name.toUpperCase()}`
-                    : "PLAY AGAIN"}
+                  <span>
+                    {g.round < 3
+                      ? `NEXT: ${nextCity!.name.toUpperCase()}`
+                      : "PLAY AGAIN"}
+                    {nextCity && (
+                      <small className="next-country">{nextCity.country}</small>
+                    )}
+                  </span>
                   <Icon name="play" />
                 </button>
               </div>
@@ -759,63 +1099,53 @@ export function App() {
           }
           onClose={() => setSheet(null)}
         >
-          {keyboardHints && (sheet === "help" || sheet === "pause") && (
-            <p className="keyboard-guide">
-              <b>Keyboard</b> WASD / arrows move. Space kicks. Hold it to chase.
-              E opens powers. Escape pauses or closes a menu. Tab and Enter
-              choose buttons.
-            </p>
-          )}
           {sheet === "help" ? (
             <>
               <div className="instructions">
                 <p>
                   <span>✥</span>
                   <span>
-                    <b>Move</b>Push up to run. Sides turn. Down backs up.
+                    <b>Move</b>Drag the pad. Or choose Tilt to run and steer.
                   </span>
                 </p>
                 <p>
+                  <BallIcon />
                   <span>
-                    <BallIcon />
-                  </span>
-                  <span>
-                    <b>Kick</b>Face a rival, then tap the orange ball.
-                  </span>
-                </p>
-                <p>
-                  <span>➜</span>
-                  <span>
-                    <b>Chase</b>Let go of Move. Hold Chase to get a ball.
-                  </span>
-                </p>
-                <p>
-                  <span>🚙</span>
-                  <span>
-                    <b>Dodge</b>Stay away from red danger marks.
-                  </span>
-                </p>
-                <p>
-                  <span>ϟ</span>
-                  <span>
-                    <b>Powers</b>Tap ϟ when it turns yellow.
+                    <b>Kick</b>Face a rival. Tap Kick. Hold Chase to get a ball.
                   </span>
                 </p>
                 <p>
                   <span>🎁</span>
                   <span>
-                    <b>Grab gifts</b>Gifts +2 energy. Red traps freeze.
+                    <b>Powers</b>Collect gifts. Tap ϟ to choose a power.
+                  </span>
+                </p>
+                <p>
+                  <span className="goal-help-icon">⌂</span>
+                  <span>
+                    <b>Safe net</b>Rest inside for 11 seconds. Leave to kick.
+                  </span>
+                </p>
+                <p>
+                  <span>⚠</span>
+                  <span>
+                    <b>Watch out</b>Dodge cars and the red traps they drop.
+                  </span>
+                </p>
+                <p>
+                  <span>🏆</span>
+                  <span>
+                    <b>Win the cup</b>Last player wins +3. Most points after 3
+                    rounds wins.
                   </span>
                 </p>
               </div>
-              <p className="small-copy">
-                The magic circle pulls everyone in. Last player wins +3. Play 3
-                random cities. Most points takes the cup.
-              </p>
-              <p className="small-copy">
-                If someone steals your ball, you lose 1 point and 1 energy. Both
-                stop at zero.
-              </p>
+              {keyboardHints && (
+                <p className="small-copy">
+                  Arrows / WASD: move · Space: kick / chase · E: powers · Esc:
+                  pause · M: map
+                </p>
+              )}
               <button className="btn-primary" onClick={() => setSheet(null)}>
                 Got it
                 <Icon name="play" />
@@ -828,6 +1158,7 @@ export function App() {
                 Keep playing
                 <Icon name="play" />
               </button>
+              {steerControls}
               <div className="pause-options">
                 <button
                   onClick={() => {
@@ -860,55 +1191,40 @@ export function App() {
           ) : sheet === "powers" ? (
             <>
               <p className="small-copy">
-                <strong>{me.energy} ϟ</strong> · Game paused.{" "}
+                <strong>{me.energy} ϟ</strong> ·{" "}
                 {powerReady
-                  ? "Choose a power."
-                  : "Collect gifts or hit rivals to charge."}
+                  ? "Tap a power."
+                  : "Get gifts or hit rivals for energy."}{" "}
+                Game paused.
               </p>
               <div className="power-list">
-                {powers.map((p) => (
+                {powerMenu.map((p) => (
                   <button
                     key={p.id}
-                    disabled={
-                      me.energy < p.cost ||
-                      !me.alive ||
-                      (p.id === "shield" && me.shield) ||
-                      (p.id === "speed" && me.speed > 0) ||
-                      ((p.id === "triple" || p.id === "thunder") &&
-                        me.armed !== null)
-                    }
+                    className={!powerBlock(g, p.id) ? "power-ready" : ""}
+                    disabled={!!powerBlock(g, p.id)}
                     onClick={() => activate(p.id)}
                   >
-                    <span className="power-symbol">{symbols[p.id]}</span>
-                    <span>
+                    <PowerIcon name={p.id} />
+                    <span className="power-detail">
                       <b>{p.name}</b>
-                      <small>
-                        {(p.id === "shield" && me.shield) ||
-                        (p.id === "speed" && me.speed > 0) ||
-                        me.armed === p.id
-                          ? "Active"
-                          : (p.id === "triple" || p.id === "thunder") &&
-                              me.armed
-                            ? "Use your powered kick first"
-                            : me.energy < p.cost
-                              ? `${p.cost - me.energy} more energy needed`
-                              : descriptions[p.id]}
-                      </small>
+                      <small>{descriptions[p.id]}</small>
+                      {powerBlock(g, p.id) &&
+                        !powerBlock(g, p.id).startsWith("Need ") && (
+                          <em>{powerBlock(g, p.id)}</em>
+                        )}
                     </span>
                     <strong>{p.cost} ϟ</strong>
                   </button>
                 ))}
               </div>
-              <p className="small-copy">
-                Hit a rival to earn 1 energy. Keep it between cities.
-              </p>
             </>
           ) : (
             <>
               <p className="small-copy">Tap jerseys, then Zap. Game paused.</p>
               <div className="target-grid">
                 {g.players
-                  .filter((p) => p.id !== 0 && p.alive)
+                  .filter((p) => p.id !== 0 && p.alive && !inGoal(g, p))
                   .map((p) => (
                     <button
                       key={p.id}
@@ -923,8 +1239,11 @@ export function App() {
                         )
                       }
                     >
-                      <span style={{ color: p.color }}>▰</span>
-                      {p.name}
+                      <Shirt team={p.team} small />
+                      <span>
+                        {teams[p.team].flag} {p.name}
+                        <small>{teams[p.team].country}</small>
+                      </span>
                       {targets.includes(p.id) && <b>✓</b>}
                     </button>
                   ))}

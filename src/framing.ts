@@ -5,7 +5,7 @@ export function framing(width: number, height: number) {
   const aspect = w / h;
   const blend = Math.max(0, Math.min(1, (aspect - 1) / 0.2));
   const landscape = blend * blend * (3 - 2 * blend);
-  // Phone landscape stays close. Extra vertical room buys a longer, wider street view.
+  // Phone landscape stays close. Extra vertical room shows more of the pitch.
   // Saturation limits avatar shrinkage on large monitors; width guards near-square views.
   const room = Math.max(0, Math.min(h, w / 1.2) - 430);
   const scale = 1 + 1.15 * (1 - Math.exp(-room / 190));
@@ -28,21 +28,4 @@ export function renderPixelRatio(width: number, height: number, dpr: number) {
     1.65,
     Math.sqrt(1_600_000 / (Math.max(1, width) * Math.max(1, height))),
   );
-}
-
-// Negative half-spaces intersect in a narrow camera-to-player corridor above paving.
-// Three.js clipIntersection removes only their common volume, preserving far landmarks.
-export function sceneryCutaway(cx: number, cz: number, px: number, pz: number) {
-  const length = Math.max(0.001, Math.hypot(px - cx, pz - cz));
-  const fx = (px - cx) / length,
-    fz = (pz - cz) / length;
-  const rx = -fz,
-    rz = fx;
-  return [
-    [-fx, 0, -fz, fx * cx + fz * cz - 1],
-    [fx, 0, fz, -fx * px - fz * pz - 1.5],
-    [rx, 0, rz, -rx * cx - rz * cz - 2],
-    [-rx, 0, -rz, rx * cx + rz * cz - 2],
-    [0, -1, 0, 0.3],
-  ];
 }

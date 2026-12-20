@@ -17,6 +17,7 @@ export function sound(kind: string) {
   if (!context || muted) return;
   const tones: Record<string, number[]> = {
     kick: [180, 110],
+    hit: [520, 780, 1040],
     steal: [420, 230],
     pickup: [650, 950],
     out: [300, 140, 80],

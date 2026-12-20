@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { framing, renderPixelRatio, sceneryCutaway } from "../src/framing.ts";
+import { framing, renderPixelRatio } from "../src/framing.ts";
 
 function view(w: number, h: number) {
   const f = framing(w, h);
-  const camera = new T.PerspectiveCamera(f.fov, w / h, 0.1, 240);
+  const camera = new T.PerspectiveCamera(f.fov, w / h, 0.1, 360);
   camera.position.set(0, f.eye, f.behind);
   camera.lookAt(0, f.target, -f.ahead);
   camera.updateMatrixWorld();
@@ -103,19 +103,10 @@ test("framebuffer budget preserves phone clarity and caps high-DPR tablet shadin
   assert.ok(Number.isFinite(renderPixelRatio(0, 0, 2)));
 });
 
-test("perimeter cutaway clears diagonal scenery while retaining ground and far landmarks", () => {
-  for (let i = 0; i < 36; i++) {
-    const a = (i * Math.PI) / 18;
-    const x = Math.sin(a) * 39,
-      z = Math.cos(a) * 39;
-    const cx = x + Math.sin(a) * 22,
-      cz = z + Math.cos(a) * 22;
-    const planes = sceneryCutaway(cx, cz, x, z);
-    const clipped = (x: number, y: number, z: number) =>
-      planes.every((p) => p[0]! * x + p[1]! * y + p[2]! * z + p[3]! < 0);
-    assert.ok(clipped((cx + x) / 2, 5, (cz + z) / 2));
-    assert.ok(!clipped((cx + x) / 2, 0.1, (cz + z) / 2));
-    assert.ok(!clipped(x - Math.sin(a) * 20, 10, z - Math.cos(a) * 20));
-    assert.ok(!clipped(cx + Math.cos(a) * 5, 5, cz - Math.sin(a) * 5));
+test("camera stays inside the 23-unit clear perimeter even at the edge of the field", () => {
+  for (const w of [320, 568, 932, 960, 1180, 1920, 4096]) {
+    for (const h of [320, 390, 430, 600, 820, 1080, 2160]) {
+      assert.ok(framing(w, h).behind < 23);
+    }
   }
 });

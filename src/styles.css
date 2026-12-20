@@ -982,12 +982,16 @@ dialog .btn-primary {
   .kick-wrap {
     gap: 8px;
   }
+}
+@media (orientation: landscape) {
   .result-panel {
-    max-width: 650px;
+    width: min(720px, 100%);
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(7, auto);
     column-gap: 20px;
     padding: 16px;
+    align-items: center;
   }
   .result-panel > .eyebrow,
   .result-panel > h2,
@@ -1004,7 +1008,7 @@ dialog .btn-primary {
   }
   .result-panel > .standings {
     grid-column: 2;
-    grid-row: 1/6;
+    grid-row: 1/-1;
     margin: 0;
   }
   .result-panel > .btn-primary {
@@ -1023,6 +1027,24 @@ dialog .btn-primary {
   }
   .result-overlay {
     padding: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .result-panel {
+    padding: 10px 12px 16px;
+    column-gap: 12px;
+  }
+  .result-panel > .trophy {
+    display: none;
+  }
+  .result-panel .standings li {
+    padding: 2px 6px;
+    gap: 6px;
+    line-height: 1.2;
+  }
+  .result-panel .btn-primary {
+    min-height: 64px;
+    padding: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1627,5 +1649,641 @@ dialog .sheet-heading {
   }
   .controls .kick-wrap .control-label {
     max-width: 112px;
+  }
+}
+
+/* City selection is a scrollable, keyboard-friendly kit gallery. */
+.team-screen {
+  background: radial-gradient(ellipse at top left, #a7e9ff, #e9f7ff 60%);
+  padding: max(18px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.team-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.team-heading h1 {
+  font-family: "Black Ops One", sans-serif;
+  font-size: 32px;
+  line-height: 1.1;
+  margin: 3px 0 5px;
+}
+.team-heading p {
+  font-size: 14px;
+}
+.team-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 28%) 1fr;
+  gap: 24px;
+  min-height: 0;
+  flex: 1;
+}
+.team-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: 0 6px 0 #8ec9ec;
+  overflow: auto;
+}
+.shirt {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 0 #09244c22);
+}
+.team-preview > .shirt {
+  width: clamp(90px, 16vh, 170px);
+  height: clamp(90px, 16vh, 170px);
+}
+.team-preview h2 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.team-preview .btn-primary {
+  width: 100%;
+  font-size: 20px;
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+.team-options {
+  overflow: auto;
+  padding: 0 8px 12px 2px;
+  scroll-padding: 10px;
+}
+.team-search-label {
+  display: block;
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+#team-search {
+  width: 100%;
+  font: inherit;
+  min-height: 64px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px 18px;
+  background: white;
+  color: var(--ink);
+}
+#team-search:focus-visible {
+  outline: 4px solid var(--blue);
+  outline-offset: 2px;
+}
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  gap: 10px;
+}
+.team-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 152px;
+  padding: 10px 7px;
+  border: 3px solid #93b9d4;
+  border-radius: 18px;
+  background: #fff;
+  line-height: 1.2;
+  gap: 4px;
+}
+.team-card .shirt {
+  width: 74px;
+  height: 74px;
+}
+.team-card b {
+  font-size: 16px;
+}
+.team-card small {
+  font-size: 14px;
+}
+.team-card[aria-pressed="true"] {
+  background: #fff5b3;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.team-check {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+}
+.team-card:focus-visible {
+  outline-color: var(--blue);
+  outline-offset: 0;
+}
+.no-teams {
+  padding: 30px 0;
+}
+.power-icon {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+}
+.power-list button {
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  min-height: 124px;
+}
+.power-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.power-detail small {
+  line-height: 1.35;
+}
+.power-detail em {
+  font-size: 14px;
+  font-style: normal;
+  color: #155586;
+}
+.power-list button:disabled {
+  opacity: 0.72;
+  filter: none;
+}
+.power-list button:disabled .power-icon {
+  opacity: 0.6;
+}
+.power-list button:disabled em {
+  color: #6b3f28;
+}
+.target-grid button {
+  gap: 8px;
+}
+.target-grid small,
+.standings small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 900;
+}
+.shirt-small {
+  width: 48px;
+  height: 48px;
+}
+.city .country {
+  display: block;
+  font-size: 12px;
+}
+.watch-panel {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: #fff8dd;
+  box-shadow: 0 6px 0 #09244c55;
+}
+.watch-panel > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 240px;
+}
+.watch-panel span {
+  font-size: 14px;
+}
+.watch-panel button {
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--pale);
+  font-size: 14px;
+}
+.watch-panel button[aria-pressed="true"] {
+  background: var(--gold);
+}
+.field-status {
+  position: absolute;
+  right: 20px;
+  top: 94px;
+  max-width: 230px;
+  text-align: right;
+  font-size: 14px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #fff8dbed;
+  pointer-events: none;
+}
+.field-status:empty {
+  display: none;
+}
+@media (orientation: landscape) {
+  .hud {
+    align-items: start;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .hud .city {
+    max-width: 230px;
+  }
+  .hud .city strong {
+    font-size: 20px;
+  }
+  .hud .city .eyebrow {
+    font-size: 12px;
+  }
+  .hud .city .country {
+    margin-top: 1px;
+  }
+  .hud .game-message {
+    overflow: visible;
+  }
+}
+@media (orientation: portrait) {
+  .team-screen {
+    overflow: auto;
+  }
+  .team-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+    gap: 16px;
+  }
+  .team-preview {
+    overflow: visible;
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    padding: 12px;
+    gap: 4px 12px;
+    text-align: left;
+    align-items: center;
+    justify-items: start;
+    flex-shrink: 0;
+  }
+  .team-preview > .shirt {
+    width: 82px;
+    height: 82px;
+    grid-row: 1/4;
+  }
+  .team-preview h2 {
+    font-size: 20px;
+  }
+  .team-preview .btn-primary {
+    grid-column: 1/-1;
+    margin-top: 8px;
+  }
+  .team-options {
+    overflow: visible;
+  }
+  .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .watch-panel {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 24px);
+    gap: 8px;
+  }
+  .watch-panel > div {
+    max-width: none;
+    width: 100%;
+    text-align: center;
+  }
+  .watch-panel button {
+    flex: 1;
+  }
+  .field-status {
+    top: 148px;
+    right: 12px;
+    max-width: 175px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .team-screen {
+    padding: 12px 20px;
+    gap: 10px;
+  }
+  .team-heading h1 {
+    font-size: 20px;
+  }
+  .team-heading p {
+    font-size: 12px;
+  }
+  .team-preview {
+    padding: 12px;
+    gap: 5px;
+  }
+  .team-preview h2 {
+    font-size: 20px;
+  }
+  .team-preview > .shirt {
+    width: 80px;
+    height: 80px;
+  }
+  .team-preview .btn-primary {
+    font-size: 16px;
+  }
+  .team-preview {
+    justify-content: flex-start;
+  }
+  .power-list button {
+    min-height: 124px;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .team-preview > .shirt {
+    width: 56px;
+    height: 56px;
+  }
+  .team-preview {
+    gap: 2px;
+    padding: 10px;
+  }
+  .team-preview h2 {
+    font-size: 20px;
+  }
+  .team-preview p {
+    font-size: 14px;
+  }
+  .team-preview .btn-primary {
+    margin-top: 4px;
+  }
+}
+@media (orientation: portrait) {
+  .team-screen {
+    overflow: hidden;
+  }
+  .team-layout {
+    min-height: 0;
+    flex: 1;
+  }
+  .team-options {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+  }
+}
+.team-grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  margin-top: 12px;
+}
+.kick-button:not(.is-chasing) {
+  background: var(--gold);
+}
+@media (max-width: 640px) and (orientation: landscape) {
+  .team-layout {
+    gap: 16px;
+    grid-template-columns: minmax(190px, 38%) 1fr;
+  }
+  .team-card {
+    min-height: 132px;
+  }
+  .team-card .shirt {
+    width: 62px;
+    height: 62px;
+  }
+  .team-card b {
+    font-size: 14px;
+  }
+}
+
+.next-country {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.result-panel h2,
+.standings b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.standings i,
+.standings li > span,
+.standings strong {
+  flex-shrink: 0;
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  .team-heading h1 {
+    font-size: 20px;
+  }
+  .team-preview {
+    grid-template-columns: 64px 1fr;
+  }
+  .team-preview > .shirt {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.result-cause {
+  padding: 8px 10px;
+  background: #fff0bb;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+@media (orientation: portrait) {
+  .hud .game-message {
+    width: calc(100% - 82px);
+    justify-self: end;
+  }
+}
+
+/* One simple choice for steering; touch always stays available. */
+.steer-settings {
+  width: 100%;
+}
+.steer-options {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.steer-options button {
+  flex: 1;
+  min-width: 64px;
+  min-height: 64px;
+  border: 2px solid #86acc7;
+  border-radius: 14px;
+  background: #f0f8ff;
+  font-size: 14px;
+  padding: 6px;
+}
+.steer-options button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--pale);
+  box-shadow: inset 0 -4px 0 #86caff;
+}
+.steer-hint {
+  font-size: 12px;
+  line-height: 1.2;
+  margin-top: 5px;
+  text-align: center;
+}
+.steer-options button:focus-visible,
+.all-cities:focus-visible {
+  outline-color: var(--blue);
+  outline-offset: 1px;
+}
+.all-cities {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--pale);
+  font-size: 16px;
+}
+.team-preview .steer-settings {
+  grid-column: 1/-1;
+}
+.hud .game-message strong.safe-message {
+  background: #9af1ef;
+  border-color: #07585c;
+}
+.goal-help-icon {
+  color: #087c85;
+}
+.power-list button {
+  min-height: 96px;
+  padding: 10px;
+  gap: 10px;
+}
+.power-list .power-icon {
+  width: 48px;
+  height: 48px;
+}
+.power-list strong {
+  font-size: 16px;
+}
+.power-detail {
+  gap: 3px;
+}
+.power-detail em {
+  font-size: 12px;
+}
+.pause-options + .title-button {
+  margin-top: 12px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .team-preview {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 2px 8px;
+    padding: 8px;
+    align-content: center;
+    justify-items: center;
+    overflow-y: auto;
+  }
+  .team-preview > .shirt {
+    grid-column: 1;
+    grid-row: 1/3;
+    width: 56px;
+    height: 56px;
+  }
+  .team-preview > h2,
+  .team-preview > p {
+    grid-column: 2;
+    line-height: 1.1;
+  }
+  .team-preview > p {
+    font-size: 14px;
+  }
+  .team-preview .btn-primary {
+    grid-column: 1/-1;
+    margin-top: 4px;
+  }
+  .team-preview .steer-settings {
+    margin-top: 4px;
+  }
+  .team-preview .steer-hint {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .power-list button {
+    min-height: 96px;
+  }
+}
+@media (orientation: portrait) {
+  .team-preview .steer-settings {
+    grid-row: 4;
+  }
+  .team-preview .btn-primary {
+    grid-row: 5;
+  }
+}
+.team-find {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.team-find #team-search {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+.team-find .all-cities {
+  flex: 0 0 110px;
+  width: 110px;
+  margin: 0;
+  font-size: 14px;
+}
+.team-grid-short {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .team-grid-short {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .team-find {
+    gap: 6px;
+  }
+  .team-find .all-cities {
+    flex-basis: 92px;
+    width: 92px;
+  }
+  .team-find #team-search {
+    padding-left: 10px;
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .team-preview .tilt-ready-hint {
+    display: none;
+  }
+}
+.power-list button {
+  min-height: 80px;
+  padding: 8px 10px;
+}
+.power-list .power-ready {
+  border-color: var(--ink);
+  background: #fff4ab;
+  box-shadow: inset 4px 0 0 #edb500;
+}
+@media (orientation: landscape) {
+  .power-list {
+    gap: 8px;
+  }
+  .power-list button {
+    min-height: 80px;
   }
 }

@@ -1,8 +1,18 @@
-import { blocked, wallDistance, waypoint, slide } from "../src/navigation.ts";
+import { settle } from "../src/navigation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, step, usePower, aim, powers } from "../src/game.ts";
-import { cities } from "../src/cities.ts";
+import {
+  createGame,
+  step,
+  usePower,
+  aim,
+  kickRange,
+  powers,
+  powerBlock,
+  inGoal,
+  GOAL_RADIUS,
+} from "../src/game.ts";
+import { cities, teams } from "../src/cities.ts";
 import type { Game, Input } from "../src/game.ts";
 const idle: Input = { x: 0, z: 0, kick: false, chase: false };
 function advance(g: Game, seconds: number, input = idle) {
@@ -36,29 +46,35 @@ function duel(): Game {
   Object.assign(g.players[1], { x: 0, z: 0, freeze: 100 });
   return g;
 }
-test("large field opening has distinct held balls, two visible rivals, and gifts ahead", () => {
-  const g = createGame(),
+test("massive opening keeps rivals away and gives a safe gift ahead", () => {
+  const g = createGame(1, undefined, 1),
     p = g.players[0];
-  assert.equal(g.radius, 40);
-  assert.equal(g.yaw, 0);
-  assert.equal(g.time, 0);
-  assert.equal(g.winner, null);
-  assert.deepEqual(
-    [p.name, p.color, p.x, p.z, p.dx, p.dz],
-    ["You", "#ff681f", 0, 22, 0, -1],
-  );
-  assert.equal(g.players.length, 8);
+  assert.equal(g.radius, 106);
+  assert.ok(g.goal!.z < p.z);
+  assert.ok(Math.hypot(g.goal!.x - p.x, g.goal!.z - p.z) < 90);
   assert.ok(
-    g.players.filter((q) => q.id && q.z < p.z && Math.abs(q.x) < 12).length >=
-      2,
+    g.players
+      .slice(1)
+      .every((q) => Math.hypot(q.x - g.goal!.x, q.z - g.goal!.z) > 30),
+  );
+  assert.deepEqual([p.x, p.z, p.dx, p.dz], [0, 66, 0, -1]);
+  assert.equal(p.team, 1);
+  assert.equal(p.name, teams[1].name);
+  assert.equal(p.color, teams[1].color);
+  assert.equal(new Set(g.players.map((p) => p.team)).size, 8);
+  assert.ok(
+    g.players.slice(1).every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 40),
   );
   assert.ok(
-    g.pickups.filter((q) => q.kind === "gift" && q.z < p.z).length >= 2,
+    g.pickups.some((q) => q.kind === "gift" && q.x === 1.4 && q.z === 58),
   );
-  for (const p of g.players) {
-    assert.equal(g.balls[p.id].holder, p.id);
-    assert.ok(Math.hypot(p.x, p.z) < 40);
-  }
+  assert.ok(g.pickups.length > 20);
+  for (const q of g.players) assert.equal(g.balls[q.id].holder, q.id);
+  g.players.slice(1).forEach((q) => (q.freeze = 100));
+  step(g, { ...idle, kick: true }, 0.01);
+  advance(g, 2);
+  assert.equal(g.players.filter((q) => q.alive).length, 8);
+  assert.equal(g.players[0].score, 0);
 });
 test("cup route samples three distinct valid city indices and stays fixed for three rounds", () => {
   const routes = new Set<string>();
@@ -86,7 +102,7 @@ test("new rounds carry scores and energy, while a replay resets the cup", () => 
   assert.equal(g.players[0].score, 3);
   assert.equal(g.players[0].energy, 8);
   assert.equal(g.players[0].shield, false);
-  assert.equal(g.radius, 40);
+  assert.equal(g.radius, 106);
   assert.equal(g.yaw, 0);
   const replay = createGame(1, previous);
   assert.equal(replay.players[0].score, 0);
@@ -95,7 +111,7 @@ test("new rounds carry scores and energy, while a replay resets the cup", () => 
 test("up moves forward; turning follows yaw; reversing preserves forward facing and aim", () => {
   const g = createGame();
   step(g, { ...idle, z: -1 }, 0.1);
-  assert.ok(g.players[0].z < 22);
+  assert.ok(g.players[0].z < 66);
   assert.equal(g.players[0].x, 0);
   step(g, { ...idle, x: 1, z: -1 }, 0.25);
   assert.ok(g.yaw > 0 && g.yaw < 0.4);
@@ -121,7 +137,7 @@ test("horizontal input turns and moves gently, and frozen input cannot turn the 
   const g = createGame();
   step(g, { ...idle, x: -1 }, 0.2);
   assert.ok(g.yaw < 0);
-  assert.ok(g.players[0].z < 22);
+  assert.ok(g.players[0].z < 66);
   const yaw = g.yaw;
   g.players[0].freeze = 2;
   step(g, { ...idle, x: 1 }, 0.2);
@@ -130,7 +146,7 @@ test("horizontal input turns and moves gently, and frozen input cannot turn the 
 test("chase smoothly turns toward and physically retrieves a free ball", () => {
   const g = createGame();
   clearBalls(g);
-  Object.assign(g.balls[0], { x: 4, z: 20 });
+  Object.assign(g.balls[0], { x: 4, z: 64 });
   step(g, { ...idle, chase: true }, 1 / 60);
   assert.ok(g.yaw > 0 && g.yaw < 0.05);
   assert.equal(g.players[0].ball, null);
@@ -140,7 +156,7 @@ test("chase smoothly turns toward and physically retrieves a free ball", () => {
 test("manual input overrides chase", () => {
   const g = createGame();
   clearBalls(g);
-  Object.assign(g.balls[0], { x: 5, z: 22 });
+  Object.assign(g.balls[0], { x: 5, z: 66 });
   step(g, { ...idle, x: -1, chase: true }, 0.1);
   assert.ok(g.yaw < 0);
 });
@@ -168,12 +184,13 @@ test("stealing loses one available score and energy, once, floored at zero", () 
   for (const available of [0, 3]) {
     const g = createGame();
     clearBalls(g);
+    g.pickups = [];
     Object.assign(g.players[1], {
       score: available,
       energy: available,
       freeze: 100,
     });
-    Object.assign(g.balls[0], { x: 0, z: 22, owner: 1 });
+    Object.assign(g.balls[0], { x: 0, z: 66, owner: 1 });
     step(g, idle, 0.01);
     assert.equal(g.players[0].ball, 0);
     assert.equal(g.players[1].score, Math.max(0, available - 1));
@@ -213,7 +230,7 @@ test("powers spend energy without spending score and cannot overwrite an armed s
   assert.equal(g.players[0].score, 3);
   assert.deepEqual(
     powers.map((p) => p.cost),
-    [1, 2, 3, 4, 6],
+    [1, 2, 3, 3, 4, 1, 2, 3, 4, 6],
   );
 });
 test("triple creates three shots and thunder pierces rivals", () => {
@@ -228,8 +245,8 @@ test("triple creates three shots and thunder pierces rivals", () => {
   big.players
     .slice(1)
     .forEach((p) => Object.assign(p, { x: -30, z: 0, freeze: 100 }));
-  Object.assign(big.players[1], { x: 0, z: 18 });
-  Object.assign(big.players[2], { x: 0, z: 14 });
+  Object.assign(big.players[1], { x: 0, z: 62 });
+  Object.assign(big.players[2], { x: 0, z: 58 });
   usePower(big, "thunder");
   step(big, { ...idle, kick: true }, 0.01);
   advance(big, 0.8);
@@ -249,52 +266,53 @@ test("lightning requires valid targets and affects exactly the chosen two", () =
   assert.equal(g.players[0].score, 2);
   assert.equal(g.players[0].energy, 2);
 });
-test("gifts use contact and traps freeze without eliminating", () => {
+test("gifts use contact and armed traps eliminate on contact", () => {
   const g = createGame();
-  g.pickups = [{ x: 0, z: 22, kind: "gift" }];
+  g.pickups = [{ x: 0, z: 66, kind: "gift" }];
   step(g, idle, 0.01);
   assert.equal(g.players[0].energy, 2);
-  g.pickups = [{ x: 0, z: 22, kind: "trap" }];
+  g.pickups = [{ x: 0, z: 66, kind: "trap" }];
   step(g, idle, 0.01);
-  assert.ok(g.players[0].freeze > 0);
-  assert.equal(g.players[0].alive, true);
+  assert.equal(g.players[0].alive, false);
+  assert.match(g.cause, /car trap/);
 });
-test("radius stays open at first and smoothly reaches seven; all field objects remain inside", () => {
+test("radius waits twenty seconds and reaches seven at 95s; live objects remain inside", () => {
   const g = createGame();
   clearBalls(g);
   g.players.forEach((p) => (p.freeze = 100));
   // Disable moving hazards to observe the full boundary schedule.
   for (let i = 0; i < 7; i++)
-    g.cars.push({ x: 0, z: 0, dx: 1, dz: 0, target: 1, warning: 100 });
-  advance(g, 5);
-  assert.ok(Math.abs(g.radius - 40) < 1e-6);
-  advance(g, 15.5);
-  assert.ok(Math.abs(g.radius - 23.5) < 0.05);
-  advance(g, 16);
+    g.cars.push({ x: 0, z: 0, dx: 1, dz: 0, target: 1, warning: 200 });
+  advance(g, 20);
+  assert.ok(Math.abs(g.radius - 106) < 1e-6);
+  advance(g, 37.5);
+  assert.ok(Math.abs(g.radius - 56.5) < 0.05);
+  advance(g, 38);
   assert.equal(g.radius, 7);
-  for (const p of g.players) assert.ok(Math.hypot(p.x, p.z) <= g.radius - 0.84);
+  for (const p of g.players.filter((p) => p.alive))
+    assert.ok(Math.hypot(p.x, p.z) <= g.radius - 0.84);
   for (const b of g.balls) assert.ok(Math.hypot(b.x, b.z) <= g.radius);
   for (const p of g.pickups) assert.ok(Math.hypot(p.x, p.z) <= g.radius - 1.99);
 });
 test("balls bounce inward against the circular edge and cool for recovery", () => {
   const g = createGame();
   clearBalls(g);
-  Object.assign(g.balls[0], { x: 39.5, z: 0, vx: 20, hot: true, owner: 0 });
+  Object.assign(g.balls[0], { x: 105.5, z: 0, vx: 20, hot: true, owner: 0 });
   step(g, idle, 0.1);
-  assert.ok(Math.hypot(g.balls[0].x, g.balls[0].z) <= 39.57);
+  assert.ok(Math.hypot(g.balls[0].x, g.balls[0].z) <= 105.57);
   assert.equal(g.balls[0].hot, false);
   assert.ok(g.balls[0].vx < 0);
 });
 test("cars warn early, enter from outside the field, then physically pursue", () => {
   const g = createGame();
-  advance(g, 2.1);
+  advance(g, 24.1);
   assert.equal(g.cars.length, 1);
   assert.ok(g.cars[0].warning > 2);
   assert.ok(Math.hypot(g.cars[0].x, g.cars[0].z) > g.radius);
   const d = duel();
   d.time = 30;
   d.cars = [{ x: -3, z: 0, dx: -1, dz: 0, warning: 0, target: 1 }];
-  advance(d, 0.5);
+  advance(d, 2.4);
   assert.ok(Math.abs(d.cars[0].dz) > 0.3);
   advance(d, 10);
   assert.equal(d.players[1].alive, false);
@@ -346,7 +364,7 @@ test("all three rounds converge physically and preserve the cup route", () => {
         context,
       );
       assert.ok(g.time > 8, context);
-      assert.ok(g.radius < 40, context);
+      assert.ok(g.radius < 106, context);
       assert.ok(g.players[g.winner!].score >= 3, context);
       if (previous) assert.deepEqual(g.route, previous.route, context);
       previous = g;
@@ -379,7 +397,7 @@ test("cars eliminate the user on contact and record a useful cause", () => {
   advance(g, 0.2);
   assert.equal(g.players[0].alive, true);
   assert.equal(g.cars[0].x, -2);
-  advance(g, 2);
+  advance(g, 4);
   assert.equal(g.players[0].alive, false);
   assert.match(g.cause, /car/);
   assert.equal(g.winner, 1);
@@ -397,147 +415,336 @@ test("a missed shot cools in the open field for physical recovery", () => {
   assert.equal(g.balls[0].holder, null);
 });
 
-test("opening rivals fit the center view and allow time to learn before firing", () => {
+test("recall, magnet, ice, ghost and pulse have real effects and shared blocking reasons", () => {
   const g = createGame();
-  assert.deepEqual([g.players[1].x, g.players[1].z], [-3, 10]);
-  assert.deepEqual([g.players[2].x, g.players[2].z], [4, 3]);
-  advance(g, 4.5);
+  const p = g.players[0];
+  p.energy = 100;
+  assert.match(powerBlock(g, "recall"), /have a ball/);
+  step(g, { ...idle, kick: true }, 0.01);
+  assert.equal(powerBlock(g, "recall"), "");
+  assert.equal(usePower(g, "recall"), true);
+  assert.equal(g.balls[p.ball!].holder, 0);
+  assert.equal(usePower(g, "magnet"), true);
+  assert.match(powerBlock(g, "magnet"), /active/);
+  g.pickups = [{ x: 0, z: 58, kind: "gift" }];
+  const energy = p.energy;
+  step(g, idle, 0.01);
+  assert.equal(p.energy, energy + 2);
+  assert.equal(usePower(g, "ice"), true);
+  g.cars = [{ x: 0, z: 66, dx: 0, dz: -1, warning: 0, target: 0 }];
+  const car = { ...g.cars[0] };
+  advance(g, 1);
+  assert.equal(p.alive, true);
+  assert.deepEqual(g.cars[0], car);
+  g.ice = 0;
+  assert.equal(usePower(g, "ghost"), true);
+  advance(g, 2.1);
+  assert.equal(p.alive, true);
+  assert.ok(p.ghost > 7);
+  assert.match(powerBlock(g, "pulse"), /No rivals/);
+  Object.assign(g.players[1], { x: 0, z: 46 });
+  assert.equal(usePower(g, "pulse"), true);
+  assert.equal(g.players[1].freeze, 4);
+  assert.equal(g.players[2].freeze, 0);
+});
+test("a nearby approaching car remains harmless through its local warning", () => {
+  const g = duel();
+  g.cars = [{ x: 0, z: 7, dx: 0, dz: -1, target: 0, warning: 0 }];
+  step(g, idle, 0.01);
+  assert.ok(g.cars[0].warning > 1.7);
   assert.equal(g.players[0].alive, true);
-  assert.equal(g.players[1].alive, true);
-  assert.equal(g.players[2].alive, true);
-  assert.equal(
-    g.events.some((e) => e.kind === "kick"),
-    false,
-  );
-  advance(g, 4);
+  advance(g, 1.6);
+  assert.equal(g.players[0].alive, true);
+  advance(g, 0.5);
+  assert.equal(g.players[0].alive, false);
   assert.ok(
     g.events.some(
-      (e) => e.kind === "kick" && (e.player === 1 || e.player === 2),
+      (e) => e.kind === "out" && e.source === -1 && e.text.includes("car"),
     ),
   );
 });
-
-test("the first visible rival is within reach of a normal opening kick", () => {
-  const g = createGame();
-  g.players.slice(1).forEach((p) => (p.freeze = 100));
-  assert.ok(aim(g).x < 0);
-  step(g, { ...idle, kick: true }, 0.01);
-  advance(g, 1);
-  assert.equal(g.players[1].alive, false);
-  assert.equal(g.players[0].score, 1);
-  assert.equal(g.players[0].energy, 1);
-});
-
-test("shared wall rays and waypoints route around real cover without crossing it", () => {
-  assert.ok(Math.abs(wallDistance(0, 11, 1, 0, 0.43) - 5.57) < 1e-6);
-  assert.equal(wallDistance(0, 0, 0, -1, 0.7), Infinity);
-  let p = { x: 0, z: 11 };
-  const target = { x: 22, z: 11 };
-  for (
-    let i = 0;
-    i < 1200 && Math.hypot(p.x - target.x, p.z - target.z) > 0.1;
-    i++
-  ) {
-    const next = waypoint(p.x, p.z, target.x, target.z, 0.7);
-    const d = Math.hypot(next.x - p.x, next.z - p.z),
-      speed = Math.min(d, 6 / 60);
-    p = slide(
-      p.x,
-      p.z,
-      p.x + ((next.x - p.x) / d) * speed,
-      p.z + ((next.z - p.z) / d) * speed,
-      0.7,
-    );
-    assert.equal(blocked(p.x, p.z, 0.7), false);
-  }
-  assert.ok(Math.hypot(p.x - target.x, p.z - target.z) < 0.11);
-});
-test("all spawns and pickups clear shared footprints, and human movement stops at cover", () => {
-  const g = createGame();
-  for (const p of [...g.players, ...g.pickups])
-    assert.equal(blocked(p.x, p.z, 0.7), false);
-  for (const b of g.balls) assert.equal(blocked(b.x, b.z, 0.43), false);
-  Object.assign(g.players[0], { x: 0, z: 11 });
-  g.yaw = Math.PI / 2;
-  g.players.slice(1).forEach((p) => (p.freeze = 100));
-  advance(g, 1, { ...idle, z: -1 });
-  assert.ok(g.players[0].x <= 5.3);
-  assert.equal(blocked(g.players[0].x, g.players[0].z, 0.7), false);
-});
-test("cover stops aim assistance, kicked balls bounce cool, and rivals behind walls survive", () => {
-  const g = createGame();
-  Object.assign(g.players[0], { x: 0, z: 11, dx: 1, dz: 0 });
-  g.yaw = Math.PI / 2;
-  Object.assign(g.players[1], { x: 22, z: 12, freeze: 100 });
-  g.players
-    .slice(2)
-    .forEach((p) => Object.assign(p, { x: -22, z: -22, freeze: 100 }));
-  assert.ok(Math.abs(aim(g).z) < 1e-6);
-  step(g, { ...idle, kick: true }, 0.01);
-  advance(g, 0.4);
-  assert.equal(g.balls[0].hot, false);
-  assert.ok(g.balls[0].vx < 0);
-  assert.equal(g.players[1].alive, true);
-  assert.equal(blocked(g.balls[0].x, g.balls[0].z, 0.43), false);
-});
-test("chase retrieves around a building instead of repeatedly running into its wall", () => {
-  const g = createGame();
-  clearBalls(g);
-  Object.assign(g.players[0], { x: 0, z: 11 });
-  g.players
-    .slice(1)
-    .forEach((p) => Object.assign(p, { x: -22, z: -22, freeze: 100 }));
-  Object.assign(g.balls[0], { x: 22, z: 11 });
-  // This checks a real multi-corner chase before shrink pressure reaches this street.
-  for (let i = 0; i < 600 && g.players[0].ball === null; i++) {
-    step(g, { ...idle, chase: true }, 1 / 60);
-    assert.equal(blocked(g.players[0].x, g.players[0].z, 0.7), false);
-  }
-  assert.equal(g.players[0].ball, 0);
-});
-test("cars route through avenues and every live object remains outside cover while the ring closes", () => {
-  for (let run = 0; run < 3; run++) {
-    const g = createGame(run + 1);
-    for (let n = 0; n < 9000 && g.winner === null; n++) {
-      step(g, idle, 1 / 60);
-      if (n % 15 === 0) {
-        for (const p of g.players.filter((p) => p.alive))
-          assert.equal(blocked(p.x, p.z, 0.7), false);
-        for (const c of g.cars) assert.equal(blocked(c.x, c.z, 1.25), false);
-        for (const b of g.balls) assert.equal(blocked(b.x, b.z, 0.43), false);
-        for (const p of g.pickups) assert.equal(blocked(p.x, p.z, 0.7), false);
-      }
+test("team rosters persist independently of host cities and spectating does not alter play", () => {
+  const original = Math.random;
+  const make = () => {
+    try {
+      Math.random = () => 0.3721;
+      return createGame(1, undefined, 19);
+    } finally {
+      Math.random = original;
     }
-    assert.notEqual(g.winner, null);
+  };
+  const a = make(),
+    b = make();
+  b.watch = 5;
+  advance(a, 10);
+  advance(b, 10);
+  assert.deepEqual(a.players, b.players);
+  assert.deepEqual(a.balls, b.balls);
+  const next = createGame(2, a);
+  assert.deepEqual(
+    next.players.map((p) => p.team),
+    a.players.map((p) => p.team),
+  );
+  assert.equal(next.watch, 0);
+  assert.equal(next.ice, 0);
+});
+
+test("an idle player gets time to learn and forward movement must approach rivals", () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const original = Math.random;
+    let g: Game;
+    try {
+      Math.random = () => seed / 10;
+      g = createGame();
+    } finally {
+      Math.random = original;
+    }
+    assert.ok(g.players.slice(1).every((p) => p.x !== 0));
+    advance(g, 6);
+    assert.equal(g.players[0].alive, true);
+    assert.equal(g.cars.length, 0);
+    assert.equal(g.radius, 106);
   }
 });
 
-test("shrinking cover pressure routes actors inward without teleporting through buildings", () => {
+function quietGoal() {
   const g = createGame();
   clearBalls(g);
-  Object.assign(g.players[0], { x: 17, z: 11 });
-  g.time = 20;
-  g.players.forEach((p) => (p.freeze = 100));
-  for (let i = 0; i < 7; i++)
-    g.cars.push({ x: 0, z: -44, dx: 0, dz: 1, target: 1, warning: 100 });
-  let previous = { x: 17, z: 11 };
-  for (let n = 0; n < 1200; n++) {
+  g.players.forEach((p) => (p.freeze = 200));
+  g.cars = Array.from({ length: 7 }, () => ({
+    x: 0,
+    z: 0,
+    dx: 1,
+    dz: 0,
+    target: 1,
+    warning: 200,
+  }));
+  return g;
+}
+test("open ground projection permits movement across former buildings", () => {
+  assert.deepEqual(settle(11, 11, 0.7), { x: 11, z: 11 });
+  const g = quietGoal();
+  Object.assign(g.players[0], { x: 0, z: 11, freeze: 0 });
+  g.yaw = Math.PI / 2;
+  advance(g, 4, { ...idle, z: -1 });
+  assert.ok(g.players[0].x > 22);
+  assert.ok(Math.abs(g.players[0].z - 11) < 0.01);
+});
+test("one shelter protects on entry, counts a shared 11 seconds, then moves to the other edge", () => {
+  const g = quietGoal(),
+    p = g.players[0],
+    old = { ...g.goal! };
+  assert.equal(g.goal!.remaining, 0);
+  assert.equal(GOAL_RADIUS, 5);
+  Object.assign(p, { x: old.x, z: old.z });
+  assert.equal(inGoal(g, p), true);
+  p.energy = 30;
+  // The protection is already effective before the first simulation tick.
+  Object.assign(g.players[1], { x: old.x + 1, z: old.z });
+  assert.equal(usePower(g, "lightning", [1]), false);
+  step(g, idle, 1 / 90);
+  assert.equal(g.goal!.remaining, 11);
+  advance(g, 5);
+  assert.ok(Math.abs(g.goal!.remaining - 6) < 0.001);
+  const before = g.goal!.remaining;
+  Object.assign(g.players[2], { x: old.x, z: old.z });
+  step(g, idle, 1 / 90);
+  assert.ok(g.goal!.remaining < before);
+  advance(g, 5.95);
+  assert.equal(g.goal!.x, old.x);
+  advance(g, 0.06);
+  assert.ok(g.goal!.x * old.x + g.goal!.z * old.z < 0);
+  assert.equal(g.goal!.remaining, 0);
+  assert.equal(inGoal(g, p), false);
+});
+test("shelter blocks kicks, balls, lightning, car traps and car contact", () => {
+  const g = quietGoal(),
+    p = g.players[0];
+  Object.assign(p, {
+    x: g.goal!.x,
+    z: g.goal!.z,
+    freeze: 0,
+    energy: 30,
+    ball: 0,
+    shield: true,
+  });
+  Object.assign(g.balls[0], { holder: 0, owner: 0 });
+  step(g, { ...idle, kick: true }, 0.1);
+  assert.equal(p.ball, 0);
+  // Lightning can be used from outside, but cannot target a protected rival.
+  Object.assign(g.players[1], { x: g.goal!.x + 1, z: g.goal!.z });
+  p.x = 0;
+  p.z = 0;
+  assert.equal(usePower(g, "lightning", [1]), false);
+  Object.assign(p, { x: g.goal!.x, z: g.goal!.z });
+  g.cars[0] = { x: p.x, z: p.z, dx: 0, dz: -1, target: 0, warning: 0 };
+  g.pickups = [{ x: p.x, z: p.z, kind: "trap", arm: 0 }];
+  Object.assign(g.balls[1], {
+    x: p.x,
+    z: p.z,
+    vx: 0,
+    vz: 6,
+    hot: true,
+    owner: 1,
+    holder: null,
+  });
+  advance(g, 2.2);
+  assert.equal(p.alive, true);
+  assert.equal(p.shield, true);
+  assert.equal(p.freeze, 0);
+});
+test("auto running stops in the goal while manual steering and manual running can leave", () => {
+  const g = quietGoal(),
+    p = g.players[0];
+  Object.assign(p, { x: g.goal!.x, z: g.goal!.z, freeze: 0 });
+  const old = { x: p.x, z: p.z };
+  advance(g, 1, { ...idle, auto: true, z: -1 });
+  assert.deepEqual({ x: p.x, z: p.z }, old);
+  advance(g, 0.5, { ...idle, auto: true, x: 0.6, z: -1 });
+  assert.ok(Math.hypot(p.x - old.x, p.z - old.z) > 2);
+  advance(g, 1, { ...idle, z: -1 });
+  assert.equal(inGoal(g, p), false);
+});
+test("occupied goal holds position and the ring; the small endgame retires shelter", () => {
+  const g = quietGoal(),
+    p = g.players[0];
+  Object.assign(p, { x: g.goal!.x, z: g.goal!.z });
+  step(g, idle, 0.01);
+  const goal = { ...g.goal! };
+  g.time = 80;
+  advance(g, 3);
+  assert.equal(g.goal!.x, goal.x);
+  assert.equal(g.goal!.z, goal.z);
+  assert.ok(Math.hypot(p.x, p.z) + GOAL_RADIUS < g.radius);
+  advance(g, 8.1);
+  advance(g, 30);
+  assert.equal(g.goal, null);
+});
+test("car traps are the only generated traps, blink harmlessly and expire", () => {
+  const g = quietGoal();
+  assert.ok(g.pickups.every((p) => p.kind === "gift"));
+  g.cars = [{ x: -20, z: 0, dx: 1, dz: 0, warning: 0, target: 1 }];
+  Object.assign(g.players[1], { x: 20, z: 0 });
+  advance(g, 3.2);
+  const trap = g.pickups.find((p) => p.kind === "trap");
+  assert.ok(trap);
+  assert.ok(trap.arm! > 1);
+  assert.ok(trap.life! > 15);
+  const p = g.players[0];
+  Object.assign(p, { x: trap.x, z: trap.z });
+  step(g, idle, 0.1);
+  assert.equal(p.alive, true);
+  advance(g, 1.4);
+  assert.equal(p.alive, false);
+  const fresh = quietGoal();
+  fresh.pickups = [{ x: 0, z: 0, kind: "trap", arm: 1, life: 0.2 }];
+  advance(fresh, 0.3);
+  assert.equal(fresh.pickups.length, 0);
+});
+test("warning and frozen cars never drop traps, and drops avoid players and shelter", () => {
+  const g = quietGoal();
+  g.pickups = [];
+  advance(g, 5);
+  assert.equal(g.pickups.filter((p) => p.kind === "trap").length, 0);
+  g.cars = [{ x: -20, z: 0, dx: 1, dz: 0, warning: 0, target: 1 }];
+  g.ice = 7;
+  advance(g, 5);
+  assert.equal(g.pickups.filter((p) => p.kind === "trap").length, 0);
+});
+
+test("the opening gift is beside the aim line but collected by a forward runner", () => {
+  const g = quietGoal();
+  const p = g.players[0];
+  p.freeze = 0;
+  g.pickups = [{ x: 1.4, z: 58, kind: "gift" }];
+  advance(g, 1.5, { ...idle, z: -1 });
+  assert.equal(p.x, 0);
+  assert.equal(p.energy, 2);
+  assert.equal(g.pickups.length, 0);
+});
+
+test("pulse and lightning readiness ignore protected rivals and cannot attack from shelter", () => {
+  const g = quietGoal(),
+    p = g.players[0];
+  p.energy = 100;
+  g.players.slice(2).forEach((q) => (q.alive = false));
+  const q = g.players[1];
+  Object.assign(q, { x: g.goal!.x, z: g.goal!.z });
+  Object.assign(p, { x: q.x - 15, z: q.z });
+  assert.match(powerBlock(g, "pulse"), /No rivals/);
+  assert.match(powerBlock(g, "lightning"), /No exposed/);
+  assert.equal(usePower(g, "pulse"), false);
+  assert.equal(usePower(g, "lightning", [1]), false);
+  Object.assign(p, { x: q.x, z: q.z });
+  assert.match(powerBlock(g, "pulse"), /Leave the goal/);
+  assert.match(powerBlock(g, "lightning"), /Leave the goal/);
+  Object.assign(p, { x: 0, z: 0 });
+  Object.assign(q, { x: 0, z: 10 });
+  assert.equal(powerBlock(g, "pulse"), "");
+  assert.equal(powerBlock(g, "lightning"), "");
+});
+test("ring catches up smoothly after safe-goal expiry without yanking players", () => {
+  const g = quietGoal(),
+    p = g.players[0];
+  Object.assign(p, { x: g.goal!.x, z: g.goal!.z });
+  step(g, idle, 1 / 60);
+  g.time = 45;
+  let previousRadius = g.radius,
+    previous = { x: p.x, z: p.z };
+  for (let n = 0; n < 18 * 60; n++) {
     step(g, idle, 1 / 60);
-    const p = g.players[0];
-    assert.ok(Math.hypot(p.x - previous.x, p.z - previous.z) < 0.5);
-    const d = Math.hypot(p.x - previous.x, p.z - previous.z);
-    if (d > 0.0001)
-      assert.ok(
-        wallDistance(
-          previous.x,
-          previous.z,
-          (p.x - previous.x) / d,
-          (p.z - previous.z) / d,
-          0.7,
-        ) >=
-          d - 1e-5,
-      );
+    assert.ok(previousRadius - g.radius <= 4 / 60 + 1e-7);
+    assert.ok(Math.hypot(p.x - previous.x, p.z - previous.z) < 0.1);
+    previousRadius = g.radius;
     previous = { x: p.x, z: p.z };
   }
-  assert.ok(Math.hypot(g.players[0].x, g.players[0].z) < 6.2);
+  assert.ok(g.radius < 95);
+  advance(g, 60);
+  assert.equal(g.radius, 7);
+  assert.equal(g.goal, null);
+});
+
+test("normal rounds show several car-dropped traps by 45 seconds", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const saved = Math.random;
+    let g: Game;
+    try {
+      Math.random = () =>
+        ((Math.imul(seed, 2654435761) >>> 0) + 0.1) / 0xffffffff;
+      g = createGame(((seed - 1) % 3) + 1);
+    } finally {
+      Math.random = saved;
+    }
+    let firstTrap: number | null = null;
+    const drops = new Set();
+    for (let n = 0; n < 45 * 60 && g.winner === null; n++) {
+      step(g, idle, 1 / 60);
+      for (const item of g.pickups)
+        if (item.kind === "trap") {
+          drops.add(item);
+          firstTrap ??= g.time;
+        }
+    }
+    assert.ok(
+      firstTrap !== null && firstTrap < 36,
+      `seed ${seed}: first trap ${firstTrap}`,
+    );
+    assert.ok(drops.size >= 3, `seed ${seed}: only ${drops.size} traps by45s`);
+    assert.equal(g.winner, null, `seed ${seed}: round ended too early`);
+  }
+});
+
+test("aim guide ends where regular and giant shots cool on an open pitch", () => {
+  for (const giant of [false, true]) {
+    const g = createGame();
+    g.players
+      .slice(1)
+      .forEach((p) => Object.assign(p, { x: -30, z: 0, freeze: 100 }));
+    g.players[0].armed = giant ? "thunder" : null;
+    const start = g.players[0].z;
+    step(g, { ...idle, kick: true }, 1 / 60);
+    for (let i = 0; i < 200 && g.balls[0].hot; i++) step(g, idle, 1 / 60);
+    assert.ok(!g.balls[0].hot);
+    assert.ok(Math.abs(start - g.balls[0].z - kickRange(giant)) < 0.2);
+  }
 });
