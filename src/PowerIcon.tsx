@@ -7,32 +7,32 @@ export function PowerIcon({ name }: { name: string }) {
       <>
         <path
           d="m15 20 16 12-16 12M31 20l16 12-16 12"
-          stroke="#ff681f"
+          stroke="#ffaf71"
           strokeWidth="7"
         />
-        <path d="M9 13h14M6 51h17" stroke="#0877eb" />
+        <path d="M9 13h14M6 51h17" stroke="#72b8f0" />
       </>
     ),
     shield: (
       <>
         <path
           d="m32 9 20 8v15c0 12-20 23-20 23S12 44 12 32V17Z"
-          fill="#0877eb"
+          fill="#72b8f0"
         />
         <path d="m22 31 7 7 14-15" stroke="white" strokeWidth="5" />
       </>
     ),
     triple: (
       <>
-        <path d="m32 49-19-27m19 27V16m0 33 19-27" stroke="#0877eb" />
-        <circle cx="12" cy="18" r="8" fill="#ff681f" />
+        <path d="m32 49-19-27m19 27V16m0 33 19-27" stroke="#72b8f0" />
+        <circle cx="12" cy="18" r="8" fill="#ffaf71" />
         <circle cx="32" cy="12" r="8" fill="#ffdb34" />
-        <circle cx="52" cy="18" r="8" fill="#ff681f" />
+        <circle cx="52" cy="18" r="8" fill="#ffaf71" />
       </>
     ),
     thunder: (
       <>
-        <path d="M8 20h16M5 32h16M8 44h16" stroke="#ff681f" />
+        <path d="M8 20h16M5 32h16M8 44h16" stroke="#ffaf71" />
         <circle cx="40" cy="32" r="19" fill="#ffdb34" />
         <path d="m40 20 10 8-4 12H34l-4-12Z" fill="white" />
       </>
@@ -40,17 +40,17 @@ export function PowerIcon({ name }: { name: string }) {
     lightning: (
       <>
         <path d="m36 6-23 30h17l-3 22 24-32H34Z" fill="#ffdb34" />
-        <path d="m8 12 5 5m40 30 5 5M7 48l6-5m39-27 6-5" stroke="#a05aff" />
+        <path d="m8 12 5 5m40 30 5 5M7 48l6-5m39-27 6-5" stroke="#c5adff" />
       </>
     ),
     recall: (
       <>
         <path
           d="M15 28a19 19 0 1 1 6 23M15 12v16H3"
-          stroke="#0877eb"
+          stroke="#72b8f0"
           strokeWidth="5"
         />
-        <circle cx="35" cy="33" r="11" fill="#ff681f" />
+        <circle cx="35" cy="33" r="11" fill="#ffaf71" />
         <path d="m35 26 6 5-2 7h-8l-2-7Z" fill="white" />
       </>
     ),
@@ -68,7 +68,7 @@ export function PowerIcon({ name }: { name: string }) {
       <>
         <path
           d="M32 5v54M9 18l46 28M9 46l46-28M25 10l7 7 7-7m-14 44 7-7 7 7M9 26l10-2-2-10m30 36-2-10 10-2M9 38l10 2-2 10m30-36-2 10 10 2"
-          stroke="#10bce7"
+          stroke="#79d9ef"
           strokeWidth="4"
         />
         <circle cx="32" cy="32" r="6" fill="white" />
@@ -76,8 +76,8 @@ export function PowerIcon({ name }: { name: string }) {
     ),
     pulse: (
       <>
-        <circle cx="32" cy="32" r="23" fill="#e0d6ff" stroke="#a05aff" />
-        <circle cx="32" cy="32" r="14" fill="#a05aff" />
+        <circle cx="32" cy="32" r="23" fill="#e0d6ff" stroke="#c5adff" />
+        <circle cx="32" cy="32" r="14" fill="#c5adff" />
         <path d="m7 33 13-1 6-12 9 24 6-12h16" stroke="white" strokeWidth="4" />
       </>
     ),
@@ -95,7 +95,7 @@ export function PowerIcon({ name }: { name: string }) {
       <>
         <path
           d="M32 6 55 16v17c0 15-23 25-23 25S9 48 9 33V16Z"
-          fill="#8a6ced"
+          fill="#b7a2ff"
         />
         <path
           d="M32 15 46 22v12c0 7-14 15-14 15S18 41 18 34V22Z"
@@ -112,7 +112,7 @@ export function PowerIcon({ name }: { name: string }) {
           cy="33"
           rx="19"
           ry="26"
-          stroke="#8a6ced"
+          stroke="#b7a2ff"
           strokeWidth="6"
         />
         <ellipse cx="33" cy="33" rx="10" ry="18" fill="#c6f6ff" />
@@ -128,7 +128,7 @@ export function PowerIcon({ name }: { name: string }) {
           d="M32 21C9 20 14 1 25 10Zm0 0C54 20 50 1 39 10Z"
           fill="#f35c83"
         />
-        <path d="m5 11 3 3m49-2 3-3" stroke="#8a6ced" strokeWidth="4" />
+        <path d="m5 11 3 3m49-2 3-3" stroke="#b7a2ff" strokeWidth="4" />
       </>
     ),
     slow: (
@@ -138,12 +138,12 @@ export function PowerIcon({ name }: { name: string }) {
           cy="34"
           r="23"
           fill="#d8f4ff"
-          stroke="#0877eb"
+          stroke="#72b8f0"
           strokeWidth="4"
         />
         <path
           d="M32 21v14l10 6M26 5h12M32 5v6"
-          stroke="#0877eb"
+          stroke="#72b8f0"
           strokeWidth="5"
         />
         <path d="M3 28h13M1 39h12M6 50h11" stroke="#ff9d29" strokeWidth="4" />

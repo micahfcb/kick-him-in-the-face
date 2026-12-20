@@ -140,22 +140,18 @@ function Icon({ name }: { name: string }) {
 }
 function BallIcon() {
   return (
-    <svg className="ball-icon" viewBox="0 0 48 48" aria-hidden="true">
-      <circle
-        cx="24"
-        cy="24"
-        r="21"
-        fill="var(--team-color, var(--orange))"
-        stroke="var(--ink)"
-        strokeWidth="3"
-      />
-      <path
-        d="m24 13 10 7-4 12H18l-4-12zM24 3v10M4 17l10 3M10 40l8-8m12 0 8 8m-4-20 10-3"
-        fill="white"
-        stroke="var(--ink)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
+    <svg
+      className="ball-icon"
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="24" cy="24" r="20" />
+      <path d="m24 14 10 7-4 12H18l-4-12z" fill="currentColor" stroke="none" />
+      <path d="M24 4v10M5 18l9 3M11 39l7-6m12 0 7 6m-3-18 9-3" />
     </svg>
   );
 }
@@ -277,7 +273,6 @@ export function App() {
     if (screen !== "play" && screen !== "result") return;
     let frame = 0,
       last = 0,
-      accumulator = 0,
       finishTime = 0,
       lastHud = 0,
       messageUntil = 0,
@@ -348,16 +343,15 @@ export function App() {
             }
           } else outTime = 0;
           const speed = !live.players[0].alive && fastWatchRef.current ? 4 : 1;
-          accumulator += dt * speed;
-          let loops = 0;
-          while (
-            accumulator >= 1 / 60 &&
-            loops++ < 24 &&
-            game.current.winner === null
-          ) {
-            step(game.current, input.current, 1 / 60);
+          // Simulate through the actual presentation time. step() splits the
+          // interval into collision checks no longer than 1/90 s. Quantizing
+          // here to 60 Hz made every other frame repeat on 120 Hz displays.
+          let remaining = dt * speed;
+          while (remaining > 0 && live.winner === null) {
+            const duration = Math.min(0.25, remaining);
+            step(live, input.current, duration);
             input.current.kick = false;
-            accumulator -= 1 / 60;
+            remaining -= duration;
           }
           for (const event of game.current.events) {
             if (
@@ -382,13 +376,12 @@ export function App() {
           // Let the last knockout finish on the field before showing the standings.
           finishTime = game.current.winner === null ? 0 : finishTime + dt;
           if (finishTime >= 0.85) {
-            accumulator = 0;
             running.current = false;
             setScreen("result");
             update((n) => n + 1);
             sound("win");
           }
-        } else accumulator = 0;
+        }
         engine.current?.draw(game.current, running.current ? dt : 0);
         game.current.events.length = 0;
         if (running.current && now - lastHud > 100) {
@@ -1320,6 +1313,14 @@ export function App() {
                       <PowerIcon name={p.id} />
                       <b>{label[p.id] || p.name}</b>
                       <strong>{p.cost} ϟ</strong>
+                      {!block && (
+                        <small
+                          className="power-availability"
+                          aria-hidden="true"
+                        >
+                          ✓
+                        </small>
+                      )}
                     </button>
                   );
                 })}

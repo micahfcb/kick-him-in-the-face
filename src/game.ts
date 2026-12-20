@@ -1,3 +1,4 @@
+import { approach, edgeAssist, runDemand } from "./motion.ts";
 import { settle } from "./navigation.ts";
 import { cities, teams } from "./cities.ts";
 import { arenaRadius } from "./field.ts";
@@ -159,6 +160,7 @@ type State = {
   refillAt: number;
   refillOrigin: { x: number; z: number } | null;
   ringDelayed: boolean;
+  drive: number;
 };
 const states = new WeakMap<Game, State>();
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -289,6 +291,7 @@ function state(g: Game): State {
       refillAt: 0,
       refillOrigin: null,
       ringDelayed: false,
+      drive: 0,
     };
     states.set(g, s);
   }
@@ -1407,10 +1410,12 @@ function tick(g: Game, input: Input, dt: number) {
     const throttle = automaticStop
       ? 0
       : -clamp(Number.isFinite(input.z) ? input.z : 0, -1, 1);
-    let drive = throttle;
+    let drive = automaticStop ? 0 : runDemand(steer, throttle);
     if (p.freeze <= 0) {
-      g.yaw += steer * 1.5 * dt;
-      if (Math.abs(steer) > 0.15 && Math.abs(throttle) < 0.15) drive = 0.55;
+      const assist = inGoal(g, p)
+        ? 0
+        : edgeAssist(p.x, p.z, g.radius - 0.85, g.yaw, drive, steer);
+      g.yaw += (steer * 1.5 + assist) * dt;
       if (
         input.chase &&
         p.ball === null &&
@@ -1425,13 +1430,20 @@ function tick(g: Game, input: Input, dt: number) {
             Math.cos(desired - g.yaw),
           );
           g.yaw += clamp(delta, -2.4 * dt, 2.4 * dt);
-          drive = Math.abs(delta) < 0.9 ? 1 : 0.2;
+          drive = 0.2 + 0.8 * Math.max(0, Math.cos(delta));
         }
       }
     }
     g.yaw = Math.atan2(Math.sin(g.yaw), Math.cos(g.yaw));
     const forward = { x: Math.sin(g.yaw), z: -Math.cos(g.yaw) };
-    move(p, forward.x * drive, forward.z * drive, dt, p.speed > 0 ? 8.5 : 5.78);
+    s.drive = p.freeze > 0 || automaticStop ? 0 : approach(s.drive, drive, dt);
+    move(
+      p,
+      forward.x * s.drive,
+      forward.z * s.drive,
+      dt,
+      p.speed > 0 ? 8.5 : 5.78,
+    );
     // Backing up keeps the body, camera and next kick facing forwards.
     p.dx = forward.x;
     p.dz = forward.z;
@@ -1506,7 +1518,7 @@ function tick(g: Game, input: Input, dt: number) {
   }
   checkWinner(g);
 }
-/** Advance up to .25 seconds with small collision steps; the UI normally passes 1/60. */
+/** Advance up to .25 seconds per call. Subdivide frame time for collision checks. */
 export function step(g: Game, input: Input, dt: number): void {
   if (!Number.isFinite(dt) || dt <= 0 || g.winner !== null) return;
   const duration = Math.min(dt, 0.25),

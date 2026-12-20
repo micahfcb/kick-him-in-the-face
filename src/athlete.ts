@@ -86,7 +86,37 @@ function tailor(id: number, color: string, accent: string) {
       }
     }
   }
+  // Grade the garment and skeleton together: a footballer's shoulders are
+  // roughly a quarter of their height. Preserve the hips and calf volume.
+  function lateral(y: number) {
+    return y < 1.12
+      ? 0.94
+      : y < 1.65
+        ? T.MathUtils.lerp(0.94, 0.76, mix(y, 1.12, 1.65))
+        : T.MathUtils.lerp(0.76, 0.92, mix(y, 1.76, 1.94));
+  }
+  function depth(y: number) {
+    return 0.96 - 0.12 * mix(y, 1.12, 1.5) + 0.12 * mix(y, 1.78, 1.95);
+  }
   function finish() {
+    for (let i = 0; i < pos.length; i += 3) {
+      const y = pos[i + 1];
+      pos[i] *= lateral(y);
+      pos[i + 2] *= depth(y);
+    }
+    bones[0].updateMatrixWorld(true);
+    const locations = bones.map((bone) => {
+      const p = bone.getWorldPosition(new T.Vector3());
+      p.x *= lateral(p.y);
+      p.z *= depth(p.y);
+      return p;
+    });
+    bones.forEach((bone, i) => {
+      const parent = bones.indexOf(bone.parent as T.Bone);
+      bone.position.copy(locations[i]);
+      if (parent >= 0) bone.position.sub(locations[parent]);
+    });
+    bones[0].updateMatrixWorld(true);
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
@@ -516,47 +546,96 @@ export function makeAthlete(id: number, color: string, accent: string) {
     moving: boolean,
     kick: number,
     backwards: boolean,
+    intensity = 1,
   ) {
-    const amount = moving ? (backwards ? -0.68 : 1) : 0;
-    const swing = Math.sin(phase) * amount;
-    const drive = Math.abs(amount) * (1 - kick);
-    bones[torso].rotation.set(
-      -0.056 * drive,
-      -swing * 0.19 + kick * 0.3,
-      Math.cos(phase) * amount * 0.04 - kick * 0.11,
+    const drive = moving ? T.MathUtils.clamp(intensity, 0, 1) : 0;
+    const shot = T.MathUtils.clamp(kick, 0, 1);
+    const run = drive * (1 - shot);
+    const direction = backwards ? -1 : 1;
+    const swing = Math.sin(phase) * run;
+    const pelvis = bones[base];
+    // The pelvis carries the crouch, spring and weight transfer. The scene
+    // remains free to place and turn the athlete on the shared ground plane.
+    pelvis.position.set(
+      0.018 * Math.cos(phase) * run - shot * 0.035,
+      1.018 - run * 0.118 + Math.cos(phase * 2) * run * 0.014 - shot * 0.018,
+      0,
     );
-    bones[head].rotation.set(0.048 * drive, swing * 0.14 - kick * 0.25, 0);
-    bones[base].rotation.y = swing * 0.074 - kick * 0.11;
-    bones[base].position.x = 0.033 * Math.cos(phase) * amount - 0.08 * kick;
+    pelvis.rotation.set(0, swing * 0.065 - shot * 0.1, 0);
+    bones[torso].rotation.set(
+      -0.025 - run * (backwards ? -0.035 : 0.12) + shot * 0.065,
+      -swing * 0.105 + shot * 0.21,
+      Math.cos(phase) * run * 0.025 - shot * 0.065,
+    );
+    bones[head].rotation.set(0.025 + run * 0.09, swing * 0.07 - shot * 0.16, 0);
     for (let j = 0; j < 2; j++) {
-      const s = j ? 1 : -1,
-        stride = s * swing;
-      const recover = Math.max(0, s * Math.cos(phase) * amount);
-      const lift = Math.max(0, -stride);
+      const side = j ? 1 : -1;
+      const cycle = (((phase / (Math.PI * 2) + j * 0.5) % 1) + 1) % 1;
+      const stance = 0.58 - drive * 0.23;
+      const halfStride = 0.43 * drive;
+      let z: number,
+        lift = 0;
+      if (cycle < stance) {
+        // During contact the boot moves steadily backwards relative to the
+        // pelvis, countering forward travel rather than skating in an arc.
+        z = T.MathUtils.lerp(-halfStride, halfStride, cycle / stance);
+      } else {
+        const t = (cycle - stance) / (1 - stance);
+        // Hermite endpoints match the contact velocity, so toe-off and
+        // landing have no sudden reversal in the boot's travel.
+        const tangent = (2 * halfStride * (1 - stance)) / stance;
+        z =
+          halfStride * (4 * t ** 3 - 6 * t * t + 1) +
+          tangent * (2 * t ** 3 - 3 * t * t + t);
+        lift = 0.29 * drive * Math.pow(Math.sin(t * Math.PI), 1.3);
+      }
+      z = z * direction + 0.015;
+      const footY = 0.107 + lift;
+      const h = pelvis.position.y - footY;
+      const upper = 0.478,
+        lower = 0.448;
+      const reach = Math.min(upper + lower - 0.001, Math.hypot(h, z));
+      const hip =
+        Math.atan2(-z, h) +
+        Math.acos(
+          T.MathUtils.clamp(
+            (upper * upper + reach * reach - lower * lower) /
+              (2 * upper * reach),
+            -1,
+            1,
+          ),
+        );
+      const knee = -Math.acos(
+        T.MathUtils.clamp(
+          (reach * reach - upper * upper - lower * lower) / (2 * upper * lower),
+          -1,
+          1,
+        ),
+      );
+      legs[j].rotation.set(
+        hip * (1 - shot) + shot * (j ? 1.36 : 0.17),
+        side * (0.025 + shot * 0.065),
+        side * (0.012 - run * 0.018),
+      );
+      knees[j].rotation.set(knee * (1 - shot) - shot * (j ? 0.1 : 0.34), 0, 0);
+      // Level the sole in contact; let the toe trail naturally in recovery.
+      feet[j].rotation.set(
+        (-hip - knee + lift * 1.1) * (1 - shot) + shot * (j ? 0.49 : 0.17),
+        0,
+        0,
+      );
+      const stride = Math.cos(phase + j * Math.PI) * direction * run;
       arms[j].rotation.set(
-        -0.19 * drive - 0.16 - stride * 0.63 + kick * s * 0.72,
-        -s * (0.09 + drive * 0.19),
-        s * (0.077 + kick * 0.55 + drive * 0.088),
+        -0.12 - stride * 0.47 + shot * side * 0.48,
+        -side * (0.06 + run * 0.075),
+        side * (0.055 + run * 0.035 + shot * 0.28),
         "ZXY",
       );
       elbows[j].rotation.set(
-        0.34 + drive * 0.88 + 0.18 * stride,
+        0.28 + run * 0.81 + stride * 0.16,
         0,
-        -s * 0.092,
+        -side * 0.045,
       );
-      legs[j].rotation.set(
-        (0.067 + stride * 0.63 + recover * 0.39) * (1 - kick) +
-          kick * (j ? 1.36 : 0.055),
-        s * (0.05 + kick * 0.12),
-        s * (0.02 - 0.078 * drive),
-      );
-      knees[j].rotation.x =
-        -0.121 - (recover * 1.22 + lift * 0.55) * (1 - kick);
-      feet[j].rotation.x =
-        0.054 +
-        (recover * 0.095 - lift * 0.32 + Math.max(0, stride) * 0.27) *
-          (1 - kick) +
-        (j ? kick * 0.6 : 0);
     }
   }
   animate(0, false, 0, false);

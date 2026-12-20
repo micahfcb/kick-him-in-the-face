@@ -71,33 +71,38 @@ export function SteeringWheel({
           cx="60"
           cy="60"
           r="48"
-          fill="#102334"
-          stroke="#d9e6ed"
-          strokeWidth="12"
+          fill="#0a2032cc"
+          stroke="#e0eaf0"
+          strokeWidth="4"
         />
         <circle
           cx="60"
           cy="60"
-          r="47"
+          r="41"
           fill="none"
-          stroke="#657b8c"
-          strokeWidth="3"
+          stroke="#ffffff30"
+          strokeWidth="1"
         />
         <path
-          d="M16 48 51 58M104 48 69 58M60 72v34"
-          stroke="#d5e4ed"
-          strokeWidth="13"
+          d="m17 48 29 11m57-11L74 59M60 75v31"
+          stroke="#b6c9d5"
+          strokeWidth="5"
         />
         <circle
           cx="60"
-          cy="62"
-          r="20"
-          fill="#1b344a"
-          stroke="#a4b9c6"
-          strokeWidth="3"
+          cy="60"
+          r="17"
+          fill="#132f43"
+          stroke="#b6c9d5"
+          strokeWidth="1.5"
         />
-        <path d="m60 49-9 15h7v9l11-16h-8Z" fill="#ffd84b" />
-        <path d="M53 12h14" stroke="#ffd84b" strokeWidth="8" />
+        <path
+          d="m54 60 6-7 6 7m-6-7v15"
+          fill="none"
+          stroke="#f5c94a"
+          strokeWidth="2"
+        />
+        <path d="M54 12h12" stroke="#f5c94a" strokeWidth="4" />
       </svg>
       <span className="wheel-state">
         {!held ? "HOLD" : Math.cos(angle) < -0.25 ? "REVERSE" : "GO"}

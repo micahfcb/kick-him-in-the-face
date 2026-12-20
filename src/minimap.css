@@ -1,7 +1,7 @@
 .game-screen .field-map {
   position: absolute;
-  left: max(14px, var(--game-safe-left));
-  top: max(92px, calc(var(--game-safe-top) + 78px));
+  left: max(18px, var(--game-safe-left));
+  top: max(100px, calc(var(--game-safe-top) + 84px));
   padding: 0;
   width: clamp(
     64px,

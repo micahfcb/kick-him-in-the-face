@@ -6,7 +6,7 @@ A three-city football survival cup for phones and tablets. One player, seven bot
 
 Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
 
-Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
+Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
 Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it with your thumb to steer, and turn the yellow marker to the bottom to back up. Let go to stop.
 
@@ -43,6 +43,8 @@ Built with React, TypeScript, Vite, and Three.js. The original cover and the Bla
 | `src/App.tsx`                           | Screens, input, fixed-step game loop, dialogs, local preferences |
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
+| `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |
+| `src/sky.ts`                            | Venue sky and clouds                                             |
 | `src/scene.ts`                          | Three.js city, players, cues, effects, rendering                 |
 | `src/cities.ts`, `src/environment.ts`   | Teams, host cities and pitch scenery                             |
 | `src/MiniMap.tsx`, `src/minimap.css`    | Rotating field map and visibility toggle                         |
@@ -53,10 +55,10 @@ Built with React, TypeScript, Vite, and Three.js. The original cover and the Bla
 | `src/steering.ts`                       | Optional motion controls and calibration                         |
 | `src/PowerIcon.tsx`                     | Original power illustrations                                     |
 | `src/audio.ts`                          | Short synthesized game sounds                                    |
-| `src/styles.css`                        | Responsive arcade UI and locally bundled fonts                   |
+| `src/styles.css`                        | Responsive sports UI and locally bundled fonts                   |
 | `src/store.js`, `src/shell.js`          | Safe storage and build label helpers                             |
 | `public/`                               | Original cover, icons, manifest, and font licenses               |
-| `tests/`                                | Rules and storage tests                                          |
+| `tests/`                                | Rules, movement, rendering, input and storage tests              |
 | `docs/`                                 | Production build ready for static hosting                        |
 
 ## Saved data

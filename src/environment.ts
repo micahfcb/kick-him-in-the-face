@@ -85,30 +85,40 @@ export function createEnvironment(city: number): {
   groundGeometry.rotateX(-Math.PI / 2);
   const pos = groundGeometry.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
-  const light = new THREE.Color("#5d8649"),
-    darkTurf = new THREE.Color("#527b40");
+  const light = new THREE.Color("#47885a"),
+    darkTurf = new THREE.Color("#3b7c50");
   for (let i = 0; i < pos.count; i += 3) {
     const stripe = Math.floor(
       (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 / 12,
     );
-    const color = (stripe % 2 === 0 ? light : darkTurf).clone();
+    const color = stripe % 2 === 0 ? light : darkTurf;
     for (let j = 0; j < 3; j++) {
       const k = i + j,
         x = pos.getX(k),
         z = pos.getZ(k);
       pos.setY(k, ground(x, z));
-      color
-        .clone()
-        .multiplyScalar(
-          0.97 +
-            0.025 * Math.sin(x * 0.16 + z * 0.21) +
-            0.02 * Math.cos(z * 0.31 - x * 0.11),
-        )
-        .toArray(colors, k * 3);
+      const tone =
+        0.985 +
+        0.038 * Math.sin(x * 0.16 + z * 0.21) +
+        0.024 * Math.cos(z * 0.31 - x * 0.11) +
+        0.023 * Math.sin(z * 0.062 + x * 0.23);
+      colors[3 * k] = color.r * tone;
+      colors[3 * k + 1] = color.g * tone;
+      colors[3 * k + 2] = color.b * tone;
     }
   }
   groundGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  groundGeometry.computeVertexNormals();
+  // Sample the continuous slope instead of shading each two-metre triangle
+  // as a flat facet. This also keeps specular highlights stable in motion.
+  const normals = groundGeometry.getAttribute("normal");
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i);
+    const nx = ground(x - 0.5, z) - ground(x + 0.5, z);
+    const nz = ground(x, z - 0.5) - ground(x, z + 0.5);
+    const len = Math.sqrt(nx * nx + 1 + nz * nz);
+    normals.setXYZ(i, nx / len, 1 / len, nz / len);
+  }
   const grain = new Uint8Array(128 * 128 * 4);
   for (let i = 0; i < 128 * 128; i++) {
     const v = 190 + Math.floor(rand() * 65);
@@ -925,25 +935,89 @@ export function createEnvironment(city: number): {
         );
     }
   }
-  // Low venue ribbons and a tree-lined promenade sit beyond every playable metre.
+  // Open sections of stands frame the host city. All details share the
+  // perimeter batch, including poles, floodlights, steps, railings and flags.
+  const lightPanels: Block[] = [];
   for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2,
-      r = arenaRadius + 8;
-    const x = Math.cos(a) * r,
-      z = Math.sin(a) * r;
-    cube(
-      x,
-      ground(x, z) + 0.8,
-      z,
-      10,
-      1.3,
-      0.35,
-      i % 4 === 0 ? p[4]! : cream,
-      -a,
-    );
-    if (i % 4 === 0) {
-      cube(x, ground(x, z) + 4, z, 0.16, 7, 0.16, cream);
-      cube(x + 1.2, ground(x, z) + 6, z, 2.6, 1.5, 0.15, p[3]!, -a);
+    const a = (i * Math.PI) / 32,
+      x = Math.sin(a),
+      z = Math.cos(a);
+    const r = arenaRadius + 9;
+    const y = ground(x * r * 1.2, z * r * 1.2);
+    const place = (
+      u: number,
+      h: number,
+      v: number,
+      w: number,
+      height: number,
+      d: number,
+      color: string,
+    ) => {
+      cube(x * (r + v) + z * u, h, z * (r + v) - x * u, w, height, d, color, a);
+    };
+    const edge = i % 8;
+    place(0, y + 0.45, 0, 11.22, 1.4, 0.17, edge % 3 === 0 ? p[3] : dark);
+    place(0, y + 1.16, 0, 11.28, 0.105, 0.2, edge % 3 === 0 ? cream : p[4]);
+    if (edge === 0) {
+      place(0, y + 3.4, 0, 0.11, 6.8, 0.11, cream);
+      for (let j = 0; j < 3; j++)
+        place(
+          1.2,
+          y + 6.3 - j * 0.5,
+          0,
+          2.4,
+          0.5,
+          0.065,
+          [p[3], cream, p[4]][j],
+        );
+    }
+    if (edge >= 2 && edge <= 6) {
+      const base = 1.05;
+      place(0, base + 1.34, 5, 12.1, 4.9, 3.8, "#445869");
+      for (let k = 0; k < 5; k++) {
+        place(
+          0,
+          base + k * 0.65,
+          0.98 + k * 0.79,
+          11.64 + k * 0.06,
+          0.65,
+          1.5,
+          k % 2 ? "#4c6471" : "#354759",
+        );
+        place(
+          0,
+          base + 0.35 + k * 0.65,
+          0.8 + k * 0.79,
+          11.39 + k * 0.06,
+          0.21,
+          1.2,
+          k % 2 ? p[3] : p[4],
+        );
+      }
+      for (const u of [-5.52, 5.52])
+        place(u, 3.33, 5.1, 0.18, 7.4, 0.18, "#e6eaed");
+      place(0, 6.64, 3.1, 11.78, 0.3, 6, "#d7e0e4");
+      place(0, 6.35, 0.2, 11.78, 0.37, 0.35, dark);
+      place(0, 6.18, 0.12, 11.75, 0.12, 0.42, cream);
+    }
+    if (edge === 3 || edge === 5) {
+      const poleY = 15 + (i % 3) * 1.4;
+      place(0, poleY * 0.5, 6, 0.37, poleY, 0.38, "#697d8e");
+      place(0, poleY, 6, 5.35, 2.18, 0.4, "#354558");
+      for (let k = -3; k <= 3; k++)
+        for (const row of [-1, 0, 1]) {
+          lightPanels.push({
+            x: x * (r + 5.75) + z * k * 0.73,
+            y: poleY + row * 0.67,
+            z: z * (r + 5.75) - x * k * 0.73,
+            w: 0.58,
+            h: 0.51,
+            d: 0.12,
+            ry: a,
+            rz: 0,
+            color: "#fff6dd",
+          });
+        }
     }
   }
   const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -977,8 +1051,8 @@ export function createEnvironment(city: number): {
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
     mesh.computeBoundingSphere();
     parent.add(mesh);
     meshes.push(mesh);
@@ -986,7 +1060,26 @@ export function createEnvironment(city: number): {
   };
   const scenery = batch(voxels, group, "Perimeter architecture and landmarks");
   // Every building, tree and venue ribbon starts beyond the farthest follow camera.
-  const crownGeometry = new THREE.SphereGeometry(0.5, 10, 7);
+  const lamps: THREE.InstancedMesh = batch(
+    lightPanels,
+    scenery,
+    "Stadium floodlights",
+  );
+  const bulbs = new THREE.MeshBasicMaterial({ toneMapped: false });
+  lamps.material = bulbs;
+  const crownGeometry = new THREE.IcosahedronGeometry(0.5, 1);
+  const crown = crownGeometry.getAttribute("position");
+  for (let i = 0; i < crown.count; i++) {
+    const x = crown.getX(i),
+      y = crown.getY(i),
+      z = crown.getZ(i);
+    const scale =
+      1 +
+      0.19 * Math.sin(17 * x + 27 * y + 13 * z) +
+      0.14 * Math.sin(z * 19 + y * 10);
+    crown.setXYZ(i, scale * x, scale * y, scale * z);
+  }
+  crownGeometry.computeVertexNormals();
   const trunkGeometry = new THREE.CylinderGeometry(0.38, 0.5, 1, 7);
   // Attach batches below scenery to keep the field's scene contract stable.
   batch(foliage, scenery, "Natural tree crowns", crownGeometry);
@@ -1002,6 +1095,7 @@ export function createEnvironment(city: number): {
       for (const mesh of meshes) mesh.dispose();
       geometry.dispose();
       crownGeometry.dispose();
+      bulbs.dispose();
       trunkGeometry.dispose();
       turfTexture.dispose();
       material.dispose();

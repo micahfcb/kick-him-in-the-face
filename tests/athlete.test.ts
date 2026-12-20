@@ -56,3 +56,42 @@ test("the supporting foot stays planted through a kick at any point in the strid
       assert.ok(strike.min.y > 0.45);
     }
 });
+
+test("running clears the ground and preserves finite joint poses at every speed", () => {
+  const { body, mesh, animate } = player();
+  for (const backwards of [false, true]) {
+    for (const intensity of [0, 0.2, 0.5, 1]) {
+      let airborne = false;
+      for (let i = 0; i < 64; i++) {
+        animate((i * Math.PI) / 32, true, 0, backwards, intensity);
+        body.updateMatrixWorld(true);
+        const bounds = new Box3().setFromObject(body, true);
+        assert.ok(bounds.min.y > -0.035, `boot below pitch: ${bounds.min.y}`);
+        airborne ||= bounds.min.y > 0.025;
+        for (const bone of mesh.skeleton.bones)
+          assert.ok(bone.matrixWorld.elements.every(Number.isFinite));
+      }
+      if (intensity === 1)
+        assert.ok(airborne, "a running stride has a flight phase");
+    }
+  }
+});
+
+test("athletic tailoring keeps shoulders narrow and preserves external placement", () => {
+  const { body, mesh, animate } = player();
+  const positions = mesh.geometry.attributes.position;
+  let shoulderWidth = 0;
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) > 1.6 && positions.getY(i) < 1.75)
+      shoulderWidth = Math.max(shoulderWidth, Math.abs(positions.getX(i)) * 2);
+  }
+  assert.ok(
+    shoulderWidth > 0.53 && shoulderWidth < 0.66,
+    String(shoulderWidth),
+  );
+  body.position.set(3, 4, 5);
+  body.rotation.set(0.1, 2, 0.2);
+  animate(2.3, true, 0.7, true, 0.45);
+  assert.deepEqual(body.position.toArray(), [3, 4, 5]);
+  assert.deepEqual(body.rotation.toArray(), [0.1, 2, 0.2, "YXZ"]);
+});

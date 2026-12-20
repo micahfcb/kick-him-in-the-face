@@ -1171,9 +1171,7 @@ dialog .btn-primary {
   visibility: hidden;
 }
 dialog .btn-primary {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
+  position: relative;
 }
 .title-button {
   margin-top: 16px;
@@ -1298,13 +1296,13 @@ dialog .btn-primary {
   font-size: var(--text);
 }
 .power-button.is-empty {
-  background: var(--pale);
+  background: #102b40ed;
+  color: #fff;
 }
 .power-button.is-ready {
   background: var(--gold);
-  box-shadow:
-    0 5px 0 var(--ink),
-    0 0 0 3px white;
+  color: #10253a;
+  box-shadow: 0 3px 12px #07182755;
 }
 .active-power {
   position: absolute;
@@ -2456,7 +2454,7 @@ dialog .sheet-heading {
   }
   .cover .play-button {
     min-height: 58px;
-    font-size: 26px;
+    font-size: 32px;
   }
   .cover .cover-tools .icon-button {
     width: 44px;
@@ -2733,7 +2731,7 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
   color: #425c74;
 }
 .compact-powers .power-blocked .power-icon {
-  opacity: 0.65;
+  opacity: 1;
 }
 .compact-powers button > strong {
   font-size: 12px;
@@ -2780,4 +2778,503 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
   .team-layout:has(#steer-center) .steer-options button {
     font-size: 12px;
   }
+}
+
+/* Broadcast sports interface: quiet surfaces keep attention on the pitch. */
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  --ink: #10253a;
+  --gold: #f5c94a;
+  --blue: #277bb0;
+  --pale: #e4edf2;
+}
+h1,
+h2,
+.team-heading h1,
+.city strong,
+.kick-button > b,
+.power-button > span,
+.power-symbol {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+button {
+  transition:
+    transform 0.08s ease-out,
+    background-color 0.08s ease-out;
+}
+button:active {
+  transform: scale(0.97);
+}
+.btn-primary,
+.cover .play-button {
+  background: #f5c94a;
+  border: 1px solid #ffdf80;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px #07182724;
+  color: #132538;
+  font-family: system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.btn-primary:active {
+  box-shadow: 0 2px 6px #07182724;
+}
+.icon-button,
+.cover .cover-tools .icon-button {
+  color: #fff;
+  background: #10283ddd;
+  border: 1px solid #ffffff55;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.team-screen {
+  background: linear-gradient(135deg, #0b2134, #183a50);
+  color: #f4f7f9;
+}
+.team-heading p,
+.team-search-label {
+  color: #b5cad6;
+}
+.team-preview {
+  background: #18354a;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.team-card {
+  background: #204257;
+  color: #f7fafb;
+  border: 1px solid #ffffff28;
+  border-radius: 10px;
+}
+.team-card small {
+  color: #b8ceda;
+}
+.team-card[aria-pressed="true"] {
+  background: #344b4c;
+  border-color: #f5c94a;
+  box-shadow: inset 0 0 0 1px #f5c94a;
+}
+.team-check {
+  color: #132538;
+}
+#team-search {
+  border: 1px solid #ffffff45;
+  border-radius: 9px;
+  background: #f5f8fa;
+  color: #10253a;
+  font-size: 16px;
+}
+.steer-options button,
+.all-cities {
+  color: #edf5f8;
+  background: #25495d;
+  border: 1px solid #ffffff38;
+  border-radius: 8px;
+}
+.steer-options button[aria-pressed="true"] {
+  background: #f5c94a;
+  color: #10253a;
+  border-color: #ffdf80;
+  box-shadow: none;
+}
+.steer-hint {
+  color: #c5d5df;
+}
+.hud .city {
+  filter: drop-shadow(0 2px 4px #001522);
+}
+.score-strip {
+  color: #fff;
+  background: #0d263bdf;
+  border: 1px solid #ffffff38;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.game-message strong,
+.hud .game-message strong.safe-message {
+  color: #152a39;
+  background: #f5c94a;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.joystick {
+  background: #102b40a8;
+  border: 2px solid #ffffff99;
+  box-shadow: inset 0 0 0 1px #102b4066;
+}
+.stick {
+  background: #e9f2f4d9;
+  border: 1px solid #fff;
+  box-shadow: 0 2px 8px #07182755;
+}
+.kick-button,
+.kick-button:not(.is-chasing) {
+  color: #10253a;
+  background: #f5c94a;
+  border: 2px solid #fff0b0;
+  box-shadow: 0 3px 12px #07182766;
+}
+.kick-button.is-held {
+  box-shadow: 0 1px 4px #07182766;
+}
+.power-button {
+  color: #fff;
+  background: #102b40e8;
+  border: 1px solid #ffffff80;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #07182755;
+}
+.power-button > span {
+  color: #f5c94a;
+}
+.power-button.is-ready > span {
+  color: #10253a;
+}
+dialog,
+.result-panel {
+  color: #ecf4f7;
+  background: #102b40;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+  box-shadow: 0 18px 60px #00101baa;
+}
+dialog::backdrop {
+  background: #03101cbd;
+}
+.sheet-heading .icon-button {
+  background: #24465a;
+}
+.small-copy,
+.build-label {
+  color: #b0c6d1;
+}
+.pause-options button,
+.target-grid button,
+.watch-panel button {
+  color: #eff6f9;
+  background: #24465a;
+  border: 1px solid #ffffff30;
+  border-radius: 9px;
+}
+.target-grid button[aria-pressed="true"],
+.watch-panel button[aria-pressed="true"] {
+  color: #10253a;
+  background: #f5c94a;
+  border-color: #ffdf80;
+}
+.result-panel h2 {
+  color: #fff;
+}
+.you-row {
+  background: #294d60;
+}
+.standings i {
+  border: 1px solid #ffffff80;
+}
+.result-cause {
+  color: #10253a;
+  background: #f5c94a;
+}
+.watch-panel {
+  color: #fff;
+  background: #102b40ed;
+  border: 1px solid #ffffff40;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px #00101b66;
+}
+.field-status {
+  background: #102b40e8;
+  color: #fff;
+  border-radius: 6px;
+}
+.power-list.compact-powers button {
+  color: #e9f1f5;
+  background: #24465a;
+  border: 1px solid #ffffff30;
+  border-radius: 8px;
+}
+.power-list.compact-powers .power-ready {
+  color: #fff;
+  background: #455442;
+  border-color: #f5c94a;
+}
+.compact-powers button > strong,
+.power-summary > strong {
+  color: #f5c94a;
+}
+.compact-powers .power-blocked {
+  color: #c3d0d7;
+}
+.power-summary > small {
+  color: #b0c6d1;
+}
+
+dialog .sheet-heading {
+  background: #102b40;
+}
+
+/* Broadcast layout: common edges, foregrounds and spacing across match surfaces. */
+button:focus-visible,
+.joystick:focus-visible,
+#team-search:focus-visible,
+dialog button:focus-visible,
+.result-panel button:focus-visible,
+.team-card:focus-visible,
+.steer-options button:focus-visible,
+.all-cities:focus-visible {
+  outline: 2px solid #f5c94a;
+  outline-offset: -4px;
+}
+.cover .wordmark {
+  font-family: Impact, "Arial Narrow", sans-serif;
+}
+.hud {
+  padding: max(16px, var(--game-safe-top)) max(18px, var(--game-safe-right)) 0
+    max(18px, var(--game-safe-left));
+  gap: 12px;
+}
+.hud .city {
+  background: #0a2032e8;
+  border: 1px solid #ffffff40;
+  border-left: 3px solid #f5c94a;
+  border-radius: 6px;
+  padding: 9px 12px;
+  filter: none;
+  width: fit-content;
+  max-width: 280px;
+}
+.hud .city strong {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.hud .city .eyebrow {
+  color: #c3d4df;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.hud .city .country {
+  font-size: 12px;
+  color: #c3d4df;
+}
+.hud .score-strip {
+  min-height: 64px;
+  align-items: center;
+}
+.hud .game-message span {
+  color: #fff;
+  background: #0a2032dd;
+  text-shadow: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+.controls {
+  --control-edge: 18px;
+  --control-bottom: max(16px, var(--game-safe-bottom));
+}
+.controls .power-wrap {
+  margin-bottom: 0;
+  gap: 8px;
+}
+.controls .kick-button {
+  border-radius: 50%;
+}
+.kick-button.is-chasing,
+.kick-button.is-chasing.is-held {
+  color: #fff;
+  background: #102b40ed;
+  border: 1px solid #ffffff90;
+  box-shadow: 0 3px 12px #07182755;
+}
+.kick-button.is-chasing .chase-icon {
+  color: #fff;
+}
+.controls .control-label {
+  color: #fff;
+  text-shadow: 0 1px 4px #00101f;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.wheel-state {
+  top: 74%;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.ball-icon {
+  width: 38px;
+  height: 38px;
+}
+.instructions .ball-icon {
+  flex-shrink: 0;
+  margin: 0 5px;
+}
+.power-list.compact-powers .power-blocked {
+  color: #d4e0e7;
+  background: #1c394c;
+  border-color: #ffffff26;
+}
+.power-list.compact-powers .power-ready {
+  color: #fff;
+  background: #344b41;
+  border-color: #f5c94a;
+}
+.power-list.compact-powers button .power-availability {
+  font-size: 12px;
+  color: #b9ccd8;
+  line-height: 1.1;
+}
+.power-list.compact-powers .power-ready .power-availability {
+  color: #ffe39a;
+}
+.power-list.compact-powers .power-icon {
+  width: 36px;
+  height: 36px;
+}
+.power-list.compact-powers button {
+  gap: 3px;
+}
+.power-summary {
+  color: #d6e2e9;
+}
+.result-panel .you-row {
+  background: #294d60;
+  color: #fff;
+}
+.target-grid button > span {
+  color: inherit;
+  text-shadow: none;
+  font-size: 16px;
+  text-align: left;
+}
+.target-grid small {
+  color: #bed0dc;
+  font-weight: 500;
+}
+.target-grid button[aria-pressed="true"] small {
+  color: #263d47;
+}
+.title-button {
+  color: #e6eef3;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.pause-options {
+  margin-top: 12px;
+}
+.instructions {
+  gap: 18px;
+}
+.instructions p {
+  align-items: flex-start;
+  line-height: 1.4;
+}
+.instructions b {
+  color: #fff;
+  font-size: 16px;
+}
+.instructions p > span:last-child {
+  color: #c9d8e2;
+  font-size: 14px;
+}
+@container game (orientation: landscape) and (max-height: 540px) {
+  dialog:has(.pause-options) {
+    width: min(700px, calc(100 * var(--game-dvw) - 32px));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+    padding: 16px;
+  }
+  dialog:has(.pause-options) .sheet-heading {
+    grid-column: 1 / -1;
+    margin: 0;
+    position: static;
+  }
+  dialog:has(.pause-options) .btn-primary {
+    margin: 0;
+  }
+  dialog:has(.pause-options) .steer-settings {
+    align-self: center;
+  }
+  dialog:has(.pause-options) .pause-options {
+    margin: 0;
+  }
+  dialog:has(.pause-options) .title-button {
+    margin: 0;
+    height: auto;
+  }
+  dialog:has(.pause-options) .build-label {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 12px;
+  }
+  dialog:has(.instructions) .sheet-heading {
+    position: static;
+  }
+  .instructions {
+    gap: 14px 24px;
+  }
+}
+
+.result-panel .cup-best {
+  color: #b9ccd8;
+}
+.goal-help-icon {
+  color: #76dbd5;
+}
+@container game (orientation: landscape) and (min-width: 800px) and (max-height: 540px) {
+  dialog:has(.instructions) .instructions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  dialog:has(.instructions) .instructions p {
+    gap: 8px;
+  }
+  dialog:has(.instructions) .instructions p > span:first-child {
+    width: 32px;
+    font-size: 20px;
+  }
+  dialog:has(.instructions) .instructions .ball-icon {
+    width: 30px;
+    height: 30px;
+    margin: 0 1px;
+  }
+  dialog:has(.instructions) .btn-primary {
+    min-height: 64px;
+    margin: 10px 0;
+  }
+  dialog:has(.instructions) .build-label {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+}
+
+.power-list.compact-powers .power-availability {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 12px;
+}
+.hud .city {
+  padding: 7px 12px;
+}
+
+.controls .control-label {
+  background: #0a2032dc;
+  border-radius: 4px;
+  padding: 0 7px;
+  width: fit-content;
 }

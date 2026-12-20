@@ -1,10 +1,12 @@
+import { drawSky } from "./sky.ts";
+import { advanceGait, gait } from "./motion.ts";
 import * as T from "three";
 import { makeAthlete } from "./athlete.ts";
 import { makeGift } from "./gift.ts";
 import { wreckVisuals } from "./wreck.ts";
 import { makeVehicle, preserveVehicleSlots } from "./vehicles.ts";
 import { aerialVisuals } from "./aerial.ts";
-import { framing, renderPixelRatio } from "./framing.ts";
+import { framing, renderPixelRatio, renderBudget } from "./framing.ts";
 import { createEnvironment } from "./environment.ts";
 import {
   aim,
@@ -30,12 +32,14 @@ type Mini = {
     moving: boolean,
     kick: number,
     backwards: boolean,
+    intensity: number,
   ) => void;
   kickTime: number;
+  pose: ReturnType<typeof gait>;
 };
-const ink = "#09244c",
+const ink = "#0e2336",
   white = "#ffffff",
-  gold = "#ffdb34";
+  gold = "#ffcb55";
 const cubeGeo = new T.BoxGeometry(1, 1, 1);
 const flat = new T.MeshLambertMaterial({ color: white });
 const circleGeo = new T.CircleGeometry(1, 32);
@@ -71,16 +75,16 @@ function label(text: string, color = white, bg = "transparent", size = 128) {
   if (bg !== "transparent") {
     c.fillStyle = bg;
     c.beginPath();
-    c.roundRect(4, 8, 248, size - 16, 22);
+    c.roundRect(4, 8, 248, size - 16, 10);
     c.fill();
   }
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = `900 ${size * 0.64}px Arial,sans-serif`;
+  c.font = `700 ${size * 0.63}px system-ui,sans-serif`;
   c.strokeStyle = ink;
   c.lineWidth = size * 0.075;
   c.lineJoin = "round";
-  c.strokeText(text, 128, size * 0.53);
+  if (bg === "transparent") c.strokeText(text, 128, size * 0.53);
   c.fillStyle = color;
   c.fillText(text, 128, size * 0.53);
   const texture = new T.CanvasTexture(canvas);
@@ -138,7 +142,7 @@ function mini(id: number, color: string, accent: string): Mini {
     root,
     id === 0 ? 0.98 : 0.7,
     id === 0 ? gold : color,
-    id === 0 ? 0.14 : 0.07,
+    id === 0 ? 0.054 : 0.038,
   );
   const shield = new T.Mesh(
     new T.SphereGeometry(1.1, 14, 10),
@@ -161,6 +165,7 @@ function mini(id: number, color: string, accent: string): Mini {
     shield,
     ring: r,
     kickTime: 1,
+    pose: gait(id),
   };
 }
 function football() {
@@ -241,16 +246,10 @@ export function createScene(canvas: HTMLCanvasElement) {
   skyCanvas.width = 1024;
   skyCanvas.height = 512;
   const skyContext = skyCanvas.getContext("2d")!;
-  const skyGradient = skyContext.createLinearGradient(0, 0, 0, 512);
-  skyGradient.addColorStop(0, "#087ff2");
-  skyGradient.addColorStop(0.6, "#62c8ff");
-  skyGradient.addColorStop(1, "#d3f4ff");
-  skyContext.fillStyle = skyGradient;
-  skyContext.fillRect(0, 0, 1024, 512);
   const skyTexture = new T.CanvasTexture(skyCanvas);
   skyTexture.colorSpace = T.SRGBColorSpace;
   scene.background = skyTexture;
-  scene.fog = new T.Fog("#c8d9d7", 95, 310);
+  scene.fog = new T.Fog("#c8d9d7", 110, 338);
   scene.add(new T.HemisphereLight("#dceafa", "#647956", 1.6));
   const sun = new T.DirectionalLight("#ffdfae", 3.0);
   sun.position.set(-32, 38, 13);
@@ -263,7 +262,10 @@ export function createScene(canvas: HTMLCanvasElement) {
   sun.shadow.camera.far = 160;
   sun.shadow.normalBias = 0.06;
   sun.shadow.bias = -0.00035;
-  scene.add(sun, sun.target);
+  // A cool skylight on the shaded side reveals windscreens and kit folds.
+  const bounce = new T.DirectionalLight("#d0e5ff", 0.94);
+  bounce.position.set(12, 9, -18);
+  scene.add(sun, sun.target, bounce);
   let venueWeather: Weather = "clear";
   const camera = new T.PerspectiveCamera(55, 1, 0.1, 360);
   const follow = new T.Vector3();
@@ -290,7 +292,11 @@ export function createScene(canvas: HTMLCanvasElement) {
     ballDanger: T.Group[] = [],
     cars: T.Group[] = [],
     carWarnings: T.Group[] = [],
-    pickups: T.Group[] = [];
+    gifts: T.Group[] = [],
+    traps: T.Group[] = [];
+  const giftTemplates: T.Group[] = [];
+  const pickupSlots = new Map<Game["pickups"][number], T.Group>();
+  const rollAxis = new T.Vector3();
   const ballVisuals: {
     holder: number | null;
     release: number;
@@ -480,7 +486,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     for (let i = 0; i < 24; i++) {
       const dash = new T.Group();
       const fill = new T.Mesh(
-        new T.CircleGeometry(0.22, 12),
+        new T.PlaneGeometry(0.115, 0.61),
         new T.MeshBasicMaterial({
           color,
           transparent: true,
@@ -489,7 +495,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         }),
       );
       fill.rotation.x = -Math.PI / 2;
-      fill.position.y = 0.075;
+      fill.position.y = 0.055;
       fill.scale.setScalar(1 - i / 36);
       dash.add(fill);
       parent.add(dash);
@@ -573,26 +579,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           : venueWeather === "snow"
             ? ["#819cc1", "#b4d0df", "#e1eceb"]
             : ["#327baa", "#9ec8db", "#e3e9df"];
-    const gradient = skyContext.createLinearGradient(0, 0, 0, 512);
-    gradient.addColorStop(0, colors[0]!);
-    gradient.addColorStop(0.62, colors[1]!);
-    gradient.addColorStop(1, colors[2]!);
-    skyContext.fillStyle = gradient;
-    skyContext.fillRect(0, 0, 1024, 512);
-    // Soft distant cloud bands keep the horizon calm and the field legible.
-    for (let i = 0; i < 16; i++) {
-      const x = ((i * 173) % 1100) - 40;
-      const y = 80 + ((i * 43) % 170);
-      skyContext.save();
-      skyContext.translate(x, y);
-      skyContext.scale(3.8, 1);
-      const cloud = skyContext.createRadialGradient(0, 0, 2, 0, 0, 33);
-      cloud.addColorStop(0, "rgba(255,250,239,.16)");
-      cloud.addColorStop(1, "rgba(255,255,255,0)");
-      skyContext.fillStyle = cloud;
-      skyContext.fillRect(-34, -34, 68, 68);
-      skyContext.restore();
-    }
+    drawSky(skyContext, colors, venueWeather, index);
     skyTexture.needsUpdate = true;
     (scene.fog as T.Fog).color.set(colors[1]!);
     sun.color.set(
@@ -608,14 +595,20 @@ export function createScene(canvas: HTMLCanvasElement) {
     world.add(group);
     city = index;
   }
-  function resize() {
+  const budget = renderBudget();
+  let lastScale = 1;
+  function resize(scale: number) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (w === lastW && h === lastH) return;
+    if (w === lastW && h === lastH && lastScale === scale) return;
+    lastScale = scale;
     lastW = w;
     lastH = h;
-    renderer.setPixelRatio(renderPixelRatio(w, h, devicePixelRatio));
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(
+      w,
+      h,
+      renderPixelRatio(w, h, devicePixelRatio) * scale,
+    );
     const aspect = w / Math.max(1, h);
     camera.aspect = aspect;
     camera.fov = framing(w, h).fov;
@@ -642,7 +635,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   }
   return {
     draw(game: Game, dt: number) {
-      resize();
+      resize(budget(document.hidden ? 0 : dt));
       elapsed += Math.min(dt, 0.06);
       if (lastGame !== game) {
         resetKnockouts();
@@ -693,12 +686,16 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
       const desired = new T.Vector3(hero.x, ground(hero.x, hero.z), hero.z),
         yaw = hero.id === 0 ? game.yaw : Math.atan2(hero.dx, -hero.dz);
-      if (!cameraReady || reduce) {
+      if (!cameraReady || reduce || follow.distanceToSquared(desired) > 144) {
         follow.copy(desired);
         cameraYaw = yaw;
         cameraReady = true;
       } else {
-        follow.lerp(desired, 1 - Math.exp(-Math.max(dt, 0) * 10));
+        // Track travel tightly in XZ. Dampen the slope separately so small
+        // changes in height or forward speed do not bounce the camera.
+        const oldY = follow.y;
+        follow.lerp(desired, 1 - Math.exp(-dt * 20));
+        follow.y = T.MathUtils.lerp(oldY, desired.y, 1 - Math.exp(-dt * 7));
         const delta = Math.atan2(
           Math.sin(yaw - cameraYaw),
           Math.cos(yaw - cameraYaw),
@@ -725,23 +722,26 @@ export function createScene(canvas: HTMLCanvasElement) {
       );
       camera.updateMatrixWorld();
       const radius = game.radius;
-      boundary.scale.set(radius, 1, radius);
-      conformRing(boundaryCore, 0, 0, radius);
-      conformRing(boundaryGlow, 0, 0, radius);
-      const wallPositions = boundaryWall.geometry.getAttribute("position");
-      const wallSource = (boundaryWall.userData.flatVertices ??=
-        Float32Array.from(wallPositions.array)) as Float32Array;
-      for (let i = 0; i < wallPositions.count; i++)
-        wallPositions.setY(
-          i,
-          wallSource[i * 3 + 1]! +
-            ground(
-              wallSource[i * 3]! * radius,
-              wallSource[i * 3 + 2]! * radius,
-            ),
-        );
-      wallPositions.needsUpdate = true;
-      boundaryWall.geometry.computeBoundingSphere();
+      if (boundary.userData.radius !== radius) {
+        boundary.userData.radius = radius;
+        boundary.scale.set(radius, 1, radius);
+        conformRing(boundaryCore, 0, 0, radius);
+        conformRing(boundaryGlow, 0, 0, radius);
+        const wallPositions = boundaryWall.geometry.getAttribute("position");
+        const wallSource = (boundaryWall.userData.flatVertices ??=
+          Float32Array.from(wallPositions.array)) as Float32Array;
+        for (let i = 0; i < wallPositions.count; i++)
+          wallPositions.setY(
+            i,
+            wallSource[i * 3 + 1]! +
+              ground(
+                wallSource[i * 3]! * radius,
+                wallSource[i * 3 + 2]! * radius,
+              ),
+          );
+        wallPositions.needsUpdate = true;
+        boundaryWall.geometry.computeBoundingSphere();
+      }
       goals.forEach((visual, index) => {
         const {
           goalVisual,
@@ -759,39 +759,46 @@ export function createScene(canvas: HTMLCanvasElement) {
 
         goalVisual.visible = safeFootprint.visible = !!goal;
         if (goal) {
-          goalVisual.position.set(goal.x, ground(goal.x, goal.z), goal.z);
-          goalFrame.rotation.y = Math.atan2(goal.x, goal.z);
-          const ca = Math.cos(goalFrame.rotation.y),
-            sa = Math.sin(goalFrame.rotation.y),
-            gy = ground(goal.x, goal.z);
-          for (const child of goalFrame.children)
-            if (child instanceof T.Mesh) {
-              const base = (child.userData.baseY ??=
-                child.position.y) as number;
-              child.position.y =
-                base +
-                ground(
-                  goal.x + child.position.x * ca + child.position.z * sa,
-                  goal.z - child.position.x * sa + child.position.z * ca,
-                ) -
-                gy;
+          if (
+            goalVisual.position.x !== goal.x ||
+            goalVisual.position.z !== goal.z ||
+            !goalVisual.userData.placed
+          ) {
+            goalVisual.userData.placed = true;
+            goalVisual.position.set(goal.x, ground(goal.x, goal.z), goal.z);
+            goalFrame.rotation.y = Math.atan2(goal.x, goal.z);
+            const ca = Math.cos(goalFrame.rotation.y),
+              sa = Math.sin(goalFrame.rotation.y),
+              gy = ground(goal.x, goal.z);
+            for (const child of goalFrame.children)
+              if (child instanceof T.Mesh) {
+                const base = (child.userData.baseY ??=
+                  child.position.y) as number;
+                child.position.y =
+                  base +
+                  ground(
+                    goal.x + child.position.x * ca + child.position.z * sa,
+                    goal.z - child.position.x * sa + child.position.z * ca,
+                  ) -
+                  gy;
+              }
+            const nv = netGeo.getAttribute("position");
+            for (let i = 0; i < nv.count; i++) {
+              const x = netPoints[i * 3]!,
+                z = netPoints[i * 3 + 2]!;
+              nv.setY(
+                i,
+                netPoints[i * 3 + 1]! +
+                  ground(goal.x + x * ca + z * sa, goal.z - x * sa + z * ca) -
+                  gy,
+              );
             }
-          const nv = netGeo.getAttribute("position");
-          for (let i = 0; i < nv.count; i++) {
-            const x = netPoints[i * 3]!,
-              z = netPoints[i * 3 + 2]!;
-            nv.setY(
-              i,
-              netPoints[i * 3 + 1]! +
-                ground(goal.x + x * ca + z * sa, goal.z - x * sa + z * ca) -
-                gy,
-            );
+            nv.needsUpdate = true;
+            safeFootprint.position.set(goal.x, 0, goal.z);
+            conformRing(safeRing, goal.x, goal.z);
+            conformRing(safeGlow, goal.x, goal.z);
+            conformRing(safeFill, goal.x, goal.z);
           }
-          nv.needsUpdate = true;
-          safeFootprint.position.set(goal.x, 0, goal.z);
-          conformRing(safeRing, goal.x, goal.z);
-          conformRing(safeGlow, goal.x, goal.z);
-          conformRing(safeFill, goal.x, goal.z);
           goalBeacon.visible = goal.remaining <= 0;
           goalCountdown.forEach(
             (s, i) =>
@@ -917,28 +924,32 @@ export function createScene(canvas: HTMLCanvasElement) {
         }
         m.body.scale.setScalar(1);
         m.ring.visible = true;
-        const backwards =
-          p.id === 0 &&
-          p.moving &&
-          (p.x - m.root.position.x) * p.dx + (p.z - m.root.position.z) * p.dz <
-            -0.0001;
+        const pose = m.pose;
+        advanceGait(
+          pose,
+          p.x - m.root.position.x,
+          p.z - m.root.position.z,
+          p.dx,
+          p.dz,
+          dt,
+          p.moving,
+        );
         m.root.position.set(p.x, ground(p.x, p.z), p.z);
         m.body.rotation.y = Math.atan2(-p.dx, -p.dz);
-        // Rotation maps local -Z to (dx,dz), also during chase and backpedal.
-        const phase = elapsed * 15 + i;
         if (game.events.some((e) => e.kind === "kick" && e.player === i))
           m.kickTime = 0;
-        m.kickTime += Math.max(0, dt);
+        m.kickTime += dt;
+        // A short strike followed by a longer relaxed follow-through.
         const kick =
-          m.kickTime < 0.36 ? Math.sin((m.kickTime / 0.36) * Math.PI) : 0;
-        m.body.rotation.x = p.moving ? (backwards ? 0.07 : -0.12) : -0.025;
-        m.body.position.y =
-          p.moving && !reduce ? Math.abs(Math.sin(phase)) * 0.075 : 0;
+          m.kickTime < 0.105
+            ? Math.sin(((m.kickTime / 0.105) * Math.PI) / 2)
+            : 1 - T.MathUtils.smoothstep(m.kickTime, 0.105, 0.38);
         m.animate(
-          reduce ? 0 : phase,
-          p.moving && !reduce,
+          pose.phase,
+          !reduce && pose.strength > 0,
           reduce ? 0 : kick,
-          backwards,
+          pose.reverse,
+          pose.strength,
         );
         m.shield.visible =
           p.shield ||
@@ -953,15 +964,9 @@ export function createScene(canvas: HTMLCanvasElement) {
         (m.ring.material as T.MeshBasicMaterial).color.set(
           p.id === hero.id ? gold : p.color,
         );
-        const ringScale = p.id === hero.id ? 1.25 : 1;
+        const ringScale = p.id === hero.id ? 1.04 : 1;
         m.ring.scale.set(ringScale, ringScale, 1);
-        conformRing(
-          m.ring,
-          p.x,
-          p.z,
-          p.id === hero.id ? 1.25 : 1,
-          ground(p.x, p.z),
-        );
+        conformRing(m.ring, p.x, p.z, ringScale, ground(p.x, p.z));
         if (p.speed > 0 && p.moving && dt > 0 && Math.random() < 0.16)
           burst(p.x - p.dx, p.z - p.dz, p.color, 1);
         m.shield.rotation.y = reduce ? 0 : elapsed;
@@ -1026,13 +1031,14 @@ export function createScene(canvas: HTMLCanvasElement) {
         ballDanger[i]!.position.set(b.x, ground(b.x, b.z) + 0.025, b.z);
         ballDanger[i]!.rotation.y = Math.atan2(-b.vx, -b.vz);
         if (b.holder === hero.id) {
-          const dribbleBob =
-            hero.moving && !reduce
-              ? Math.abs(Math.sin(elapsed * 13)) * 0.09
-              : 0;
+          const pose = players[hero.id].pose;
+          const rolling = reduce ? 0 : pose.strength;
+          const tap = 0.5 - 0.5 * Math.cos(pose.phase * 2);
+          const dribbleBob = tap * rolling * 0.038;
+          const reach = 0.56 + tap * 0.27 * rolling;
           const dribble = {
-            x: hero.x - hero.dz * 0.58 + hero.dx * 0.65,
-            z: hero.z + hero.dx * 0.58 + hero.dz * 0.65,
+            x: hero.x - hero.dz * 0.46 + hero.dx * reach,
+            z: hero.z + hero.dx * 0.46 + hero.dz * reach,
           };
           const radial = Math.hypot(dribble.x, dribble.z);
           const keepInside = Math.min(
@@ -1042,18 +1048,21 @@ export function createScene(canvas: HTMLCanvasElement) {
           m.position.set(
             dribble.x * keepInside,
             ground(dribble.x * keepInside, dribble.z * keepInside) +
-              0.35 +
+              0.275 +
               dribbleBob,
             dribble.z * keepInside,
           );
-          if (hero.moving && dt > 0) m.rotation.x += dt * 8;
+          if (rolling > 0) {
+            const rotation = (pose.reverse ? -1 : 1) * dt * rolling * 20;
+            m.rotateOnWorldAxis(rollAxis.set(hero.dz, 0, -hero.dx), rotation);
+          }
         } else {
           visual.release = Math.min(1, visual.release + Math.max(0, dt) / 0.13);
-          m.position.set(b.x, ground(b.x, b.z) + (b.giant ? 0.61 : 0.35), b.z);
+          m.position.set(b.x, ground(b.x, b.z) + (b.giant ? 0.55 : 0.275), b.z);
           if (visual.release < 1)
             m.position.lerp(visual.from, 1 - visual.release);
         }
-        m.scale.setScalar((b.giant ? 1.8 : 1) * 0.77);
+        m.scale.setScalar(b.giant ? 1.24 : 0.626);
         if (dt > 0) {
           m.rotation.x += b.vz * dt * 2;
           m.rotation.z -= b.vx * dt * 2;
@@ -1092,13 +1101,22 @@ export function createScene(canvas: HTMLCanvasElement) {
           frozen.position.y = 2.8;
           frozen.scale.set(1.5, 0.7, 1);
           w.add(frozen);
-          for (let j = 0; j < 4; j++) {
+          const chevron = new T.Shape();
+          chevron.moveTo(-0.42, -0.16);
+          chevron.lineTo(0, 0.17);
+          chevron.lineTo(0.42, -0.16);
+          chevron.lineTo(0.42, -0.32);
+          chevron.lineTo(0, 0.01);
+          chevron.lineTo(-0.42, -0.32);
+          chevron.closePath();
+          for (let j = 0; j < 3; j++) {
             const lane = new T.Mesh(
-              new T.ConeGeometry(0.26, 0.72, 3),
-              new T.MeshBasicMaterial({ color: "#ff5436" }),
+              new T.ShapeGeometry(chevron),
+              new T.MeshBasicMaterial({ color: "#ff5436", side: T.DoubleSide }),
             );
             lane.rotation.x = -Math.PI / 2;
-            lane.position.set(0, 0.09, -2 - j * 1.2);
+            lane.position.set(0, 0.06, -2.6 - j * 1.15);
+            lane.name = "lane";
             w.add(lane);
           }
           scene.add(w);
@@ -1125,8 +1143,21 @@ export function createScene(canvas: HTMLCanvasElement) {
           if (o instanceof T.Mesh)
             o.castShadow = Math.hypot(c.x - hero.x, c.z - hero.z) < 30;
         });
+        // Match the rolling terrain at the front and rear axles.
+        const travel = m.userData.onPitch
+          ? Math.hypot(c.x - m.position.x, c.z - m.position.z)
+          : 0;
+        m.userData.onPitch = true;
+        const pitch = Math.atan(
+          (ground(c.x + c.dx, c.z + c.dz) - ground(c.x - c.dx, c.z - c.dz)) *
+            0.5,
+        );
+        const lean = Math.atan(
+          (ground(c.x - c.dz, c.z + c.dx) - ground(c.x + c.dz, c.z - c.dx)) *
+            0.5,
+        );
         m.position.set(c.x, ground(c.x, c.z), c.z);
-        m.rotation.y = Math.atan2(-c.dx, -c.dz);
+        m.rotation.set(pitch, Math.atan2(-c.dx, -c.dz), lean, "YXZ");
         const w = carWarnings[i]!;
         w.position.set(c.x, ground(c.x, c.z), c.z);
         w.rotation.y = m.rotation.y;
@@ -1136,12 +1167,18 @@ export function createScene(canvas: HTMLCanvasElement) {
         const paint = m.userData.paint as T.MeshStandardMaterial;
         paint.emissive.set(frozen ? "#3c8fab" : safe ? "#000000" : "#4b0b04");
         paint.emissiveIntensity = frozen ? 0.35 : 0.18;
-        if (!safe && !reduce)
+        if (travel > 0 && !reduce)
           m.children.forEach((o) => {
-            if (o.name === "wheel") o.rotation.x += dt * 16;
+            if (o.name === "wheel")
+              o.rotation.x -= travel / (o.userData.radius ?? 0.4);
           });
         w.visible = true;
         w.children.forEach((o) => {
+          if (o.name === "lane") {
+            const x = c.x - c.dx * o.position.z,
+              z = c.z - c.dz * o.position.z;
+            o.position.y = ground(x, z) - w.position.y + 0.055;
+          }
           if (o.name === "danger") o.visible = !safe;
           else if (o.name === "ice") o.visible = frozen;
           else if (o.name.startsWith("countdown"))
@@ -1152,7 +1189,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           else if (o instanceof T.Mesh)
             (o.material as T.MeshBasicMaterial).color.set(carColor);
         });
-        w.scale.setScalar(1 + (reduce ? 0 : Math.sin(elapsed * 12) * 0.08));
+        w.scale.setScalar(1);
         if (c.warning <= 0 && dt > 0 && Math.random() < 0.08)
           burst(c.x - c.dx, c.z - c.dz, "#e6f2dd", 2);
       });
@@ -1160,67 +1197,61 @@ export function createScene(canvas: HTMLCanvasElement) {
         cars[i]!.visible = false;
         carWarnings[i]!.visible = false;
       }
+      // Reuse the actual pickup's visual. When one gift disappears, other
+      // gifts keep their paint and orientation. A trap never becomes a gift.
+      const present = new Set(game.pickups);
+      for (const [item, visual] of pickupSlots) {
+        if (present.has(item)) continue;
+        visual.visible = false;
+        pickupSlots.delete(item);
+        (item.kind === "gift" ? gifts : traps).push(visual);
+      }
       game.pickups.forEach((p, i) => {
-        if (!pickups[i]) {
-          const g = new T.Group();
-          scene.add(g);
-          pickups[i] = g;
+        const distance = Math.hypot(p.x - hero.x, p.z - hero.z);
+        let g = pickupSlots.get(p);
+        if (distance > 52) {
+          if (g) g.visible = false;
+          return;
         }
-        const g = pickups[i]!;
-        g.visible = Math.hypot(p.x - hero.x, p.z - hero.z) < 52;
-        if (g.userData.kind !== p.kind) {
-          g.traverse((o) => {
-            if (o instanceof T.Sprite) {
-              o.material.map?.dispose();
-              o.material.dispose();
+        if (!g) {
+          const spare = (p.kind === "gift" ? gifts : traps).pop();
+          g = spare ?? new T.Group();
+          pickupSlots.set(p, g);
+          g.userData.dropKey = null;
+          g.rotation.y = p.kind === "gift" ? i * 1.3 : 0;
+          if (!spare) {
+            scene.add(g);
+            if (p.kind === "gift") {
+              const variant = i % 3;
+              const template = (giftTemplates[variant] ??= makeGift(variant));
+              g.add(template.clone());
+            } else {
+              box(g, "#ef5043", 0, 0.17, 0, 1, 0.27, 1);
+              box(g, ink, 0, 0.33, 0, 0.6, 0.08, 0.6);
+              for (const x of [-0.3, 0.3])
+                for (const z of [-0.3, 0.3]) {
+                  const spike = new T.Mesh(
+                    new T.ConeGeometry(0.13, 0.4, 4),
+                    mat("#f3e9c5"),
+                  );
+                  spike.position.set(x, 0.47, z);
+                  g.add(spike);
+                }
+              const trapRing = ring(g, 1.05, "#ff5333", 0.15);
+              trapRing.name = "trapRing";
+              const danger = label("!", white, "#d93632", 96);
+              danger.name = "trapWarning";
+              danger.position.y = 1.65;
+              danger.scale.set(0.65, 0.5, 1);
+              g.add(danger);
             }
-            if (o instanceof T.Mesh) {
-              if (o instanceof T.InstancedMesh) o.dispose();
-              if (o.geometry !== cubeGeo && o.geometry !== circleGeo)
-                o.geometry.dispose();
-              const material = o.material as T.Material;
-              if ("map" in material)
-                (material as T.MeshStandardMaterial).map?.dispose();
-              if (
-                material !== flat &&
-                ![...materialCache.values()].includes(
-                  material as T.MeshLambertMaterial,
-                )
-              )
-                material.dispose();
-            }
-          });
-          g.clear();
-          g.userData.kind = p.kind;
-          if (p.kind === "gift") {
-            g.add(makeGift(i));
-          } else {
-            box(g, "#ef5043", 0, 0.17, 0, 1, 0.27, 1);
-            box(g, ink, 0, 0.33, 0, 0.6, 0.08, 0.6);
-            for (const x of [-0.3, 0.3])
-              for (const z of [-0.3, 0.3]) {
-                const spike = new T.Mesh(
-                  new T.ConeGeometry(0.13, 0.4, 4),
-                  mat("#f3e9c5"),
-                );
-                spike.position.set(x, 0.47, z);
-                g.add(spike);
-              }
-            const trapRing = ring(g, 1.05, "#ff5333", 0.15);
-            trapRing.name = "trapRing";
-            const danger = label("!", white, "#d93632", 96);
-            danger.name = "trapWarning";
-            danger.position.y = 1.65;
-            danger.scale.set(0.65, 0.5, 1);
-            g.add(danger);
           }
         }
+        g.visible = true;
         g.traverse((o) => {
           if (o instanceof T.Mesh)
             o.castShadow =
-              o.name !== "giftShadow" &&
-              p.kind === "gift" &&
-              Math.hypot(p.x - hero.x, p.z - hero.z) < 16;
+              o.name !== "giftShadow" && p.kind === "gift" && distance < 16;
         });
         if (
           p.kind === "trap" &&
@@ -1242,10 +1273,9 @@ export function createScene(canvas: HTMLCanvasElement) {
           g.scale.setScalar(
             arming ? 0.65 + Math.abs(Math.sin(elapsed * 8)) * 0.15 : 1,
           );
-        } else g.scale.setScalar(1.35);
+        } else g.scale.setScalar(0.76);
         g.position.set(p.x, ground(p.x, p.z) + 0.035, p.z);
         if (p.kind === "gift") {
-          g.rotation.y = i * 1.3;
           const glint = g.getObjectByName("giftGlint") as T.Mesh;
           if (glint)
             glint.scale.setScalar(
@@ -1253,8 +1283,7 @@ export function createScene(canvas: HTMLCanvasElement) {
             );
         }
       });
-      for (let i = game.pickups.length; i < pickups.length; i++)
-        pickups[i]!.visible = false;
+
       carTarget.visible = false;
       const you = game.players[0];
       aimGroup.visible =
@@ -1392,7 +1421,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       particleBatch.instanceMatrix.needsUpdate = true;
       if (particleBatch.instanceColor)
         particleBatch.instanceColor.needsUpdate = true;
-      if (elapsed - lastShadow > 1 / 12 || dt === 0) {
+      if (elapsed - lastShadow >= 1 / (lastScale === 1 ? 24 : 15) || dt === 0) {
         renderer.shadowMap.needsUpdate = true;
         lastShadow = elapsed;
       }
