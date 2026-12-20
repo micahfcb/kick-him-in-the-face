@@ -6,7 +6,7 @@ A three-city football survival cup for phones and tablets. One player, seven bot
 
 Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
 
-Swipe the globe or use its arrows to explore 33 football countries. Gold marks the country and a dot marks your city. Use the arrows below your jersey to change cities within a country. **Find a city** lets you search by city or country. On a keyboard, use left and right for countries and up and down for cities.
+Swipe the globe or jersey to browse 60 teams from 33 football countries. The arrows and the left and right keys follow the same order. Cities in each country stay together. For example, after Houston comes New York, then Los Angeles. Gold marks the country, and the dot on the close-up map shows the city. Use **Find a city** to jump straight to a team.
 
 Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
 
@@ -42,7 +42,7 @@ npm run icons
 
 `npm run build` type-checks and writes `docs/`, the static site output. All paths support a repository subdirectory. No service worker is installed. The build label is in the help and pause dialogs.
 
-Built with React, TypeScript, Vite, and Three.js. The original cover and the Black Ops One and Nunito fonts are bundled locally. Font licenses are included. See `DESIGN.md` for the rules and module contract.
+Built with React, TypeScript, Vite, and Three.js. The title screen uses a still staged in the game’s 3D renderer. The artwork and fonts are bundled locally. Font licenses are included. See `DESIGN.md` for the rules and module contract.
 
 ## Geography
 
@@ -53,8 +53,9 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | File                                    | Purpose                                                          |
 | --------------------------------------- | ---------------------------------------------------------------- |
 | `src/App.tsx`                           | Screens, input, fixed-step game loop, dialogs, local preferences |
-| `src/TeamPicker.tsx`, `src/atlas.css`    | Country swipes, city selection, team search and kit preview       |
-| `src/Globe.tsx`, `src/world.json`         | Rotating globe and simplified country outlines                   |
+| `src/buttonInput.ts`                     | Press feedback for touch, mouse and keyboard                   |
+| `src/TeamPicker.tsx`, `src/atlas.css`    | Team carousel, swipe gestures and city search                    |
+| `src/Globe.tsx`, `src/world.json`         | Rotating globe, country outlines and close-up map                   |
 | `src/atlas.ts`                          | Team city coordinates, country groups and regions                |
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
@@ -66,10 +67,12 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/MiniMap.tsx`, `src/minimap.css`    | Rotating field map and visibility toggle                         |
 | `src/orientation.ts`                    | Landscape lock, fallback rotation and input axes                 |
 | `src/athlete.ts`, `src/kit.ts`          | Player skeleton, mesh, uniforms and animation                    |
+| `src/Jersey.tsx`                         | Team shirt preview with matching colors and lettering           |
+| `src/cover.css`                          | Title layout, cover crop and controls                            |
 | `src/vehicles.ts`, `src/aerial.ts`      | Vehicles, aircraft, incoming shots and laser warnings            |
 | `src/wheel.ts`, `src/SteeringWheel.tsx` | Wheel input and touch controls                                   |
 | `src/steering.ts`                       | Optional motion controls and calibration                         |
-| `src/PowerIcon.tsx`                     | Original power illustrations                                     |
+| `src/PowerIcon.tsx`, `src/SportsIcon.tsx` | Power, help and trophy illustrations                             |
 | `src/audio.ts`                          | Short synthesized game sounds                                    |
 | `src/styles.css`                        | Responsive sports UI and locally bundled fonts                   |
 | `src/store.js`, `src/shell.js`          | Safe storage and build label helpers                             |

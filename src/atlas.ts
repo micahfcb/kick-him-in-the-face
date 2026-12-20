@@ -101,3 +101,12 @@ export const places = teams.map((team) => {
 export const countryGroups = Object.values(regions)
   .flat()
   .map((iso) => places.flatMap((p, i) => (p.iso === iso ? [i] : [])));
+
+/** Stable browsing order; saved team IDs always remain the original roster IDs. */
+export const teamOrder = countryGroups.flat();
+export function stepTeam(team: number, step: number) {
+  const index = Math.max(0, teamOrder.indexOf(team));
+  return teamOrder[
+    (((index + step) % teamOrder.length) + teamOrder.length) % teamOrder.length
+  ];
+}

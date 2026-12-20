@@ -1,3 +1,5 @@
+import "./cover.css";
+import { installButtonInput, keyboardInput } from "./buttonInput.ts";
 import { inverseTurn, presentationTurn } from "./orientation.ts";
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
@@ -21,6 +23,8 @@ import { cities, teams } from "./cities.ts";
 import { MiniMap } from "./MiniMap.tsx";
 import { SteeringWheel } from "./SteeringWheel.tsx";
 import { PowerIcon } from "./PowerIcon.tsx";
+import { CompactJersey } from "./Jersey.tsx";
+import { SportsIcon } from "./SportsIcon.tsx";
 import { TeamPicker } from "./TeamPicker.tsx";
 import { setMuted, sound, unlockAudio } from "./audio.ts";
 
@@ -75,41 +79,6 @@ const powerMenu = [...powers].sort(
     Number(b.id === "speed" || b.id === "shield") -
       Number(a.id === "speed" || a.id === "shield"),
 );
-
-function Shirt({ team, small = false }: { team: number; small?: boolean }) {
-  const t = teams[team] ?? teams[0];
-  return (
-    <svg
-      className={small ? "shirt shirt-small" : "shirt"}
-      viewBox="0 0 80 80"
-      aria-hidden="true"
-    >
-      <path
-        d="M24 8 8 20l9 19 9-5v37h28V34l9 5 9-19L56 8 47 12H33Z"
-        fill={t.color}
-        stroke="#09244c"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m33 12 7 8 7-8M27 53h26"
-        fill="none"
-        stroke={t.accent}
-        strokeWidth="6"
-      />
-      <text
-        x="40"
-        y="46"
-        textAnchor="middle"
-        fontSize="20"
-        fontWeight="900"
-        fill={t.accent}
-      >
-        7
-      </text>
-    </svg>
-  );
-}
 
 function Icon({ name }: { name: string }) {
   return (
@@ -183,14 +152,16 @@ function Modal({
   }, []);
   useEffect(() => {
     const el = ref.current!;
-    el.querySelector<HTMLElement>(".sheet-heading button")?.focus({
-      preventScroll: true,
-    });
+    (keyboardInput()
+      ? el.querySelector<HTMLElement>(".sheet-heading button")
+      : el
+    )?.focus({ preventScroll: true });
     el.scrollTop = 0;
   }, [title]);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -209,6 +180,7 @@ function Modal({
 }
 
 export function App() {
+  useEffect(installButtonInput, []);
   const [saved, setSaved] = useState(() => store.load());
   const [steerMode, setSteerMode] = useState<ControlMode>("touch");
   const [steerMessage, setSteerMessage] = useState("");
@@ -434,6 +406,28 @@ export function App() {
         if (event.key === "Escape" && event.repeat) event.preventDefault();
         return;
       }
+      if (
+        event.key === "Enter" &&
+        event.repeat &&
+        (screen === "cover" || screen === "team")
+      ) {
+        event.preventDefault();
+        return;
+      }
+      if (
+        event.key === "Enter" &&
+        !event.repeat &&
+        event.target === document.body &&
+        (screen === "cover" || screen === "team")
+      ) {
+        event.preventDefault();
+        document
+          .querySelector<HTMLButtonElement>(
+            screen === "cover" ? "#start" : "#kickoff",
+          )
+          ?.click();
+        return;
+      }
       if (event.key === "Escape" && screen === "play" && !event.repeat) {
         event.preventDefault();
         openSheet("pause");
@@ -450,6 +444,14 @@ export function App() {
         return;
       }
       if (!running.current) return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.closest(
+          "input, select, textarea, [contenteditable=true]",
+        ) ||
+          (event.key === " " && event.target.closest("button")))
+      )
+        return;
       const k = event.key.toLowerCase();
       if (
         [
@@ -477,7 +479,14 @@ export function App() {
     const up = (event: KeyboardEvent) => {
       keys.current.delete(event.key.toLowerCase());
       if (event.key === " ") {
-        if (running.current) event.preventDefault();
+        if (
+          running.current &&
+          !(
+            event.target instanceof HTMLElement &&
+            event.target.closest("button, input, select, textarea")
+          )
+        )
+          event.preventDefault();
         input.current.chase = kickPointer.current !== null;
         setHeld(kickPointer.current !== null);
       }
@@ -499,6 +508,11 @@ export function App() {
   }, [screen, sheet, error]);
   useEffect(() => {
     if (sheet) return;
+    if (!keyboardInput()) {
+      document.body.tabIndex = -1;
+      document.body.focus({ preventScroll: true });
+      return;
+    }
     if (screen === "play") canvas.current?.focus({ preventScroll: true });
     else
       document
@@ -571,6 +585,7 @@ export function App() {
   };
   const kick = (event: PointerEvent<HTMLButtonElement>) => {
     if (
+      event.button !== 0 ||
       !running.current ||
       !game.current.players[0].alive ||
       kickPointer.current !== null
@@ -696,10 +711,10 @@ export function App() {
         <main className="cover screen">
           <img
             className="cover-art"
-            src={`${import.meta.env.BASE_URL}cover.webp`}
+            src={`${import.meta.env.BASE_URL}cover.webp?v=match1`}
             width="1536"
-            height="1024"
-            alt="An orange number 7 soccer player takes the field under stadium lights."
+            height="864"
+            alt="Houston number 7 lines up a kick on the pitch, with rivals and a blue sports car ahead."
           />
           <div className="cover-shade" />
           <h1 className="wordmark" aria-label="Kick Him in the Face!">
@@ -897,6 +912,7 @@ export function App() {
                     aria-label="Steer. Up runs, sideways turns, down backs up."
                     onPointerDown={(e) => {
                       if (
+                        e.button !== 0 ||
                         !running.current ||
                         !me.alive ||
                         stickPointer.current !== null
@@ -1016,7 +1032,7 @@ export function App() {
                     : `${city.name}, ${city.country}`}
                 </span>
                 <div className="trophy" aria-hidden="true">
-                  {g.round === 3 ? "🏆" : <BallIcon />}
+                  {g.round === 3 ? <SportsIcon name="trophy" /> : <BallIcon />}
                 </div>
                 <h2>
                   {g.round === 3
@@ -1098,42 +1114,42 @@ export function App() {
             <>
               <div className="instructions">
                 <p>
-                  <span>✥</span>
+                  <SportsIcon name="move" />
                   <span>
                     <b>Move</b>Drag, Tilt, or Wheel: hold to go, turn to steer.
                     Upside down reverses.
                   </span>
                 </p>
                 <p>
-                  <BallIcon />
+                  <SportsIcon name="ball" />
                   <span>
                     <b>Kick</b>Face a rival or vehicle. Tap Kick. Hold Chase to
                     get a ball.
                   </span>
                 </p>
                 <p>
-                  <span>🎁</span>
+                  <SportsIcon name="gift" />
                   <span>
                     <b>Powers</b>Grab gifts for energy. Tap ϟ for powers. Rivals
                     use them too!
                   </span>
                 </p>
                 <p>
-                  <span className="goal-help-icon">⌂</span>
+                  <SportsIcon name="goal" />
                   <span>
                     <b>Three safe goals</b>Rest inside for 11 seconds. Leave to
                     kick. Goals move!
                   </span>
                 </p>
                 <p>
-                  <span>⚠</span>
+                  <SportsIcon name="warning" />
                   <span>
                     <b>Watch out</b>Vehicles fire traps. Planes drop traps and
                     beam up players. Dodge red laser rings!
                   </span>
                 </p>
                 <p>
-                  <span>🏆</span>
+                  <SportsIcon name="trophy" />
                   <span>
                     <b>Win the cup</b>Last player wins +3. Most points after 3
                     rounds wins.
@@ -1229,11 +1245,12 @@ export function App() {
                           `${p.name}: ${block || descriptions[p.id]}`,
                         )
                       }
-                      onPointerEnter={() =>
-                        setPowerPreview(
-                          `${p.name}: ${block || descriptions[p.id]}`,
-                        )
-                      }
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === "mouse")
+                          setPowerPreview(
+                            `${p.name}: ${block || descriptions[p.id]}`,
+                          );
+                      }}
                       onClick={() => {
                         if (block) setPowerPreview(`${p.name}: ${block}`);
                         else activate(p.id);
@@ -1275,7 +1292,7 @@ export function App() {
                         )
                       }
                     >
-                      <Shirt team={p.team} small />
+                      <CompactJersey team={p.team} player={p.id} />
                       <span>
                         {teams[p.team].flag} {p.name}
                         <small>{teams[p.team].country}</small>

@@ -4,9 +4,10 @@
   --atlas-muted: #adc7d3;
   --atlas-white: #f3f8fb;
   --atlas-teal: #7bd9d2;
-  --atlas-amber: #ffc76a;
+  --atlas-amber: #ffd45b;
   display: grid;
-  grid-template-rows: 64px minmax(0, 1fr);
+  grid-template-rows: 64px minmax(0, 1fr) 64px;
+  gap: 12px;
   padding: 12px max(20px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   color: var(--atlas-white);
@@ -35,9 +36,6 @@
   min-height: 64px;
   touch-action: manipulation;
 }
-.atlas-screen button:active {
-  transform: scale(0.96);
-}
 .atlas-screen button:focus-visible {
   outline: 3px solid var(--atlas-amber);
   outline-offset: 3px;
@@ -64,11 +62,11 @@
   border: 0;
   padding: 0 16px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 800;
 }
 .atlas-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
   gap: clamp(16px, 4cqw, 60px);
 }
@@ -81,131 +79,123 @@
 }
 .atlas-world > .atlas-globe {
   position: absolute;
-  inset: 0 0 70px;
+  inset: 0 0 20px;
   pointer-events: none;
 }
-.atlas-country-nav {
+.atlas-region {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.atlas-country-nav > div {
-  min-width: 0;
-  flex: 1;
   text-align: center;
-  text-shadow:
-    0 2px 12px var(--atlas-base),
-    0 2px 12px var(--atlas-base);
-}
-.atlas-country-nav h2 {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-}
-.atlas-country-nav span {
-  display: block;
-  margin-top: 6px;
-  font-size: 14px;
   color: var(--atlas-muted);
+  font-size: 14px;
+  letter-spacing: 0.06em;
 }
 .atlas-team {
-  min-height: 0;
   display: grid;
-  grid-template-rows: minmax(92px, 1fr) 64px auto 64px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0 0;
+  grid-template-rows: minmax(0, 1fr) 102px;
+  min-height: 0;
+  gap: 8px;
 }
 .atlas-identity {
-  display: flex;
-  align-items: center;
   min-height: 0;
-  height: 100%;
-  gap: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  touch-action: none;
 }
 .atlas-jersey {
-  width: 46%;
-  max-height: 100%;
-  filter: drop-shadow(0 12px 16px #0006);
-  flex-shrink: 0;
+  height: 100%;
+  max-height: 340px;
+  width: auto;
+  max-width: 90%;
+  filter: drop-shadow(0 12px 16px #0005);
   overflow: visible;
+}
+.atlas-cities {
+  display: grid;
+  container: city-row / inline-size;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  gap: 8px;
+  align-items: center;
 }
 .atlas-city {
   min-width: 0;
-}
-.atlas-flag {
-  font-size: 32px;
-  line-height: 1;
+  text-align: center;
 }
 .atlas-city h2 {
   font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -1px;
   line-height: 1.05;
-  margin: 12px 0 8px;
-  overflow-wrap: anywhere;
+  letter-spacing: -0.035em;
+  margin: 0 0 5px;
+  font-weight: 800;
+  overflow-wrap: normal;
 }
 .atlas-city p {
   color: var(--atlas-muted);
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.2;
   margin: 0;
 }
-.atlas-cities {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid var(--atlas-line);
-  border-bottom: 1px solid var(--atlas-line);
+.atlas-city p span {
+  margin-right: 3px;
 }
-.atlas-cities span {
+.atlas-position {
+  display: block;
   color: var(--atlas-muted);
-  font-size: 16px;
+  font-size: 14px;
+  margin-top: 5px;
 }
-.atlas-screen .atlas-cities .atlas-icon {
-  border: 0;
-  background: transparent;
+.atlas-controls {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 1fr);
+  gap: clamp(16px, 4cqw, 60px);
+  align-items: center;
 }
-.atlas-cities button:disabled {
-  opacity: 0.25;
-}
-.atlas-team .steer-settings {
+.atlas-controls .steer-settings {
   margin: 0;
   min-width: 0;
 }
-.atlas-team .steer-options {
+.atlas-controls .steer-options {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
-.atlas-team .steer-options button {
+.atlas-controls .steer-options button {
   flex: 1;
   padding: 0 5px;
-  min-width: 0;
+  min-width: 64px;
   font-size: 16px;
   border: 1px solid var(--atlas-line);
   border-radius: 14px;
   background: transparent;
   color: var(--atlas-muted);
 }
-.atlas-team .steer-options button[aria-pressed="true"] {
+.atlas-controls .steer-options button[aria-pressed="true"] {
   background: #193e50;
   color: var(--atlas-white);
-  border-color: var(--atlas-teal);
-  box-shadow: inset 0 -3px var(--atlas-teal);
+  border-color: var(--atlas-amber);
+  box-shadow: none;
 }
-.atlas-team .steer-hint {
-  font-size: 14px;
-  line-height: 1.25;
+.atlas-controls .steer-hint {
+  position: absolute;
+  left: 100px;
+  right: 330px;
+  top: 12px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  margin: 0;
   color: var(--atlas-muted);
-  margin: 5px 0 0;
+  font-size: 14px;
+  pointer-events: none;
 }
-.atlas-team .atlas-kickoff {
+.atlas-screen:has(.steer-hint) h1 {
+  visibility: hidden;
+}
+.atlas-controls .atlas-kickoff {
   width: 100%;
   min-width: 0;
   height: 64px;
@@ -305,127 +295,10 @@
 .atlas-results button[aria-pressed="true"] {
   background: #193e50;
 }
-@container atlas (max-height: 440px) {
-  .atlas-team {
-    gap: 8px;
-    grid-template-rows: minmax(0, 1fr) 64px auto 64px;
-  }
-  .atlas-identity {
-    gap: 8px;
-  }
-  .atlas-jersey {
-    width: 38%;
-  }
-  .atlas-city h2 {
-    margin: 6px 0;
-  }
-  .atlas-flag {
-    font-size: 32px;
-  }
-}
-@container atlas (max-height: 340px) {
-  .atlas-team {
-    gap: 4px;
-    padding-top: 0;
-  }
-  .atlas-city p {
-    display: none;
-  }
-  .atlas-country-nav i {
-    display: none;
-  }
-}
-@media (max-height: 460px) and (orientation: landscape) {
-  .atlas-screen {
-    padding-top: 4px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-    grid-template-rows: 64px minmax(0, 1fr);
-  }
-}
-@container atlas (max-width:700px) {
-  .atlas-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr);
-    gap: 12px;
-  }
-  .atlas-search-toggle span {
-    display: none;
-  }
-  .atlas-country-nav {
-    gap: 4px;
-  }
-  .atlas-country-nav h2 {
-    font-size: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .atlas-screen * {
-    transition: none !important;
-  }
-}
 
-@container atlas (max-height: 270px) {
-  .atlas-team {
-    grid-template-rows: minmax(0, 1fr) 64px auto 64px;
-  }
-  .atlas-identity {
-    gap: 8px;
-  }
-  .atlas-city h2 {
-    font-size: 22px;
-    margin: 0;
-  }
-  .atlas-jersey {
-    width: 26%;
-  }
-}
-
-.atlas-country-nav i {
-  font-style: normal;
-}
-
-.atlas-screen {
-  font-size: 16px;
-}
-.atlas-screen b {
-  font-weight: 800;
-}
-@container atlas (max-width:700px) {
-  .atlas-heading h1 {
-    font-size: 22px;
-  }
-}
-/* Size the name against the actual space left above the city stepper. */
-.atlas-identity {
-  container: identity / size;
-}
-@container identity (max-height: 130px) {
-  .atlas-city h2 {
-    font-size: 22px;
-    margin: 4px 0;
-  }
-  .atlas-city p {
-    display: none;
-  }
-  .atlas-flag {
-    font-size: 22px;
-  }
-}
-@container identity (max-height: 75px) {
-  .atlas-city h2 {
-    font-size: 22px;
-    margin: 0;
-  }
-  .atlas-jersey {
-    width: 26%;
-  }
-  .atlas-flag {
-    display: none;
-  }
-}
-/* Keep cup settings visible before kickoff, including on small landscape phones. */
 .atlas-difficulty {
   position: relative;
-  flex: 0 0 144px;
+  flex: 0 0 140px;
   height: 64px;
 }
 .atlas-difficulty > span {
@@ -440,9 +313,9 @@
   width: 100%;
   min-height: 64px;
   padding: 23px 12px 5px;
-  border: 1px solid var(--atlas-amber);
+  border: 1px solid #65899d;
   border-radius: 16px;
-  background: #193e50;
+  background: #102c40;
   color: var(--atlas-white);
   font-family: inherit;
   font-size: 22px;
@@ -454,43 +327,94 @@
   outline: 3px solid var(--atlas-amber);
   outline-offset: 3px;
 }
-.atlas-heading:has(~ .atlas-layout .steer-hint) h1 {
-  visibility: hidden;
-}
-.atlas-team .steer-settings:has(.steer-hint) .steer-hint {
-  position: absolute;
-  top: 12px;
-  left: 100px;
-  right: 370px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.25;
-  color: var(--atlas-muted);
-  pointer-events: none;
-}
-@media (max-height: 460px) and (orientation: landscape) {
-  .atlas-team .steer-settings:has(.steer-hint) .steer-hint {
-    top: 4px;
-  }
-}
-@container atlas (max-width: 700px) {
+@container atlas (max-width:700px) {
   .atlas-heading {
     gap: 8px;
   }
   .atlas-heading h1 {
+    font-size: 22px;
     line-height: 1.05;
   }
   .atlas-search-toggle {
     min-width: 64px;
     padding: 0;
   }
-  .atlas-difficulty {
-    flex-basis: 132px;
+  .atlas-search-toggle span {
+    display: none;
   }
-  .atlas-team .steer-settings:has(.steer-hint) .steer-hint {
+  .atlas-layout,
+  .atlas-controls {
+    gap: 16px;
+  }
+  .atlas-difficulty {
+    flex-basis: 128px;
+  }
+  .atlas-cities {
+    gap: 2px;
+  }
+  .atlas-city p {
+    font-size: 14px;
+  }
+  .atlas-city h2 {
+    font-size: 22px;
+  }
+  .atlas-controls .steer-hint {
     right: 240px;
+  }
+}
+@container atlas (max-height:380px) {
+  .atlas-team {
+    grid-template-rows: minmax(0, 1fr) 82px;
+    gap: 0;
+  }
+  .atlas-position {
+    display: none;
+  }
+  .atlas-city h2 {
+    font-size: 22px;
+  }
+}
+@container atlas (max-height:300px) {
+  .atlas-team {
+    grid-template-rows: minmax(0, 1fr) 76px;
+  }
+  .atlas-city h2 {
+    font-size: 22px;
+  }
+  .atlas-city p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .atlas-screen {
+    padding: 4px max(12px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .atlas-controls .steer-hint {
+    top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-screen * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.atlas-screen b {
+  font-weight: 800;
+}
+
+/* Size the name against space left by the two fixed arrow targets.
+   Browser bars and safe areas can narrow this row independently of the screen. */
+@container city-row (max-width: 382px) {
+  .atlas-city h2 {
+    font-size: 22px;
+  }
+}
+@container city-row (max-width: 294px) {
+  .atlas-city h2.atlas-long-city {
+    font-size: 16px;
   }
 }

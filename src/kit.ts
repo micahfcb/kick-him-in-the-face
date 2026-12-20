@@ -1,6 +1,16 @@
 import * as T from "three";
 import { teams } from "./cities.ts";
 
+/** Stable player identity, shared by the mesh texture and compact roster art. */
+export const kitNumber = (id: number) => [7, 9, 10, 4, 17, 5, 11, 8][id % 8];
+
+/** Shared print colors for the product illustration and the actual kit. */
+export function kitInk(color: string) {
+  const c = new T.Color(color);
+  const luminance = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  return luminance > 0.18 ? "#020712" : "#fffcf2";
+}
+
 // UVs wrap around the waist, with the seam at the front. Leave a white swatch
 // for vertex-coloured skin, boots, trim and shorts on the same draw call.
 export function kitPrint(id: number, color: string, accent: string) {
@@ -12,14 +22,18 @@ export function kitPrint(id: number, color: string, accent: string) {
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.scale(c.width / 1024, c.height / 512);
+  // Clip fabric art away from the neutral swatch, including pattern strokes.
+  // Every untextured vertex samples the center of this reserved top strip.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 512 * 0.07, 1024, 512 * 0.93);
+  ctx.clip();
   ctx.translate(0, 512 * 0.07);
   ctx.scale(1, 0.93);
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 1024, 512);
-  const ink = new T.Color(color);
-  const light = ink.r * 0.21 + ink.g * 0.72 + ink.b * 0.07 > 0.52;
-  const print = light ? "#091f37" : "#fffcf2";
-  const border = light ? "#fff" : "#162139";
+  const print = kitInk(color);
+  const border = print === "#020712" ? "#fffcf2" : "#091f37";
   // A woven two-tone chevron and narrow piped side panels.
   for (let y = -140; y < 560; y += 48) {
     ctx.beginPath();
@@ -28,28 +42,27 @@ export function kitPrint(id: number, color: string, accent: string) {
     ctx.lineTo(512, y);
     ctx.lineTo(768, y + 94);
     ctx.lineTo(1024, y);
-    ctx.strokeStyle = "rgba(20,22,46,.062)";
-    ctx.lineWidth = 20;
+    ctx.strokeStyle = "rgba(20,22,46,.035)";
+    ctx.lineWidth = 12;
     ctx.stroke();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(255,255,255,.09)";
+    ctx.strokeStyle = "rgba(255,255,255,.055)";
     ctx.stroke();
   }
-  for (const sign of [-1, 1]) {
-    ctx.save();
-    ctx.translate(512, 0);
-    ctx.scale(sign, 1);
-    ctx.fillStyle = accent;
+  // Narrow curved side gussets follow the two underarm seams. Broad panels
+  // used to cross the back at low mesh resolution and looked like scraps.
+  for (const side of [256, 768]) {
     ctx.beginPath();
-    ctx.moveTo(210, 0);
-    ctx.bezierCurveTo(158, 130, 220, 338, 193, 512);
-    ctx.lineTo(305, 512);
-    ctx.lineTo(305, 0);
+    ctx.moveTo(side - 15, 0);
+    ctx.bezierCurveTo(side - 31, 180, side - 23, 360, side - 14, 512);
+    ctx.lineTo(side + 14, 512);
+    ctx.bezierCurveTo(side + 23, 360, side + 31, 180, side + 15, 0);
+    ctx.closePath();
+    ctx.fillStyle = accent;
     ctx.fill();
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 3;
     ctx.strokeStyle = print;
     ctx.stroke();
-    ctx.restore();
   }
   // Custom shield with a star on the front of the kit.
   ctx.fillStyle = print;
@@ -78,7 +91,7 @@ export function kitPrint(id: number, color: string, accent: string) {
   ctx.translate(512, 396);
   ctx.scale(0.78, 1);
   ctx.font = "1000 384px Arial, sans-serif";
-  const number = String([7, 9, 10, 4, 17, 5, 11, 8][id % 8]);
+  const number = String(kitNumber(id));
   ctx.lineWidth = 17;
   ctx.strokeStyle = border;
   ctx.strokeText(number, 0, 0, 332);
@@ -89,6 +102,8 @@ export function kitPrint(id: number, color: string, accent: string) {
   ctx.fillRect(0, 493, 1024, 19);
   ctx.fillStyle = print;
   ctx.fillRect(0, 488, 1024, 4);
+
+  ctx.restore();
 
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { places, countryGroups } from "../src/atlas.ts";
+import { places, countryGroups, teamOrder, stepTeam } from "../src/atlas.ts";
 import { teams } from "../src/cities.ts";
 import worldData from "../src/world.json" with { type: "json" };
 
@@ -68,5 +68,23 @@ test("each pin sits in its highlighted country or on its simplified coastline", 
       ),
       city + " in " + iso,
     );
+  }
+});
+
+test("one carousel wraps, visits each city and reverses rapid alternating steps", () => {
+  assert.deepEqual(teamOrder, countryGroups.flat());
+  assert.equal(new Set(teamOrder).size, teams.length);
+  let current = teamOrder[0];
+  const visited = [];
+  for (let i = 0; i < teams.length; i++) {
+    visited.push(current);
+    current = stepTeam(current, 1);
+  }
+  assert.deepEqual(visited, teamOrder);
+  assert.equal(current, teamOrder[0]);
+  assert.equal(stepTeam(current, -1), teamOrder.at(-1));
+  for (const id of teamOrder) {
+    assert.equal(stepTeam(stepTeam(id, 1), -1), id);
+    assert.equal(stepTeam(stepTeam(id, -1), 1), id);
   }
 });

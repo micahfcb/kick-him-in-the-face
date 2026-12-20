@@ -127,15 +127,15 @@ function paintMagnifier(
   const coordinates = mainlandCoordinates(iso);
   const lons = coordinates.filter((_, i) => i % 2 === 0);
   const lats = coordinates.filter((_, i) => i % 2 === 1);
-  const minLon = Math.min(...lons),
-    maxLon = Math.max(...lons);
-  const minLat = Math.min(...lats),
-    maxLat = Math.max(...lats);
+  const minLon = Math.min(...lons, lon),
+    maxLon = Math.max(...lons, lon);
+  const minLat = Math.min(...lats, lat),
+    maxLat = Math.max(...lats, lat);
   const centerX = (((minLon + maxLon) / 2 + 180) / 360) * SIZE;
   const centerY = ((90 - (minLat + maxLat) / 2) / 180) * HEIGHT;
-  const correction = Math.cos((lat * Math.PI) / 180);
+  const correction = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
   const span = Math.max((maxLon - minLon) * correction, maxLat - minLat);
-  const zoom = (320 * 0.55) / ((Math.max(span, 0.1) / 360) * SIZE);
+  const zoom = (320 * 0.66) / ((Math.max(span, 0.1) / 360) * SIZE);
   const ctx = canvas.getContext("2d")!;
   canvas.width = canvas.height = 320;
   ctx.fillStyle = "#123c55";
@@ -155,10 +155,10 @@ function paintMagnifier(
   const x = 160 + (((lon + 180) / 360) * SIZE - centerX) * zoom * correction;
   const y = 160 + (((90 - lat) / 180) * HEIGHT - centerY) * zoom;
   ctx.beginPath();
-  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.strokeStyle = "#092338";
   ctx.stroke();
 }
@@ -192,10 +192,10 @@ export function Globe({ team }: { team: number }) {
       "display:block;width:100%;height:100%;pointer-events:none";
     const magnifier = document.createElement("canvas");
     magnifier.style.cssText =
-      "display:none;position:absolute;inset:auto 6% 8% auto;width:27%;height:auto;max-width:130px;min-width:64px;aspect-ratio:1;border-radius:50%;border:2px solid #ffe8ad;box-shadow:0 3px 18px #06142188;pointer-events:none";
+      "display:block;position:absolute;inset:auto 0 0 auto;width:34%;height:auto;max-width:160px;min-width:94px;aspect-ratio:1;border-radius:14px;border:1px solid #ffe8ad;box-shadow:0 3px 18px #06142188;pointer-events:none";
     element.appendChild(magnifier);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
+    const camera = new THREE.OrthographicCamera(-1.2, 1.2, 1.2, -1.2, 0.1, 20);
     camera.position.z = 3.7;
     const globe = new THREE.Group();
     scene.add(globe);
@@ -257,8 +257,6 @@ export function Globe({ team }: { team: number }) {
     let height = 0;
     let start = 0;
     let duration = 0;
-    let fromDistance = 3.7;
-    let targetDistance = 3.7;
     let initial = true;
     let selectedTeam = -1;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -273,10 +271,6 @@ export function Globe({ team }: { team: number }) {
         : 1;
       const eased = progress * progress * (3 - 2 * progress);
       globe.quaternion.slerpQuaternions(from, target, eased);
-      // A small pull-back makes each country flight readable without losing the globe.
-      camera.position.z =
-        THREE.MathUtils.lerp(fromDistance, targetDistance, eased) +
-        Math.sin(progress * Math.PI) * 0.24;
       renderer.render(scene, camera);
       if (progress < 1) frame = requestAnimationFrame(draw);
     };
@@ -296,17 +290,7 @@ export function Globe({ team }: { team: number }) {
         surface.needsUpdate = true;
         selectedIso = place.iso;
       }
-      const bounds = mainlandCoordinates(place.iso);
-      const lats = bounds.filter((_, i) => i % 2 === 1);
-      const lons = bounds.filter((_, i) => i % 2 === 0);
-      const span = Math.max(
-        Math.max(...lats) - Math.min(...lats),
-        Math.max(...lons) - Math.min(...lons),
-      );
-      fromDistance = camera.position.z;
-      targetDistance = span < 20 && span >= 12 ? 3.35 : 3.7;
-      magnifier.style.display = span < 12 ? "block" : "none";
-      if (span < 12) paintMagnifier(magnifier, place.iso, place.lat, place.lon);
+      paintMagnifier(magnifier, place.iso, place.lat, place.lon);
       const point = globePoint(place.lat, place.lon);
       marker.position.copy(point).multiplyScalar(1.008);
       marker.quaternion.setFromUnitVectors(forward, point);
@@ -319,7 +303,7 @@ export function Globe({ team }: { team: number }) {
           "XYZ",
         ),
       );
-      duration = initial || reduced.matches ? 0 : 850;
+      duration = initial || reduced.matches ? 0 : 380;
       initial = false;
       start = performance.now();
       redraw();
@@ -334,15 +318,12 @@ export function Globe({ team }: { team: number }) {
         return;
       }
       renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      // Preserve a generous full sphere even in a narrow parent.
-      camera.fov = THREE.MathUtils.radToDeg(
-        2 *
-          Math.atan(
-            Math.tan(THREE.MathUtils.degToRad(35 / 2)) /
-              Math.min(1, camera.aspect),
-          ),
-      );
+      const aspect = width / height;
+      const extent = 1.15;
+      camera.left = -extent * Math.max(1, aspect);
+      camera.right = extent * Math.max(1, aspect);
+      camera.top = extent / Math.min(1, aspect);
+      camera.bottom = -extent / Math.min(1, aspect);
       camera.updateProjectionMatrix();
       redraw();
     };

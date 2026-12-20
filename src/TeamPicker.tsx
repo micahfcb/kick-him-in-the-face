@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Difficulty } from "./game.ts";
 import { teams } from "./cities.ts";
-import { places, countryGroups } from "./atlas.ts";
+import { places, teamOrder, stepTeam } from "./atlas.ts";
+import { Jersey } from "./Jersey.tsx";
 import { Globe } from "./Globe.tsx";
 import { inverseTurn, presentationTurn } from "./orientation.ts";
 import "./atlas.css";
@@ -42,45 +43,6 @@ function Chevron({ direction = 1 }: { direction?: number }) {
     </svg>
   );
 }
-function Jersey({ team }: { team: number }) {
-  const t = teams[team];
-  return (
-    <svg className="atlas-jersey" viewBox="0 0 180 180" aria-hidden="true">
-      <defs>
-        <linearGradient id="kit-light" x1="0" x2="1" y1="0" y2="1">
-          <stop stopColor="white" stopOpacity=".2" />
-          <stop offset=".5" stopColor="white" stopOpacity="0" />
-          <stop offset="1" stopColor="black" stopOpacity=".22" />
-        </linearGradient>
-      </defs>
-      <path
-        d="m54 22-39 26 17 36 26-12v83q32 11 64 0V72l26 12 17-36-39-26-22 8H76Z"
-        fill={t.color}
-        stroke={t.accent}
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m54 22 14 12M126 22l-14 12M24 65l14 6M142 71l14-6"
-        stroke={t.accent}
-        strokeWidth="8"
-      />
-      <path
-        d="M75 27q15 24 30 0"
-        fill="#07192b"
-        stroke={t.accent}
-        strokeWidth="5"
-      />
-      <path
-        d="m54 22-39 26 17 36 26-12v83q32 11 64 0V72l26 12 17-36-39-26-22 8H76Z"
-        fill="url(#kit-light)"
-      />
-      <path d="M64 144h52" stroke={t.accent} strokeWidth="3" opacity=".6" />
-      <path d="M70 77h42v10l-25 42H72l26-40H70Z" fill={t.accent} />
-      <path d="m108 51 10 3v9l-5 5-5-5z" fill={t.accent} />
-    </svg>
-  );
-}
 export function TeamPicker({
   team,
   difficulty,
@@ -101,23 +63,70 @@ export function TeamPicker({
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const remembered = useRef(new Map<number, number>());
-  const drag = useRef<{ x: number; y: number; id: number } | null>(null);
-  const groupIndex = Math.max(
-    0,
-    countryGroups.findIndex((group) => group.includes(team)),
-  );
-  const group = countryGroups[groupIndex];
+  const selected = useRef(team);
+  selected.current = team;
+  const drag = useRef<{
+    x: number;
+    y: number;
+    id: number;
+    axis: "x" | "y" | null;
+  } | null>(null);
   const place = places[team];
-  const cityIndex = group.indexOf(team);
-  remembered.current.set(groupIndex, team);
-  const chooseCountry = (step: number) => {
-    const next =
-      (groupIndex + step + countryGroups.length) % countryGroups.length;
-    onTeam(remembered.current.get(next) ?? countryGroups[next][0]);
+  const choose = (index: number) => {
+    selected.current = index;
+    onTeam(index);
   };
-  const chooseCity = (step: number) =>
-    onTeam(group[(cityIndex + step + group.length) % group.length]);
+  const advance = (step: number) => choose(stepTeam(selected.current, step));
+  const gestures = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (
+        (e.target as Element).closest("button, select, input") ||
+        !e.isPrimary ||
+        e.button !== 0
+      )
+        return;
+      drag.current = {
+        x: e.clientX,
+        y: e.clientY,
+        id: e.pointerId,
+        axis: null,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const start = drag.current;
+      if (!start || start.id !== e.pointerId || start.axis) return;
+      const delta = inverseTurn(
+        e.clientX - start.x,
+        e.clientY - start.y,
+        presentationTurn(),
+      );
+      if (Math.hypot(delta.x, delta.y) > 12)
+        start.axis = Math.abs(delta.x) > Math.abs(delta.y) * 1.2 ? "x" : "y";
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+      const start = drag.current;
+      drag.current = null;
+      if (!start || start.id !== e.pointerId) return;
+      const delta = inverseTurn(
+        e.clientX - start.x,
+        e.clientY - start.y,
+        presentationTurn(),
+      );
+      if (
+        start.axis !== "y" &&
+        Math.abs(delta.x) >= 45 &&
+        Math.abs(delta.x) > Math.abs(delta.y) * 1.3
+      )
+        advance(delta.x < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+    },
+    onLostPointerCapture: () => {
+      drag.current = null;
+    },
+  };
   useEffect(() => {
     if (searching) dialog.current?.showModal();
     else dialog.current?.close();
@@ -134,10 +143,10 @@ export function TeamPicker({
       )
         return;
       let action: (() => void) | undefined;
-      if (event.key === "ArrowLeft") action = () => chooseCountry(-1);
-      if (event.key === "ArrowRight") action = () => chooseCountry(1);
-      if (event.key === "ArrowUp") action = () => chooseCity(-1);
-      if (event.key === "ArrowDown") action = () => chooseCity(1);
+      if (event.key === "ArrowLeft") action = () => advance(-1);
+      if (event.key === "ArrowRight") action = () => advance(1);
+      if (event.key === "Home") action = () => choose(teamOrder[0]);
+      if (event.key === "End") action = () => choose(teamOrder.at(-1)!);
       if (event.key === "/") action = () => setSearching(true);
       if (action) {
         event.preventDefault();
@@ -205,118 +214,81 @@ export function TeamPicker({
           <span>Find a city</span>
         </button>
       </header>
-      <div className="atlas-layout">
+      <div
+        className="atlas-layout"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Home teams"
+      >
         <section
           className="atlas-world"
-          aria-label="Explore countries"
-          onPointerDown={(e) => {
-            if ((e.target as Element).closest("button") || !e.isPrimary) return;
-            drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerUp={(e) => {
-            const start = drag.current;
-            drag.current = null;
-            if (!start || start.id !== e.pointerId) return;
-            const delta = inverseTurn(
-              e.clientX - start.x,
-              e.clientY - start.y,
-              presentationTurn(),
-            );
-            if (
-              Math.abs(delta.x) > 45 &&
-              Math.abs(delta.x) > Math.abs(delta.y) * 1.3
-            )
-              chooseCountry(delta.x < 0 ? 1 : -1);
-          }}
-          onPointerCancel={() => {
-            drag.current = null;
-          }}
+          aria-label="Team location"
+          {...gestures}
         >
           <div className="atlas-globe">
             <Globe team={team} />
           </div>
-          <div className="atlas-country-nav">
-            <button
-              className="atlas-icon"
-              aria-label="Previous country"
-              onClick={() => chooseCountry(-1)}
-            >
-              <Chevron direction={-1} />
-            </button>
-            <div aria-live="polite">
-              <h2>{place.country}</h2>
-              <span>
-                {place.region}
-                <i> · Swipe to explore</i>
-              </span>
-            </div>
-            <button
-              className="atlas-icon"
-              aria-label="Next country"
-              onClick={() => chooseCountry(1)}
-            >
-              <Chevron />
-            </button>
-          </div>
+          <p className="atlas-region">
+            {place.region} <span aria-hidden="true"> · Swipe to choose</span>
+          </p>
         </section>
         <section className="atlas-team" aria-label="Your home team">
-          <div className="atlas-identity">
+          <div className="atlas-identity" {...gestures}>
             <Jersey team={team} />
-            <div className="atlas-city" aria-live="polite">
-              <span className="atlas-flag" aria-hidden="true">
-                {teams[team].flag}
-              </span>
-              <h2>{place.city}</h2>
-              <p>Your home team</p>
-            </div>
           </div>
-          <div
-            className="atlas-cities"
-            role="group"
-            aria-label="Choose city in this country"
-          >
+          <div className="atlas-cities">
             <button
               className="atlas-icon"
-              aria-label="Previous city"
-              disabled={group.length === 1}
-              onClick={() => chooseCity(-1)}
+              aria-label="Previous team"
+              onClick={() => advance(-1)}
             >
               <Chevron direction={-1} />
             </button>
-            <span>
-              {group.length > 1
-                ? `City ${cityIndex + 1} of ${group.length}`
-                : "One home city"}
-            </span>
+            <div className="atlas-city" aria-live="polite" aria-atomic="true">
+              <h2
+                className={
+                  place.city.length > 11 ? "atlas-long-city" : undefined
+                }
+              >
+                {place.city}
+              </h2>
+              <p>
+                <span aria-hidden="true">{teams[team].flag}</span>{" "}
+                {place.country}
+              </p>
+              <span className="atlas-position">
+                Team {teamOrder.indexOf(team) + 1} of {teamOrder.length}
+              </span>
+            </div>
             <button
               className="atlas-icon"
-              aria-label="Next city"
-              disabled={group.length === 1}
-              onClick={() => chooseCity(1)}
+              aria-label="Next team"
+              onClick={() => advance(1)}
             >
               <Chevron />
             </button>
           </div>
-          {steering}
-          <button
-            id="kickoff"
-            className="btn-primary atlas-kickoff"
-            onClick={onPlay}
-          >
-            Let’s play{" "}
-            <svg
-              aria-hidden="true"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="m7 4 13 8-13 8Z" />
-            </svg>
-          </button>
         </section>
       </div>
+      <footer className="atlas-controls">
+        {steering}
+        <button
+          id="kickoff"
+          className="btn-primary atlas-kickoff"
+          onClick={onPlay}
+        >
+          Let’s play{" "}
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+          >
+            <path d="m7 4 13 8-13 8Z" />
+          </svg>
+        </button>
+      </footer>
       <dialog
         className="atlas-search-dialog"
         ref={dialog}
@@ -353,7 +325,7 @@ export function TeamPicker({
               data-team={i}
               aria-pressed={team === i}
               onClick={() => {
-                onTeam(i);
+                choose(i);
                 setSearching(false);
               }}
             >

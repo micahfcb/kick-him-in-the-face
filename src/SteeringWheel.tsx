@@ -37,7 +37,7 @@ export function SteeringWheel({
       role="group"
       aria-label="Steering wheel. Hold to run straight. Rotate to turn. Turn upside down to reverse. Release to stop."
       onPointerDown={(event) => {
-        if (pointer.current !== null) return;
+        if (event.button !== 0 || pointer.current !== null) return;
         event.preventDefault();
         pointer.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);

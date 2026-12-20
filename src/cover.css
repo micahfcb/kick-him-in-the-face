@@ -1,0 +1,166 @@
+/* The launch photograph is a staged still from the match renderer. */
+.cover.cover {
+  background: #071b2e;
+}
+.cover.cover .cover-art {
+  width: 100%;
+  height: 100%;
+  left: 0;
+  object-fit: cover;
+  object-position: 70% 70%;
+}
+.cover.cover .cover-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #061a2ef5 0%,
+      #061a2ed9 25%,
+      #061a2e75 44%,
+      #061a2e00 65%
+    ),
+    linear-gradient(0deg, #061a2e60, transparent 30%);
+}
+.cover.cover .wordmark {
+  top: 10%;
+  left: max(5.5%, var(--game-safe-left));
+  font-family: "Black Ops One", Impact, sans-serif;
+  font-size: clamp(46px, calc(7 * var(--game-vw)), 116px);
+  line-height: 0.88;
+  letter-spacing: -0.025em;
+  filter: none;
+  font-style: normal;
+  font-weight: 400;
+  transform: scaleX(0.88);
+  transform-origin: top left;
+}
+.cover.cover .wordmark span {
+  letter-spacing: -0.025em;
+  text-shadow: none;
+}
+.cover.cover .wordmark .wordmark-link {
+  color: #c4d6df;
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  margin: 0.6em 0 0.38em 0.15em;
+}
+.cover.cover .wordmark span:last-child {
+  color: #ffdb45;
+  font-size: 1.5em;
+}
+.cover.cover .cover-bottom {
+  left: max(5.5%, var(--game-safe-left));
+  bottom: 5%;
+  width: min(33%, 350px);
+  gap: 14px;
+  padding-bottom: 0;
+}
+.cover.cover .play-button {
+  min-height: 72px;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #ac7916;
+  border: 1px solid #ffe992;
+  font-size: 36px;
+  letter-spacing: 0.08em;
+}
+.cover.cover .cover-tools {
+  gap: 12px;
+  justify-content: space-between;
+}
+.cover.cover .cover-tools .icon-button {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 50%;
+  background: #081f36b3;
+  border: 1px solid #a1bcc44d;
+}
+.cover.cover .cover-tools svg {
+  width: 25px;
+  height: 25px;
+}
+.cover.cover .best {
+  font-size: 12px;
+  letter-spacing: 0.025em;
+  color: #d3e0e7;
+}
+.cover.cover .rotate-tip {
+  display: none;
+}
+.cover.cover .keyboard-intro {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.015em;
+  opacity: 0.68;
+}
+html[data-input="keyboard"] .cover.cover button:focus {
+  outline: 3px solid white;
+  outline-offset: 5px;
+}
+@container game (max-height:460px) {
+  .cover.cover .wordmark {
+    top: 8%;
+    font-size: calc(7 * var(--game-vw));
+  }
+  .cover.cover .cover-bottom {
+    bottom: 5%;
+    gap: 10px;
+  }
+  .cover.cover .play-button {
+    min-height: 64px;
+    font-size: 32px;
+  }
+  .cover.cover .keyboard-intro {
+    display: none;
+  }
+}
+@container game (max-height:350px) {
+  .cover.cover .wordmark {
+    top: 7%;
+    font-size: calc(6.1 * var(--game-vw));
+  }
+  .cover.cover .cover-bottom {
+    bottom: 5%;
+    gap: 10px;
+    width: 34%;
+  }
+  .cover.cover .cover-tools {
+    gap: 8px;
+  }
+  .cover.cover .best {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+@container game (orientation:portrait) {
+  .cover.cover .cover-art {
+    object-position: 72% center;
+  }
+  .cover.cover .wordmark {
+    top: 8%;
+    font-size: calc(11 * var(--game-vw));
+  }
+  .cover.cover .cover-bottom {
+    width: 42%;
+    bottom: 5%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover.cover *,
+  .cover.cover *::before {
+    transition: none;
+    animation: none;
+  }
+}
+
+@container game (min-aspect-ratio: 12 / 5) {
+  .cover.cover .cover-art {
+    object-fit: contain;
+    object-position: right center;
+    width: auto;
+    max-width: 100%;
+    left: auto;
+    right: 0;
+    mask-image: linear-gradient(90deg, transparent, #000 28%);
+  }
+}
