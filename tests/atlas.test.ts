@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { places, countryGroups } from "../src/atlas.ts";
+import { teams } from "../src/cities.ts";
+import worldData from "../src/world.json" with { type: "json" };
+
+const world: Record<string, number[][][]> = worldData;
+test("country browsing reaches every saved team exactly once", () => {
+  assert.equal(places.length, teams.length);
+  assert.equal(countryGroups.length, new Set(teams.map((t) => t.country)).size);
+  assert.deepEqual(
+    countryGroups.flat().sort((a, b) => a - b),
+    teams.map((_, i) => i),
+  );
+  assert.equal(places[countryGroups[0][0]].city, "Houston");
+  for (const indexes of countryGroups) {
+    const first = places[indexes[0]];
+    assert.ok(first.region && first.country);
+    for (const index of indexes) {
+      assert.equal(places[index].iso, first.iso);
+      assert.equal(places[index].country, first.country);
+    }
+  }
+});
+
+test("all coastlines and country borders are closed paths", () => {
+  for (const [key, polygons] of Object.entries(world)) {
+    for (const polygon of polygons)
+      for (const ring of polygon) {
+        assert.ok(ring.length >= 8 && ring.length % 2 === 0, key);
+        assert.deepEqual(ring.slice(-2), ring.slice(0, 2), key);
+        assert.ok(
+          ring.every((n, i) => Math.abs(n) <= (i % 2 ? 90 : 180)),
+          key,
+        );
+      }
+  }
+});
+
+function inside(ring: number[], x: number, y: number) {
+  let hit = false;
+  for (let i = 2; i < ring.length; i += 2) {
+    const ax = ring[i - 2],
+      ay = ring[i - 1],
+      bx = ring[i],
+      by = ring[i + 1];
+    if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay))
+      hit = !hit;
+  }
+  return hit;
+}
+
+test("each pin sits in its highlighted country or on its simplified coastline", () => {
+  for (const { iso, lon, lat, city } of places) {
+    const land = world[iso];
+    assert.ok(land?.length, iso);
+    // Coastal cities can lie just offshore after reducing map detail.
+    const offsets = [0, -0.08, 0.08];
+    assert.ok(
+      offsets.some((dx) =>
+        offsets.some((dy) =>
+          land.some(
+            ([shell, ...holes]) =>
+              inside(shell, lon + dx, lat + dy) &&
+              !holes.some((hole) => inside(hole, lon + dx, lat + dy)),
+          ),
+        ),
+      ),
+      city + " in " + iso,
+    );
+  }
+});

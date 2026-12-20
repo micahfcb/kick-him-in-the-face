@@ -1421,8 +1421,6 @@ dialog .btn-primary {
 .kick-wrap .control-label {
   text-align: center;
 }
-@container game (orientation: landscape) {
-}
 @container game (max-width: 360px) {
   .movement {
     width: 108px;
@@ -1725,145 +1723,11 @@ dialog .sheet-heading {
 }
 
 /* City selection is a scrollable, keyboard-friendly kit gallery. */
-.team-screen {
-  background: radial-gradient(ellipse at top left, #a7e9ff, #e9f7ff 60%);
-  padding: max(18px, var(--game-safe-top)) max(20px, var(--game-safe-right))
-    max(18px, var(--game-safe-bottom)) max(20px, var(--game-safe-left));
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.team-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-shrink: 0;
-}
-.team-heading h1 {
-  font-family: "Black Ops One", sans-serif;
-  font-size: 32px;
-  line-height: 1.1;
-  margin: 3px 0 5px;
-}
-.team-heading p {
-  font-size: 14px;
-}
-.team-layout {
-  display: grid;
-  grid-template-columns: minmax(220px, 28%) 1fr;
-  gap: 24px;
-  min-height: 0;
-  flex: 1;
-}
-.team-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 10px;
-  background: #fff;
-  border: 3px solid var(--ink);
-  border-radius: 24px;
-  padding: 20px;
-  box-shadow: 0 6px 0 #8ec9ec;
-  overflow: auto;
-}
 .shirt {
   width: 96px;
   height: 96px;
   flex-shrink: 0;
   filter: drop-shadow(0 4px 0 #09244c22);
-}
-.team-preview > .shirt {
-  width: clamp(90px, calc(16 * var(--game-vh)), 170px);
-  height: clamp(90px, calc(16 * var(--game-vh)), 170px);
-}
-.team-preview h2 {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-.team-preview .btn-primary {
-  width: 100%;
-  font-size: 20px;
-  margin-top: 8px;
-  flex-shrink: 0;
-}
-.team-options {
-  overflow: auto;
-  padding: 0 8px 12px 2px;
-  scroll-padding: 10px;
-}
-.team-search-label {
-  display: block;
-  font-size: 14px;
-  margin: 0 0 4px;
-}
-#team-search {
-  width: 100%;
-  font: inherit;
-  min-height: 64px;
-  border: 3px solid var(--ink);
-  border-radius: 16px;
-  padding: 12px 18px;
-  background: white;
-  color: var(--ink);
-}
-#team-search:focus-visible {
-  outline: 4px solid var(--blue);
-  outline-offset: 2px;
-}
-.team-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
-  gap: 10px;
-}
-.team-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 152px;
-  padding: 10px 7px;
-  border: 3px solid #93b9d4;
-  border-radius: 18px;
-  background: #fff;
-  line-height: 1.2;
-  gap: 4px;
-}
-.team-card .shirt {
-  width: 74px;
-  height: 74px;
-}
-.team-card b {
-  font-size: 16px;
-}
-.team-card small {
-  font-size: 14px;
-}
-.team-card[aria-pressed="true"] {
-  background: #fff5b3;
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 3px var(--gold);
-}
-.team-check {
-  position: absolute;
-  right: 7px;
-  top: 7px;
-  background: var(--gold);
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  line-height: 24px;
-}
-.team-card:focus-visible {
-  outline-color: var(--blue);
-  outline-offset: 0;
-}
-.no-teams {
-  padding: 30px 0;
 }
 .power-icon {
   width: 58px;
@@ -1990,44 +1854,6 @@ dialog .sheet-heading {
   }
 }
 @container game (orientation: portrait) {
-  .team-screen {
-    overflow: auto;
-  }
-  .team-layout {
-    display: flex;
-    flex-direction: column;
-    min-height: auto;
-    gap: 16px;
-  }
-  .team-preview {
-    overflow: visible;
-    display: grid;
-    grid-template-columns: 82px 1fr;
-    padding: 12px;
-    gap: 4px 12px;
-    text-align: left;
-    align-items: center;
-    justify-items: start;
-    flex-shrink: 0;
-  }
-  .team-preview > .shirt {
-    width: 82px;
-    height: 82px;
-    grid-row: 1/4;
-  }
-  .team-preview h2 {
-    font-size: 20px;
-  }
-  .team-preview .btn-primary {
-    grid-column: 1/-1;
-    margin-top: 8px;
-  }
-  .team-options {
-    overflow: visible;
-  }
-  .team-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .watch-panel {
     flex-wrap: wrap;
     justify-content: center;
@@ -2049,92 +1875,12 @@ dialog .sheet-heading {
   }
 }
 @container game (orientation: landscape) and (max-height: 500px) {
-  .team-screen {
-    padding: 12px 20px;
-    gap: 10px;
-  }
-  .team-heading h1 {
-    font-size: 20px;
-  }
-  .team-heading p {
-    font-size: 12px;
-  }
-  .team-preview {
-    padding: 12px;
-    gap: 5px;
-  }
-  .team-preview h2 {
-    font-size: 20px;
-  }
-  .team-preview > .shirt {
-    width: 80px;
-    height: 80px;
-  }
-  .team-preview .btn-primary {
-    font-size: 16px;
-  }
-  .team-preview {
-    justify-content: flex-start;
-  }
   .power-list button {
     min-height: 124px;
   }
 }
-@container game (orientation: landscape) and (max-height: 360px) {
-  .team-preview > .shirt {
-    width: 56px;
-    height: 56px;
-  }
-  .team-preview {
-    gap: 2px;
-    padding: 10px;
-  }
-  .team-preview h2 {
-    font-size: 20px;
-  }
-  .team-preview p {
-    font-size: 14px;
-  }
-  .team-preview .btn-primary {
-    margin-top: 4px;
-  }
-}
-@container game (orientation: portrait) {
-  .team-screen {
-    overflow: hidden;
-  }
-  .team-layout {
-    min-height: 0;
-    flex: 1;
-  }
-  .team-options {
-    overflow: auto;
-    min-height: 0;
-    flex: 1;
-  }
-}
-.team-grid {
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  margin-top: 12px;
-}
 .kick-button:not(.is-chasing) {
   background: var(--gold);
-}
-@container game (max-width: 640px) and (orientation: landscape) {
-  .team-layout {
-    gap: 16px;
-    grid-template-columns: minmax(190px, 38%) 1fr;
-  }
-  .team-card {
-    min-height: 132px;
-  }
-  .team-card .shirt {
-    width: 62px;
-    height: 62px;
-  }
-  .team-card b {
-    font-size: 14px;
-  }
 }
 
 .next-country {
@@ -2151,18 +1897,6 @@ dialog .sheet-heading {
 .standings li > span,
 .standings strong {
   flex-shrink: 0;
-}
-@container game (orientation: portrait) and (max-width: 430px) {
-  .team-heading h1 {
-    font-size: 20px;
-  }
-  .team-preview {
-    grid-template-columns: 64px 1fr;
-  }
-  .team-preview > .shirt {
-    width: 64px;
-    height: 64px;
-  }
 }
 
 .result-cause {
@@ -2208,23 +1942,9 @@ dialog .sheet-heading {
   margin-top: 5px;
   text-align: center;
 }
-.steer-options button:focus-visible,
-.all-cities:focus-visible {
+.steer-options button:focus-visible {
   outline-color: var(--blue);
   outline-offset: 1px;
-}
-.all-cities {
-  display: block;
-  width: 100%;
-  min-height: 64px;
-  margin-top: 12px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: var(--pale);
-  font-size: 16px;
-}
-.team-preview .steer-settings {
-  grid-column: 1/-1;
 }
 .hud .game-message strong.safe-message {
   background: #9af1ef;
@@ -2255,90 +1975,8 @@ dialog .sheet-heading {
   margin-top: 12px;
 }
 @container game (orientation: landscape) and (max-height: 500px) {
-  .team-preview {
-    display: grid;
-    grid-template-columns: 56px 1fr;
-    gap: 2px 8px;
-    padding: 8px;
-    align-content: center;
-    justify-items: center;
-    overflow-y: auto;
-  }
-  .team-preview > .shirt {
-    grid-column: 1;
-    grid-row: 1/3;
-    width: 56px;
-    height: 56px;
-  }
-  .team-preview > h2,
-  .team-preview > p {
-    grid-column: 2;
-    line-height: 1.1;
-  }
-  .team-preview > p {
-    font-size: 14px;
-  }
-  .team-preview .btn-primary {
-    grid-column: 1/-1;
-    margin-top: 4px;
-  }
-  .team-preview .steer-settings {
-    margin-top: 4px;
-  }
-  .team-preview .steer-hint {
-    font-size: 12px;
-    margin-top: 2px;
-  }
   .power-list button {
     min-height: 96px;
-  }
-}
-@container game (orientation: portrait) {
-  .team-preview .steer-settings {
-    grid-row: 4;
-  }
-  .team-preview .btn-primary {
-    grid-row: 5;
-  }
-}
-.team-find {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-.team-find #team-search {
-  flex: 1;
-  width: 0;
-  min-width: 0;
-}
-.team-find .all-cities {
-  flex: 0 0 110px;
-  width: 110px;
-  margin: 0;
-  font-size: 14px;
-}
-.team-grid-short {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@container game (max-width: 640px) {
-  .team-grid-short {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .team-find {
-    gap: 6px;
-  }
-  .team-find .all-cities {
-    flex-basis: 92px;
-    width: 92px;
-  }
-  .team-find #team-search {
-    padding-left: 10px;
-    font-size: 14px;
-  }
-}
-@container game (orientation: landscape) and (max-height: 360px) {
-  .team-preview .tilt-ready-hint {
-    display: none;
   }
 }
 .power-list button {
@@ -2678,9 +2316,6 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
   .steer-hint {
     max-width: 180px;
   }
-  .team-preview .btn-primary {
-    min-height: 64px;
-  }
 }
 
 .cover .cover-tools .icon-button {
@@ -2766,17 +2401,8 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
   min-height: 64px;
 }
 @container game (max-width: 640px) and (orientation: landscape) {
-  .team-layout {
-    grid-template-columns: minmax(230px, 44%) 1fr;
-  }
-  .team-layout:has(#steer-center) {
-    grid-template-columns: minmax(300px, 56%) 1fr;
-  }
   .steer-options {
     gap: 4px;
-  }
-  .team-layout:has(#steer-center) .steer-options button {
-    font-size: 12px;
   }
 }
 
@@ -2794,7 +2420,6 @@ dialog:has(.compact-powers) .sheet-heading .icon-button {
 }
 h1,
 h2,
-.team-heading h1,
 .city strong,
 .kick-button > b,
 .power-button > span,
@@ -2838,46 +2463,7 @@ button:active {
   border-radius: 10px;
   box-shadow: none;
 }
-.team-screen {
-  background: linear-gradient(135deg, #0b2134, #183a50);
-  color: #f4f7f9;
-}
-.team-heading p,
-.team-search-label {
-  color: #b5cad6;
-}
-.team-preview {
-  background: #18354a;
-  border: 1px solid #ffffff30;
-  border-radius: 12px;
-  box-shadow: none;
-}
-.team-card {
-  background: #204257;
-  color: #f7fafb;
-  border: 1px solid #ffffff28;
-  border-radius: 10px;
-}
-.team-card small {
-  color: #b8ceda;
-}
-.team-card[aria-pressed="true"] {
-  background: #344b4c;
-  border-color: #f5c94a;
-  box-shadow: inset 0 0 0 1px #f5c94a;
-}
-.team-check {
-  color: #132538;
-}
-#team-search {
-  border: 1px solid #ffffff45;
-  border-radius: 9px;
-  background: #f5f8fa;
-  color: #10253a;
-  font-size: 16px;
-}
-.steer-options button,
-.all-cities {
+.steer-options button {
   color: #edf5f8;
   background: #25495d;
   border: 1px solid #ffffff38;
@@ -3029,12 +2615,9 @@ dialog .sheet-heading {
 /* Broadcast layout: common edges, foregrounds and spacing across match surfaces. */
 button:focus-visible,
 .joystick:focus-visible,
-#team-search:focus-visible,
 dialog button:focus-visible,
 .result-panel button:focus-visible,
-.team-card:focus-visible,
-.steer-options button:focus-visible,
-.all-cities:focus-visible {
+.steer-options button:focus-visible {
   outline: 2px solid #f5c94a;
   outline-offset: -4px;
 }

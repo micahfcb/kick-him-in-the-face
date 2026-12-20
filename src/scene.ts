@@ -294,7 +294,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     carWarnings: T.Group[] = [],
     gifts: T.Group[] = [],
     traps: T.Group[] = [];
-  const giftTemplates: T.Group[] = [];
+  let giftTemplate: T.Group | undefined;
   const pickupSlots = new Map<Game["pickups"][number], T.Group>();
   const rollAxis = new T.Vector3();
   const ballVisuals: {
@@ -1206,7 +1206,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         pickupSlots.delete(item);
         (item.kind === "gift" ? gifts : traps).push(visual);
       }
-      game.pickups.forEach((p, i) => {
+      game.pickups.forEach((p) => {
         const distance = Math.hypot(p.x - hero.x, p.z - hero.z);
         let g = pickupSlots.get(p);
         if (distance > 52) {
@@ -1218,13 +1218,13 @@ export function createScene(canvas: HTMLCanvasElement) {
           g = spare ?? new T.Group();
           pickupSlots.set(p, g);
           g.userData.dropKey = null;
-          g.rotation.y = p.kind === "gift" ? i * 1.3 : 0;
+          g.rotation.y = p.kind === "gift" ? Math.atan2(p.x, p.z) : 0;
           if (!spare) {
             scene.add(g);
             if (p.kind === "gift") {
-              const variant = i % 3;
-              const template = (giftTemplates[variant] ??= makeGift(variant));
-              g.add(template.clone());
+              // Every +2 energy pickup uses the same gold wrapping.
+              giftTemplate ??= makeGift();
+              g.add(giftTemplate.clone());
             } else {
               box(g, "#ef5043", 0, 0.17, 0, 1, 0.27, 1);
               box(g, ink, 0, 0.33, 0, 0.6, 0.08, 0.6);
@@ -1279,7 +1279,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           const glint = g.getObjectByName("giftGlint") as T.Mesh;
           if (glint)
             glint.scale.setScalar(
-              reduce ? 0.7 : 0.65 + Math.sin(elapsed * 2 + i) * 0.3,
+              reduce ? 0.7 : 0.65 + Math.sin(elapsed * 2 + g.rotation.y) * 0.3,
             );
         }
       });

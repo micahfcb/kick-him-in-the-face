@@ -3,17 +3,17 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 /** A wrapped parcel with satin ribbon, two bow loops and soft contact shadow. */
-export function makeGift(index: number) {
+export function makeGift() {
   const group = new T.Group();
   const paper = new T.MeshStandardMaterial({
-    color: ["#bd4141", "#146b77", "#daa44b"][index % 3],
-    roughness: 0.4,
-    metalness: 0.12,
+    color: "#e89b28",
+    roughness: 0.83,
+    metalness: 0,
   });
   const ribbon = new T.MeshStandardMaterial({
-    color: index % 3 === 2 ? "#f4e6c3" : "#efd596",
-    roughness: 0.25,
-    metalness: 0.48,
+    color: "#fff5da",
+    roughness: 0.52,
+    metalness: 0.08,
   });
   const add = (
     geo: T.BufferGeometry,

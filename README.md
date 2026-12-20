@@ -6,11 +6,13 @@ A three-city football survival cup for phones and tablets. One player, seven bot
 
 Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
 
+Swipe the globe or use its arrows to explore 33 football countries. Gold marks the country and a dot marks your city. Use the arrows below your jersey to change cities within a country. **Find a city** lets you search by city or country. On a keyboard, use left and right for countries and up and down for cities.
+
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
 Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it with your thumb to steer, and turn the yellow marker to the bottom to back up. Let go to stop.
 
-Each knockout earns one point and one energy. Hit a car, truck or van with a kick to destroy it for the same reward. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
+Every gold present gives you two energy. Each knockout earns one point and one energy. Hit a car, truck or van with a kick to destroy it for the same reward. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
 
 The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
@@ -36,11 +38,18 @@ npm run icons
 
 Built with React, TypeScript, Vite, and Three.js. The original cover and the Black Ops One and Nunito fonts are bundled locally. Font licenses are included. See `DESIGN.md` for the rules and module contract.
 
+## Geography
+
+The game bundles simplified [Natural Earth map units](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_map_units.geojson) and city coordinates from [Natural Earth populated places](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_populated_places_simple.geojson). Both datasets are [public domain](https://www.naturalearthdata.com/about/terms-of-use/). The map uses approximate borders and coastlines. England and Scotland have separate teams and highlights.
+
 ## Project files
 
 | File                                    | Purpose                                                          |
 | --------------------------------------- | ---------------------------------------------------------------- |
 | `src/App.tsx`                           | Screens, input, fixed-step game loop, dialogs, local preferences |
+| `src/TeamPicker.tsx`, `src/atlas.css`    | Country swipes, city selection, team search and kit preview       |
+| `src/Globe.tsx`, `src/world.json`         | Rotating globe and simplified country outlines                   |
+| `src/atlas.ts`                          | Team city coordinates, country groups and regions                |
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
 | `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |

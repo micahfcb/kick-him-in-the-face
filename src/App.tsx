@@ -20,6 +20,7 @@ import { cities, teams } from "./cities.ts";
 import { MiniMap } from "./MiniMap.tsx";
 import { SteeringWheel } from "./SteeringWheel.tsx";
 import { PowerIcon } from "./PowerIcon.tsx";
+import { TeamPicker } from "./TeamPicker.tsx";
 import { setMuted, sound, unlockAudio } from "./audio.ts";
 
 type ControlMode = SteerMode | "wheel";
@@ -199,7 +200,6 @@ function Modal({
 
 export function App() {
   const [saved, setSaved] = useState(() => store.load());
-  const [allTeams, setAllTeams] = useState(false);
   const [steerMode, setSteerMode] = useState<ControlMode>("touch");
   const [steerMessage, setSteerMessage] = useState("");
   const steering = useRef<ReturnType<typeof createSteering> | null>(null);
@@ -214,7 +214,6 @@ export function App() {
     });
     return () => steering.current?.dispose();
   }, []);
-  const [teamSearch, setTeamSearch] = useState("");
   const [fastWatch, setFastWatch] = useState(false);
   const fastWatchRef = useRef(false);
   fastWatchRef.current = fastWatch;
@@ -735,100 +734,13 @@ export function App() {
           </div>
         </main>
       ) : screen === "team" ? (
-        <main className="team-screen screen" aria-label="Choose your city">
-          <header className="team-heading">
-            <div>
-              <span className="eyebrow">THREE CITY CUP</span>
-              <h1>Choose your city</h1>
-            </div>
-            <button
-              className="icon-button"
-              aria-label="Back to title"
-              onClick={() => setScreen("cover")}
-            >
-              <Icon name="close" />
-            </button>
-          </header>
-          <div className="team-layout">
-            <aside className="team-preview">
-              <Shirt team={saved.team} />
-              <h2>
-                {teams[saved.team].flag} {teams[saved.team].name}
-              </h2>
-              <p>{teams[saved.team].country}</p>
-              {steerControls}
-              <button
-                id="kickoff"
-                className="btn-primary"
-                onClick={() => start()}
-              >
-                LET’S PLAY <Icon name="play" />
-              </button>
-            </aside>
-            <section className="team-options" aria-label="City teams">
-              <label className="team-search-label" htmlFor="team-search">
-                City or country
-              </label>
-              <div className="team-find">
-                {" "}
-                <input
-                  id="team-search"
-                  type="search"
-                  value={teamSearch}
-                  onChange={(e) => setTeamSearch(e.target.value)}
-                  placeholder="Search cities…"
-                />
-                <button
-                  className="all-cities"
-                  aria-expanded={allTeams}
-                  onClick={() => setAllTeams(!allTeams)}
-                >
-                  {allTeams ? "Show fewer" : "Show all"} {allTeams ? "−" : "+"}
-                </button>
-              </div>
-              <div
-                className={`team-grid ${!allTeams && !teamSearch ? "team-grid-short" : ""}`}
-              >
-                {teams
-                  .map((t, i) => ({ t, i }))
-                  .filter(
-                    ({ i }) =>
-                      allTeams || teamSearch || i < 6 || i === saved.team,
-                  )
-                  .filter(({ t }) =>
-                    `${t.name} ${t.country}`
-                      .toLowerCase()
-                      .includes(teamSearch.toLowerCase()),
-                  )
-                  .map(({ t, i }) => (
-                    <button
-                      key={t.code}
-                      data-team={i}
-                      className="team-card"
-                      aria-pressed={saved.team === i}
-                      onClick={() => setSaved({ ...saved, team: i })}
-                    >
-                      <Shirt team={i} />
-                      <b>
-                        {t.flag} {t.name}
-                      </b>
-                      <small>{t.country}</small>
-                      {saved.team === i && (
-                        <span className="team-check">✓</span>
-                      )}
-                    </button>
-                  ))}
-              </div>
-              {!teams.some((t) =>
-                `${t.name} ${t.country}`
-                  .toLowerCase()
-                  .includes(teamSearch.toLowerCase()),
-              ) && (
-                <p className="no-teams">No city found. Try a country name.</p>
-              )}
-            </section>
-          </div>
-        </main>
+        <TeamPicker
+          team={saved.team}
+          onTeam={(team) => setSaved({ ...saved, team })}
+          onBack={() => setScreen("cover")}
+          onPlay={() => start()}
+          steering={steerControls}
+        />
       ) : (
         <main
           style={{ "--team-color": me.color } as React.CSSProperties}
