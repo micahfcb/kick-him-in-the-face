@@ -10,15 +10,19 @@ import {
   powers,
   powerBlock,
   inGoal,
+  goalAt,
+  LASER_RADIUS,
 } from "./game.ts";
 import { createSteering } from "./steering.ts";
 import type { SteerMode } from "./steering.ts";
 import { createScene } from "./scene.ts";
 import { cities, teams } from "./cities.ts";
 import { MiniMap } from "./MiniMap.tsx";
+import { SteeringWheel } from "./SteeringWheel.tsx";
 import { PowerIcon } from "./PowerIcon.tsx";
 import { setMuted, sound, unlockAudio } from "./audio.ts";
 
+type ControlMode = SteerMode | "wheel";
 type Game = ReturnType<typeof createGame>;
 type Power = Parameters<typeof usePower>[1];
 type Screen = "cover" | "team" | "play" | "result";
@@ -48,6 +52,11 @@ const descriptions: Record<string, string> = {
   ice: "Freeze all cars · 7s",
   pulse: "Stun nearby rivals · 4s",
   ghost: "Pass through cars · 10s",
+  clear: "Clear traps and incoming traps",
+  armor: "Invincible · 8s",
+  warp: "Jump into an unused safe goal",
+  refill: "Two gifts appear farther away. Run to collect!",
+  slow: "Slow rivals and hazards · 7s",
 };
 const powerMenu = [...powers].sort(
   (a, b) =>
@@ -195,10 +204,10 @@ function Modal({
 export function App() {
   const [saved, setSaved] = useState(() => store.load());
   const [allTeams, setAllTeams] = useState(false);
-  const [steerMode, setSteerMode] = useState<SteerMode>("touch");
+  const [steerMode, setSteerMode] = useState<ControlMode>("touch");
   const [steerMessage, setSteerMessage] = useState("");
   const steering = useRef<ReturnType<typeof createSteering> | null>(null);
-  const steerModeRef = useRef<SteerMode>("touch");
+  const steerModeRef = useRef<ControlMode>("touch");
   steerModeRef.current = steerMode;
   useEffect(() => {
     setSteerMode("touch");
@@ -222,6 +231,11 @@ export function App() {
   const [held, setHeld] = useState(false);
   const [keyboardHints, setKeyboardHints] = useState(
     () => window.matchMedia("(any-pointer: fine)").matches,
+  );
+  const [wheelKey, setWheelKey] = useState(0);
+  const wheelActive = useRef(false);
+  const [powerPreview, setPowerPreview] = useState(
+    "Collect gifts or hit rivals for energy.",
   );
   const [feedback, setFeedback] = useState("");
   const [initialGame] = useState(() => createGame());
@@ -248,6 +262,8 @@ export function App() {
     keys.current.clear();
     pointerMove.current = { x: 0, z: 0 };
     stickPointer.current = null;
+    wheelActive.current = false;
+    setWheelKey((n) => n + 1);
     kickPointer.current = null;
     setStick({ x: 0, z: 0 });
     setHeld(false);
@@ -269,7 +285,10 @@ export function App() {
     try {
       engine.current = createScene(canvas.current!);
     } catch (error) {
-      console.error("Block Kick stadium initialization failed", error);
+      console.error(
+        "Kick Him in the Face! stadium initialization failed",
+        error,
+      );
       setError("The stadium could not open. Try again to reload the game.");
       return;
     }
@@ -296,7 +315,11 @@ export function App() {
             Number(key.has("arrowdown") || key.has("s")) -
             Number(key.has("arrowup") || key.has("w"));
           const length = Math.max(1, Math.hypot(x, z));
-          const manual = x !== 0 || z !== 0 || stickPointer.current !== null;
+          const manual =
+            x !== 0 ||
+            z !== 0 ||
+            stickPointer.current !== null ||
+            wheelActive.current;
           input.current.chase =
             !inGoal(game.current, game.current.players[0]) &&
             (key.has(" ") || kickPointer.current !== null);
@@ -578,7 +601,10 @@ export function App() {
         <button
           id="steer-touch"
           aria-pressed={steerMode === "touch"}
-          onClick={() => steering.current?.disable()}
+          onClick={() => {
+            resetInput();
+            steering.current?.disable();
+          }}
         >
           Touch
         </button>
@@ -587,10 +613,23 @@ export function App() {
           aria-pressed={steerMode === "tilt"}
           disabled={steerMode === "waiting"}
           onClick={() => {
+            resetInput();
             void steering.current?.enable();
           }}
         >
           Tilt
+        </button>
+        <button
+          id="steer-wheel"
+          aria-pressed={steerMode === "wheel"}
+          onClick={() => {
+            resetInput();
+            steering.current?.disable();
+            setSteerMode("wheel");
+            setSteerMessage("");
+          }}
+        >
+          Wheel
         </button>
         {steerMode === "tilt" && (
           <button id="steer-center" onClick={() => steering.current?.center()}>
@@ -598,19 +637,25 @@ export function App() {
           </button>
         )}
       </div>
-      {(steerMessage || steerMode === "tilt") && (
+      {(steerMessage || steerMode === "tilt" || steerMode === "wheel") && (
         <p
           className={`steer-hint ${!steerMessage ? "tilt-ready-hint" : ""}`}
           role="status"
         >
-          {steerMessage || "Tilt to turn. Runs for you."}
+          {steerMessage ||
+            (steerMode === "wheel"
+              ? "Hold to go. Turn to steer. Upside down: reverse."
+              : "Tilt to turn. Runs for you.")}
         </p>
       )}
     </div>
   );
-  const safe = inGoal(g, me);
+  const safeGoal = goalAt(g, me);
+  const safe = !!safeGoal;
   const city = cities[g.route[g.round - 1]];
   const activePowers = [
+    ...(me.armor > 0 ? [`Force field ${Math.ceil(me.armor)}s`] : []),
+    ...(g.slow > 0 ? [`Slow motion ${Math.ceil(g.slow)}s`] : []),
     ...(me.magnet > 0 ? [`Magnet ${Math.ceil(me.magnet)}s`] : []),
     ...(me.ghost > 0 ? [`Ghost ${Math.ceil(me.ghost)}s`] : []),
     ...(g.ice > 0 ? [`Cars frozen ${Math.ceil(g.ice)}s`] : []),
@@ -627,6 +672,11 @@ export function App() {
   const carWait = Math.min(
     ...nearbyCars.filter((c) => c.warning > 0).map((c) => c.warning),
   );
+  const laserDanger = g.shots.some(
+    (s) =>
+      s.kind === "laser" &&
+      Math.hypot(s.tx - me.x, s.tz - me.z) < LASER_RADIUS + 5,
+  );
   const nextCity = g.round < 3 ? cities[g.route[g.round]] : null;
   const standings = [...g.players].sort(
     (a, b) => b.score - a.score || a.id - b.id,
@@ -640,14 +690,15 @@ export function App() {
           <img
             className="cover-art"
             src={`${import.meta.env.BASE_URL}cover.webp`}
-            width="1024"
-            height="1536"
-            alt="A curly-haired orange number 7 kicks a football through a bright block city, with a blue car behind."
+            width="1536"
+            height="1024"
+            alt="An orange number 7 soccer player takes the field under stadium lights."
           />
           <div className="cover-shade" />
-          <h1 className="wordmark">
-            <span>BLOCK</span>
-            <span>KICK</span>
+          <h1 className="wordmark" aria-label="Kick Him in the Face!">
+            <span>KICK HIM</span>
+            <span className="wordmark-link">IN THE</span>
+            <span>FACE!</span>
           </h1>
           <div className="cover-bottom">
             <button
@@ -789,9 +840,9 @@ export function App() {
         <main
           style={{ "--team-color": me.color } as React.CSSProperties}
           className="game-screen screen"
-          aria-label="Block Kick arena"
+          aria-label="Kick Him in the Face! arena"
         >
-          <h1 className="sr-only">Block Kick</h1>
+          <h1 className="sr-only">Kick Him in the Face!</h1>
           <canvas
             ref={canvas}
             tabIndex={-1}
@@ -844,7 +895,7 @@ export function App() {
               ) : safe ? (
                 <>
                   <strong className="safe-message">
-                    SAFE · {Math.ceil(g.goal?.remaining || 11)}s
+                    SAFE · {Math.ceil(safeGoal?.remaining || 11)}s
                   </strong>
                   <span>Leave the goal to kick</span>
                 </>
@@ -895,56 +946,72 @@ export function App() {
           )}
           {screen === "play" && me.alive && !safe && g.winner === null && (
             <aside className="field-status" role="status">
-              {g.ice > 0
-                ? ""
-                : nearbyCars.some((c) => c.warning <= 0)
-                  ? "⚠ Dodge the car"
-                  : Number.isFinite(carWait)
-                    ? `Cars start in ${Math.ceil(carWait)}s`
-                    : ""}
+              {laserDanger
+                ? "⚠ Laser incoming — move!"
+                : g.ice > 0
+                  ? ""
+                  : nearbyCars.some((c) => c.warning <= 0)
+                    ? "⚠ Dodge the car"
+                    : Number.isFinite(carWait)
+                      ? `Cars start in ${Math.ceil(carWait)}s`
+                      : ""}
             </aside>
           )}
           {screen === "play" && me.alive && g.winner === null && (
             <footer className={`controls ${!me.alive ? "spectating" : ""}`}>
               <div className="movement">
-                <div
-                  className="joystick"
-                  role="group"
-                  aria-label="Steer. Up runs, sideways turns, down backs up."
-                  onPointerDown={(e) => {
-                    if (
-                      !running.current ||
-                      !me.alive ||
-                      stickPointer.current !== null
-                    )
-                      return;
-                    e.preventDefault();
-                    stickPointer.current = e.pointerId;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    move(e);
-                  }}
-                  onPointerMove={move}
-                  onPointerUp={releaseStick}
-                  onPointerCancel={releaseStick}
-                  onLostPointerCapture={releaseStick}
-                >
-                  <span className="pad-arrow north">▲</span>
-                  <span className="pad-arrow east">▶</span>
-                  <span className="pad-arrow south">▼</span>
-                  <span className="pad-arrow west">◀</span>
-                  <span
-                    className="stick"
-                    style={{
-                      transform: `translate(calc(-50% + ${stick.x * 28}px), calc(-50% + ${stick.z * 28}px))`,
+                {steerMode === "wheel" ? (
+                  <SteeringWheel
+                    key={wheelKey}
+                    onChange={(x, z, held) => {
+                      if (!running.current || !game.current.players[0].alive)
+                        return;
+                      wheelActive.current = held;
+                      pointerMove.current = { x, z };
                     }}
                   />
-                </div>
+                ) : (
+                  <div
+                    className="joystick"
+                    role="group"
+                    aria-label="Steer. Up runs, sideways turns, down backs up."
+                    onPointerDown={(e) => {
+                      if (
+                        !running.current ||
+                        !me.alive ||
+                        stickPointer.current !== null
+                      )
+                        return;
+                      e.preventDefault();
+                      stickPointer.current = e.pointerId;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      move(e);
+                    }}
+                    onPointerMove={move}
+                    onPointerUp={releaseStick}
+                    onPointerCancel={releaseStick}
+                    onLostPointerCapture={releaseStick}
+                  >
+                    <span className="pad-arrow north">▲</span>
+                    <span className="pad-arrow east">▶</span>
+                    <span className="pad-arrow south">▼</span>
+                    <span className="pad-arrow west">◀</span>
+                    <span
+                      className="stick"
+                      style={{
+                        transform: `translate(calc(-50% + ${stick.x * 28}px), calc(-50% + ${stick.z * 28}px))`,
+                      }}
+                    />
+                  </div>
+                )}
                 <span className="control-label">
-                  {keyboardHints
-                    ? "WASD / arrows"
-                    : steerMode === "tilt"
-                      ? "Tilt or drag"
-                      : "Move"}
+                  {steerMode === "wheel"
+                    ? "Flip to reverse"
+                    : keyboardHints
+                      ? "WASD / arrows"
+                      : steerMode === "tilt"
+                        ? "Tilt or drag"
+                        : "Move"}
                 </span>
               </div>
               <div className="power-wrap">
@@ -1113,31 +1180,36 @@ export function App() {
                 <p>
                   <span>✥</span>
                   <span>
-                    <b>Move</b>Drag the pad. Or choose Tilt to run and steer.
+                    <b>Move</b>Drag, Tilt, or Wheel: hold to go, turn to steer.
+                    Upside down reverses.
                   </span>
                 </p>
                 <p>
                   <BallIcon />
                   <span>
-                    <b>Kick</b>Face a rival. Tap Kick. Hold Chase to get a ball.
+                    <b>Kick</b>Face a rival or vehicle. Tap Kick. Hold Chase to
+                    get a ball.
                   </span>
                 </p>
                 <p>
                   <span>🎁</span>
                   <span>
-                    <b>Powers</b>Collect gifts. Tap ϟ to choose a power.
+                    <b>Powers</b>Collect gifts or smash vehicles for energy. Tap
+                    ϟ for powers.
                   </span>
                 </p>
                 <p>
                   <span className="goal-help-icon">⌂</span>
                   <span>
-                    <b>Safe net</b>Rest inside for 11 seconds. Leave to kick.
+                    <b>Three safe goals</b>Rest inside for 11 seconds. Leave to
+                    kick. Goals move!
                   </span>
                 </p>
                 <p>
                   <span>⚠</span>
                   <span>
-                    <b>Watch out</b>Dodge cars and the red traps they drop.
+                    <b>Watch out</b>Vehicles fire traps. Planes drop traps and
+                    beam up players. Dodge red laser rings!
                   </span>
                 </p>
                 <p>
@@ -1198,33 +1270,59 @@ export function App() {
             </>
           ) : sheet === "powers" ? (
             <>
-              <p className="small-copy">
-                <strong>{me.energy} ϟ</strong> ·{" "}
-                {powerReady
-                  ? "Tap a power."
-                  : "Get gifts or hit rivals for energy."}{" "}
-                Game paused.
+              <p className="power-summary" role="status">
+                <strong>{me.energy} ϟ</strong>
+                <span>{powerPreview}</span>
+                <small>PAUSED</small>
               </p>
-              <div className="power-list">
-                {powerMenu.map((p) => (
-                  <button
-                    key={p.id}
-                    className={!powerBlock(g, p.id) ? "power-ready" : ""}
-                    disabled={!!powerBlock(g, p.id)}
-                    onClick={() => activate(p.id)}
-                  >
-                    <PowerIcon name={p.id} />
-                    <span className="power-detail">
-                      <b>{p.name}</b>
-                      <small>{descriptions[p.id]}</small>
-                      {powerBlock(g, p.id) &&
-                        !powerBlock(g, p.id).startsWith("Need ") && (
-                          <em>{powerBlock(g, p.id)}</em>
-                        )}
-                    </span>
-                    <strong>{p.cost} ϟ</strong>
-                  </button>
-                ))}
+              <div className="power-list compact-powers">
+                {powerMenu.map((p) => {
+                  const block = powerBlock(g, p.id);
+                  const label: Record<string, string> = {
+                    recall: "Recall",
+                    magnet: "Magnet",
+                    ice: "Freeze",
+                    pulse: "Stun",
+                    ghost: "Ghost",
+                    speed: "Speed",
+                    shield: "Shield",
+                    triple: "Triple",
+                    thunder: "Thunder",
+                    lightning: "Lightning",
+                    clear: "Sweep",
+                    armor: "Force field",
+                    warp: "Warp",
+                    refill: "Gift rush",
+                    slow: "Slow-mo",
+                  };
+                  return (
+                    <button
+                      key={p.id}
+                      className={!block ? "power-ready" : "power-blocked"}
+                      aria-disabled={!!block}
+                      aria-label={`${p.name}. ${p.cost} energy. ${descriptions[p.id]}. ${block || "Ready"}`}
+                      title={`${p.name}: ${descriptions[p.id]}${block ? `. ${block}` : ""}`}
+                      onFocus={() =>
+                        setPowerPreview(
+                          `${p.name}: ${block || descriptions[p.id]}`,
+                        )
+                      }
+                      onPointerEnter={() =>
+                        setPowerPreview(
+                          `${p.name}: ${block || descriptions[p.id]}`,
+                        )
+                      }
+                      onClick={() => {
+                        if (block) setPowerPreview(`${p.name}: ${block}`);
+                        else activate(p.id);
+                      }}
+                    >
+                      <PowerIcon name={p.id} />
+                      <b>{label[p.id] || p.name}</b>
+                      <strong>{p.cost} ϟ</strong>
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (

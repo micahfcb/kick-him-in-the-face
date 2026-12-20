@@ -1,4 +1,6 @@
-# Block Kick
+# Kick Him in the Face!
+
+[Play on GitHub Pages](https://micahfcb.github.io/kick-him-in-the-face/)
 
 A three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Choose one of 60 cities to represent. Each cup visits three different venues from 24 cities worldwide. The top corner shows where you are playing. The highest total score takes the trophy. Players who tie share it.
 
@@ -6,13 +8,17 @@ Hold your phone or tablet sideways. If the phone switches to portrait, the game 
 
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
-Each knockout earns one point and one energy. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge red cars, the traps they drop and flying balls. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
+Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it with your thumb to steer, and turn the yellow marker to the bottom to back up. Let go to stop.
 
-The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. The cyan net gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. It moves when the timer ends and disappears for the final showdown.
+Each knockout earns one point and one energy. Hit a car, truck or van with a kick to destroy it for the same reward. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
 
-The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous cars and the blue net is the safe goal. Tap the map or press M to hide or show it. If you get knocked out, watch another team, switch players or fast-forward to the finish.
+The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
+
+The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous cars and blue nets are safe goals. Tap the map or press M to hide or show it. If you get knocked out, watch another team, switch players or fast-forward to the finish.
 
 On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse. Touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
+
+The paused **Powers** menu shows all 15 powers together. Sweep removes traps and incoming trap shots. Force Field protects you for eight seconds. Warp moves you to a fresh goal. Gift Rush places two extra presents on the pitch. Slow Motion slows rivals and hazards for seven seconds.
 
 ## Development
 
@@ -28,28 +34,31 @@ npm run icons
 
 `npm run build` type-checks and writes `docs/`, the static site output. All paths support a repository subdirectory. No service worker is installed. The build label is in the help and pause dialogs.
 
-Built with React, TypeScript, Vite, and Three.js. Original cover art; locally bundled Black Ops One and Nunito fonts, with licenses included in their packages. See `DESIGN.md` for the rules and module contract.
+Built with React, TypeScript, Vite, and Three.js. The original cover and the Black Ops One and Nunito fonts are bundled locally. Font licenses are included. See `DESIGN.md` for the rules and module contract.
 
 ## Project files
 
-| File                                  | Purpose                                                          |
-| ------------------------------------- | ---------------------------------------------------------------- |
-| `src/App.tsx`                         | Screens, input, fixed-step game loop, dialogs, local preferences |
-| `src/game.ts`                         | Rules, bot decisions, scoring, powers, physics                   |
-| `src/field.ts`, `src/navigation.ts`   | Pitch elevation, weather and boundary                            |
-| `src/scene.ts`                        | Three.js city, players, cues, effects, rendering                 |
-| `src/cities.ts`, `src/environment.ts` | Teams, host cities and pitch scenery                             |
-| `src/MiniMap.tsx`, `src/minimap.css`  | Rotating field map and visibility toggle                         |
-| `src/orientation.ts`                  | Landscape lock, fallback rotation and input axes                 |
-| `src/steering.ts`                     | Optional motion controls and calibration                         |
-| `src/PowerIcon.tsx`                   | Original power illustrations                                     |
-| `src/audio.ts`                        | Short synthesized game sounds                                    |
-| `src/styles.css`                      | Responsive arcade UI and locally bundled fonts                   |
-| `src/store.js`, `src/shell.js`        | Safe storage and build label helpers                             |
-| `public/`                             | Original cover, icons, manifest, and font licenses               |
-| `tests/`                              | Rules and storage tests                                          |
-| `docs/`                               | Production build ready for static hosting                        |
+| File                                    | Purpose                                                          |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| `src/App.tsx`                           | Screens, input, fixed-step game loop, dialogs, local preferences |
+| `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
+| `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
+| `src/scene.ts`                          | Three.js city, players, cues, effects, rendering                 |
+| `src/cities.ts`, `src/environment.ts`   | Teams, host cities and pitch scenery                             |
+| `src/MiniMap.tsx`, `src/minimap.css`    | Rotating field map and visibility toggle                         |
+| `src/orientation.ts`                    | Landscape lock, fallback rotation and input axes                 |
+| `src/athlete.ts`, `src/kit.ts`          | Player skeleton, mesh, uniforms and animation                    |
+| `src/vehicles.ts`, `src/aerial.ts`      | Vehicles, aircraft, incoming shots and laser warnings            |
+| `src/wheel.ts`, `src/SteeringWheel.tsx` | Wheel input and touch controls                                   |
+| `src/steering.ts`                       | Optional motion controls and calibration                         |
+| `src/PowerIcon.tsx`                     | Original power illustrations                                     |
+| `src/audio.ts`                          | Short synthesized game sounds                                    |
+| `src/styles.css`                        | Responsive arcade UI and locally bundled fonts                   |
+| `src/store.js`, `src/shell.js`          | Safe storage and build label helpers                             |
+| `public/`                               | Original cover, icons, manifest, and font licenses               |
+| `tests/`                                | Rules and storage tests                                          |
+| `docs/`                                 | Production build ready for static hosting                        |
 
 ## Saved data
 
-One local storage key, `block-kick:v1`, stores `{ muted, best, team }`. Best is the player's highest completed cup score. Active rounds restart after a reload. If browser storage is blocked, play and preferences work for the current session. Clearing site data resets the best score, selected team and sound preference.
+Where the browser shares storage with the old URL, the game imports the previous save on first use. The new key `kick-him-in-the-face:v1` stores `{ muted, best, team }`. Best is the player's highest completed cup score. Active rounds restart after a reload. If browser storage is blocked, play and preferences work for the current session. Clearing site data resets the best score, selected team and sound preference.

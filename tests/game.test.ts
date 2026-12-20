@@ -1,3 +1,6 @@
+import * as T from "three";
+import { framing } from "../src/framing.ts";
+import { ground } from "../src/field.ts";
 import { settle } from "../src/navigation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,6 +14,8 @@ import {
   powerBlock,
   inGoal,
   GOAL_RADIUS,
+  goalAt,
+  LASER_RADIUS,
 } from "../src/game.ts";
 import { cities, teams } from "../src/cities.ts";
 import type { Game, Input } from "../src/game.ts";
@@ -230,7 +235,7 @@ test("powers spend energy without spending score and cannot overwrite an armed s
   assert.equal(g.players[0].score, 3);
   assert.deepEqual(
     powers.map((p) => p.cost),
-    [1, 2, 3, 3, 4, 1, 2, 3, 4, 6],
+    [1, 2, 3, 3, 4, 1, 2, 3, 4, 6, 2, 4, 3, 2, 3],
   );
 });
 test("triple creates three shots and thunder pierces rivals", () => {
@@ -280,7 +285,9 @@ test("radius waits twenty seconds and reaches seven at 95s; live objects remain 
   const g = createGame();
   clearBalls(g);
   g.players.forEach((p) => (p.freeze = 100));
-  // Disable moving hazards to observe the full boundary schedule.
+  // Disable shelters and moving hazards to observe the full boundary schedule.
+  g.goal = null;
+  g.players.forEach((p) => (p.armor = 200));
   for (let i = 0; i < 7; i++)
     g.cars.push({ x: 0, z: 0, dx: 1, dz: 0, target: 1, warning: 200 });
   advance(g, 20);
@@ -305,7 +312,7 @@ test("balls bounce inward against the circular edge and cool for recovery", () =
 });
 test("cars warn early, enter from outside the field, then physically pursue", () => {
   const g = createGame();
-  advance(g, 24.1);
+  advance(g, 14.1);
   assert.equal(g.cars.length, 1);
   assert.ok(g.cars[0].warning > 2);
   assert.ok(Math.hypot(g.cars[0].x, g.cars[0].z) > g.radius);
@@ -530,7 +537,7 @@ test("open ground projection permits movement across former buildings", () => {
   assert.ok(g.players[0].x > 22);
   assert.ok(Math.abs(g.players[0].z - 11) < 0.01);
 });
-test("one shelter protects on entry, counts a shared 11 seconds, then moves to the other edge", () => {
+test("primary shelter protects on entry, counts a shared 11 seconds, then moves to the other edge", () => {
   const g = quietGoal(),
     p = g.players[0],
     old = { ...g.goal! };
@@ -620,12 +627,15 @@ test("occupied goal holds position and the ring; the small endgame retires shelt
   advance(g, 30);
   assert.equal(g.goal, null);
 });
-test("car traps are the only generated traps, blink harmlessly and expire", () => {
+test("cars launch traps that fly, blink harmlessly after landing and expire", () => {
   const g = quietGoal();
   assert.ok(g.pickups.every((p) => p.kind === "gift"));
   g.cars = [{ x: -20, z: 0, dx: 1, dz: 0, warning: 0, target: 1 }];
   Object.assign(g.players[1], { x: 20, z: 0 });
   advance(g, 3.2);
+  assert.ok(g.shots.some((s) => s.kind === "trap" && s.y > 0));
+  assert.ok(!g.pickups.some((p) => p.kind === "trap"));
+  advance(g, 1);
   const trap = g.pickups.find((p) => p.kind === "trap");
   assert.ok(trap);
   assert.ok(trap.arm! > 1);
@@ -704,7 +714,7 @@ test("ring catches up smoothly after safe-goal expiry without yanking players", 
   assert.equal(g.goal, null);
 });
 
-test("normal rounds show several car-dropped traps by 45 seconds", () => {
+test("normal rounds show several launched traps by 45 seconds", () => {
   for (let seed = 1; seed <= 12; seed++) {
     const saved = Math.random;
     let g: Game;
@@ -730,7 +740,7 @@ test("normal rounds show several car-dropped traps by 45 seconds", () => {
       `seed ${seed}: first trap ${firstTrap}`,
     );
     assert.ok(drops.size >= 3, `seed ${seed}: only ${drops.size} traps by45s`);
-    assert.equal(g.winner, null, `seed ${seed}: round ended too early`);
+    assert.ok(g.time >= 35, `seed ${seed}: round ended too early at ${g.time}`);
   }
 });
 
@@ -747,4 +757,489 @@ test("aim guide ends where regular and giant shots cool on an open pitch", () =>
     assert.ok(!g.balls[0].hot);
     assert.ok(Math.abs(start - g.balls[0].z - kickRange(giant)) < 0.2);
   }
+});
+
+test("three safe goals use independent timers and protect each shelter", () => {
+  const g = quietGoal();
+  assert.equal(g.goals.length, 3);
+  for (const goal of g.goals) {
+    const p = g.players[0];
+    Object.assign(p, { x: goal.x, z: goal.z, energy: 50, armor: 0 });
+    assert.equal(goalAt(g, p), goal);
+    assert.equal(inGoal(g, p), true);
+    assert.equal(usePower(g, "pulse"), false);
+    g.pickups.push({ x: p.x, z: p.z, kind: "trap", arm: 0 });
+    g.shots.push({
+      x: p.x,
+      z: p.z,
+      y: 15,
+      tx: p.x,
+      tz: p.z,
+      kind: "laser",
+      remaining: 0.3,
+      duration: 3.2,
+    });
+    step(g, idle, 0.01);
+    assert.ok(p.alive);
+    assert.ok(goal.remaining > 10.9);
+  }
+  assert.ok(g.goals[0].remaining < g.goals[2].remaining);
+  assert.equal(g.goal, g.goals[0]);
+});
+
+test("extra goals taper in the endgame after honoring an active timer", () => {
+  const g = quietGoal();
+  const secondary = g.goals[1];
+  Object.assign(g.players[0], { x: secondary.x, z: secondary.z });
+  step(g, idle, 0.01);
+  g.time = 65;
+  advance(g, 1);
+  assert.ok(g.goals.includes(secondary));
+  assert.equal(g.goals.length, 2);
+  advance(g, 11);
+  assert.equal(g.goals.length, 1);
+  g.time = 81;
+  step(g, idle, 0.01);
+  assert.equal(g.goal, null);
+  assert.deepEqual(g.goals, []);
+});
+
+test("Trap Sweep clears both landed and inbound traps while preserving laser warnings and gifts", () => {
+  const g = quietGoal();
+  const p = g.players[0];
+  p.energy = 10;
+  assert.match(powerBlock({ ...g, pickups: [] }, "clear"), /No traps/);
+  g.pickups = [
+    { x: 0, z: 0, kind: "trap" },
+    { x: 2, z: 2, kind: "gift" },
+  ];
+  g.shots = [
+    { x: 0, z: 0, y: 5, tx: 4, tz: 4, kind: "trap", remaining: 1, duration: 2 },
+    {
+      x: 0,
+      z: 0,
+      y: 15,
+      tx: 30,
+      tz: 30,
+      kind: "laser",
+      remaining: 2,
+      duration: 3.2,
+    },
+  ];
+  assert.ok(usePower(g, "clear"));
+  assert.equal(p.energy, 8);
+  assert.deepEqual(
+    g.pickups.map((item) => item.kind),
+    ["gift"],
+  );
+  assert.deepEqual(
+    g.shots.map((shot) => shot.kind),
+    ["laser"],
+  );
+});
+
+test("Force Field protects from traps, balls, car contact, lightning and lasers for eight seconds", () => {
+  const g = quietGoal();
+  const p = g.players[0];
+  p.energy = 20;
+  assert.ok(usePower(g, "armor"));
+  assert.equal(p.armor, 8);
+  assert.match(powerBlock(g, "armor"), /active/);
+  p.shield = true;
+  g.pickups = [{ x: p.x, z: p.z, kind: "trap" }];
+  g.shots = [
+    {
+      x: p.x,
+      z: p.z,
+      y: 15,
+      tx: p.x,
+      tz: p.z,
+      kind: "laser",
+      remaining: 0.4,
+      duration: 3.2,
+    },
+  ];
+  Object.assign(g.balls[1], {
+    x: p.x,
+    z: p.z,
+    vx: 0,
+    vz: 7,
+    hot: true,
+    owner: 1,
+    holder: null,
+  });
+  g.cars[0] = { x: p.x, z: p.z, dx: 0, dz: -1, target: 0, warning: 0 };
+  advance(g, 2.2);
+  assert.ok(p.alive);
+  assert.ok(p.shield);
+  assert.ok(!p.lifted);
+  assert.ok(p.armor > 5.7);
+  g.cars = [];
+  advance(g, 5.9);
+  assert.equal(p.armor, 0);
+  p.shield = false;
+  g.pickups = [{ x: p.x, z: p.z, kind: "trap" }];
+  step(g, idle, 0.01);
+  assert.equal(p.alive, false);
+  const q = duel();
+  q.players[0].energy = 6;
+  q.players[1].armor = 8;
+  assert.ok(usePower(q, "lightning", [1]));
+  assert.ok(q.players[1].alive);
+  assert.equal(q.players[0].score, 0);
+});
+
+test("Safe Warp chooses the nearest unused shelter and starts its shared timer", () => {
+  const g = quietGoal();
+  const p = g.players[0];
+  p.energy = 20;
+  const nearest = g.goals
+    .slice()
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
+    )[0];
+  assert.ok(usePower(g, "warp"));
+  assert.equal(goalAt(g, p), nearest);
+  assert.equal(nearest.remaining, 11);
+  assert.equal(p.energy, 17);
+  for (const goal of g.goals) goal.remaining = 5;
+  assert.equal(usePower(g, "warp"), false);
+  assert.match(powerBlock(g, "warp"), /No fresh/);
+});
+
+test("Gift Rush requires a real trip, recharge and movement, and cannot combine with magnet", () => {
+  // This seed tries to replenish an ordinary gift inside the second rush gift.
+  const saved = Math.random;
+  let g: Game;
+  try {
+    Math.random = () => 45 / 2500;
+    g = quietGoal();
+  } finally {
+    Math.random = saved;
+  }
+  const p = g.players[0];
+  p.energy = 20;
+  g.pickups = [];
+  assert.ok(usePower(g, "refill"));
+  assert.equal(p.energy, 18);
+  assert.equal(g.pickups.length, 2);
+  assert.ok(
+    g.pickups.every((item) => Math.hypot(item.x - p.x, item.z - p.z) >= 16),
+  );
+  assert.match(powerBlock(g, "refill"), /recharging/);
+  assert.equal(usePower(g, "magnet"), false);
+  advance(g, 18.1);
+  assert.equal(p.energy, 18);
+  assert.match(powerBlock(g, "refill"), /Move 14m/);
+  const gifts = g.pickups.filter(
+    (item) => item.kind === "gift" && item.life !== undefined,
+  );
+  assert.equal(gifts.length, 2);
+  for (const gift of gifts) {
+    Object.assign(p, { x: gift.x, z: gift.z });
+    step(g, idle, 0.01);
+  }
+  assert.equal(p.energy, 22);
+  assert.ok(usePower(g, "magnet"));
+  assert.equal(usePower(g, "refill"), false);
+  p.magnet = 0;
+  assert.ok(usePower(g, "refill"));
+  g.radius = 20;
+  assert.match(powerBlock(g, "refill"), /too small/);
+});
+
+test("Slow Motion slows bots, cars, aircraft and enemy balls while the user keeps normal speed", () => {
+  const make = () => {
+    const saved = Math.random;
+    try {
+      Math.random = () => 0.3721;
+      return createGame();
+    } finally {
+      Math.random = saved;
+    }
+  };
+  const normal = make(),
+    slow = make();
+  for (const g of [normal, slow]) {
+    g.players[0].energy = 20;
+    g.flights.push({ x: -60, z: -50, y: 15, dx: 1, dz: 0 });
+    clearBalls(g);
+    Object.assign(g.balls[1], {
+      x: -20,
+      z: -30,
+      vx: 10,
+      vz: 0,
+      hot: true,
+      owner: 1,
+    });
+    g.cars.push({ x: -90, z: -20, dx: 1, dz: 0, warning: 0, target: 1 });
+  }
+  assert.ok(usePower(slow, "slow"));
+  assert.equal(slow.slow, 7);
+  advance(normal, 0.5, { ...idle, z: -1 });
+  advance(slow, 0.5, { ...idle, z: -1 });
+  assert.equal(normal.players[0].z, slow.players[0].z);
+  assert.ok(
+    Math.abs(slow.players[1].x + 66) < Math.abs(normal.players[1].x + 66),
+  );
+  assert.ok(slow.cars[0].x < normal.cars[0].x);
+  assert.ok(slow.flights[0].x < normal.flights[0].x);
+  assert.ok(slow.balls[1].x < normal.balls[1].x);
+  assert.ok(Math.abs(slow.slow - 6.5) < 1e-7);
+});
+
+test("laser warns for a dodgeable interval, then beams up only players still in its fixed zone", () => {
+  for (const dodge of [false, true]) {
+    const g = quietGoal(),
+      p = g.players[0];
+    p.freeze = 0;
+    g.shots = [
+      {
+        x: p.x + 20,
+        z: p.z,
+        y: 15,
+        tx: p.x,
+        tz: p.z,
+        kind: "laser",
+        remaining: 3.2,
+        duration: 3.2,
+      },
+    ];
+    advance(g, 2);
+    assert.ok(p.alive);
+    advance(g, 1.4, dodge ? { ...idle, z: -1 } : idle);
+    assert.equal(p.alive, dodge);
+    assert.equal(!!p.lifted, !dodge);
+    if (!dodge) assert.match(g.cause, /airplane laser/);
+  }
+  assert.ok(LASER_RADIUS < 4);
+});
+
+test("airplanes arrive early, launch traps, show laser warnings and leave the field", () => {
+  const g = quietGoal();
+  advance(g, 8.1);
+  assert.equal(g.flights.length, 1);
+  const plane = g.flights[0];
+  assert.equal(plane.y, 11);
+  advance(g, 2);
+  assert.ok(plane.x > g.players[0].x - 30);
+  assert.ok(g.shots.some((shot) => shot.kind === "trap"));
+  const laser = g.shots.find((shot) => shot.kind === "laser");
+  assert.ok(laser && laser.remaining > 2.7);
+  assert.ok(
+    !g.players.some(
+      (p) =>
+        inGoal(g, p) &&
+        Math.hypot(p.x - laser.tx, p.z - laser.tz) < LASER_RADIUS,
+    ),
+  );
+  advance(g, 8);
+  assert.ok(!g.flights.includes(plane));
+  assert.ok(g.pickups.some((item) => item.kind === "trap"));
+});
+
+test("the denser gifts and varied vehicles remain plentiful and do not alter spectating", () => {
+  const saved = Math.random;
+  const make = () => {
+    try {
+      Math.random = () => 0.437;
+      return createGame();
+    } finally {
+      Math.random = saved;
+    }
+  };
+  const a = make(),
+    b = make();
+  assert.ok(a.pickups.length >= 65 && a.pickups.length <= 100);
+  b.watch = 5;
+  advance(a, 36);
+  advance(b, 36);
+  assert.deepEqual(a.players, b.players);
+  assert.deepEqual(a.flights, b.flights);
+  assert.deepEqual(a.shots, b.shots);
+  assert.deepEqual(
+    a.cars.map((car) => car.variant),
+    ["sport", "truck", "van"],
+  );
+});
+
+test("airplanes cross the phone view along the current facing and stay visible to a forward runner", () => {
+  for (const [width, height] of [
+    [932, 430],
+    [844, 390],
+    [568, 320],
+    [960, 600],
+  ]) {
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const g = quietGoal(),
+        p = g.players[0];
+      g.yaw = yaw;
+      p.freeze = 0;
+      g.players.forEach((p) => (p.armor = 100));
+      g.time = 7.99;
+      step(g, idle, 0.02);
+      const plane = g.flights[0];
+      assert.ok(plane);
+      const forward = { x: Math.sin(yaw), z: -Math.cos(yaw) };
+      assert.ok(
+        Math.abs(
+          (plane.x - p.x) * forward.x + (plane.z - p.z) * forward.z - 38,
+        ) < 0.1,
+      );
+      const view = framing(width, height),
+        camera = new T.PerspectiveCamera(view.fov, width / height, 0.1, 360);
+      let firstVisible: number | undefined,
+        afterFour = false;
+      for (let tick = 0; tick < 7 * 60; tick++) {
+        step(g, { ...idle, z: -1 }, 1 / 60);
+        const y = ground(p.x, p.z);
+        camera.position.set(
+          p.x - forward.x * view.behind - forward.z * 1.65,
+          y + view.eye,
+          p.z - forward.z * view.behind + forward.x * 1.65,
+        );
+        camera.lookAt(
+          p.x + forward.x * view.ahead - forward.z * 1.65,
+          y + view.target,
+          p.z + forward.z * view.ahead + forward.x * 1.65,
+        );
+        camera.updateMatrixWorld();
+        const projected = new T.Vector3(plane.x, plane.y, plane.z).project(
+          camera,
+        );
+        const visible =
+          Math.abs(projected.x) < 0.96 &&
+          Math.abs(projected.y) < 0.94 &&
+          Math.abs(projected.z) < 1;
+        if (visible) firstVisible ??= tick / 60;
+        if (firstVisible !== undefined && tick / 60 >= firstVisible + 4) {
+          afterFour = visible;
+          break;
+        }
+      }
+      assert.ok(
+        firstVisible !== undefined && afterFour,
+        `${width}x${height}, yaw ${yaw}: plane left view before four seconds`,
+      );
+    }
+  }
+});
+
+function vehicleShot(giant = false) {
+  const g = quietGoal();
+  g.players[0].armor = 100;
+  g.ice = 100;
+  g.pickups = [];
+  Object.assign(g.balls[0], {
+    x: 0,
+    z: 66,
+    vx: 0,
+    vz: -22,
+    owner: 0,
+    holder: null,
+    hot: true,
+    giant,
+  });
+  g.cars = [{ x: 0, z: 62, dx: 0, dz: 1, warning: 0, target: 0 }];
+  return g;
+}
+
+test("hot balls destroy amber, active and frozen ground vehicles and award exactly one point and energy", () => {
+  for (const state of ["amber", "active", "frozen"]) {
+    const g = vehicleShot();
+    if (state !== "frozen") g.ice = 0;
+    if (state === "amber") g.cars[0].warning = 100;
+    g.flights = [{ x: 0, z: 62, y: 11, dx: 1, dz: 0 }];
+    advance(g, 0.3);
+    assert.equal(g.cars.length, 0, state);
+    assert.equal(g.players[0].score, 1, state);
+    assert.equal(g.players[0].energy, 1, state);
+    assert.equal(g.balls[0].hot, false, state);
+    assert.equal(g.balls[0].holder, null, state);
+    assert.equal(g.flights.length, 1, state);
+    const events = g.events.filter((event) => event.kind === "wreck");
+    assert.equal(events.length, 1, state);
+    assert.equal(events[0].player, 0);
+    assert.match(events[0].text, /Vehicle smashed/);
+    advance(g, 0.5);
+    assert.equal(g.players[0].score, 1, state);
+  }
+});
+
+test("a cool ball cannot wreck a vehicle and thunderballs pierce multiple vehicles", () => {
+  const cool = vehicleShot();
+  cool.balls[0].hot = false;
+  advance(cool, 1);
+  assert.equal(cool.cars.length, 1);
+  assert.equal(cool.players[0].score, 0);
+  const giant = vehicleShot(true);
+  giant.cars.push({ x: 0, z: 57, dx: 0, dz: 1, warning: 100, target: 0 });
+  advance(giant, 0.6);
+  assert.equal(giant.cars.length, 0);
+  assert.equal(giant.players[0].score, 2);
+  assert.equal(giant.players[0].energy, 2);
+  assert.ok(giant.balls[0].hot && giant.balls[0].giant);
+});
+
+test("ball contacts resolve the nearer player or vehicle first", () => {
+  for (const vehicleFirst of [false, true]) {
+    const g = vehicleShot();
+    g.cars[0].z = vehicleFirst ? 62 : 58;
+    Object.assign(g.players[1], { x: 0, z: vehicleFirst ? 58 : 62 });
+    advance(g, 0.5);
+    assert.equal(g.cars.length, vehicleFirst ? 0 : 1);
+    assert.equal(g.players[1].alive, vehicleFirst);
+    assert.equal(g.players[0].score, 1);
+  }
+});
+
+test("vehicle aim assistance uses the forward cone and keeps clean player shots", () => {
+  const g = vehicleShot(),
+    p = g.players[0];
+  Object.assign(g.players[1], { x: 0, z: 46 });
+  g.cars[0].x = 3;
+  g.cars[0].z = 56;
+  assert.deepEqual(
+    aim(g),
+    { x: 0, z: -1 },
+    "off-angle car must not take a clean rival shot",
+  );
+  Object.assign(g.players[1], { x: 2, z: 46 });
+  g.cars[0].x = 0.2;
+  assert.ok(
+    aim(g).x > 0 && aim(g).x < 0.03,
+    "nearer car in line gets assistance",
+  );
+  Object.assign(g.players[1], { x: 0, z: 62 });
+  g.cars[0].x = 0;
+  g.cars[0].z = 50;
+  assert.deepEqual(aim(g), { x: 0, z: -1 });
+  p.dx = 1;
+  p.dz = 0;
+  g.yaw = Math.PI / 2;
+  assert.deepEqual(
+    aim(g),
+    { x: 1, z: -Math.cos(Math.PI / 2) },
+    "out-of-cone car gets no assistance",
+  );
+});
+
+test("the first aircraft pass does not put a guaranteed trap on a straight runner", () => {
+  const g = quietGoal();
+  g.players[0].freeze = 0;
+  advance(g, 20, { ...idle, z: -1 });
+  assert.ok(g.players[0].alive, g.cause);
+});
+
+test("wrecked vehicles do not trigger a backlog of missed spawns", () => {
+  const g = quietGoal();
+  g.players.forEach((p) => (p.armor = 200));
+  advance(g, 75);
+  assert.equal(g.cars.length, 7);
+  g.cars.pop();
+  advance(g, 0.1);
+  assert.equal(g.cars.length, 6);
+  advance(g, 9);
+  assert.equal(g.cars.length, 7);
 });

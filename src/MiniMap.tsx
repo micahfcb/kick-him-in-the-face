@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Game } from "./game.ts";
+import { LASER_RADIUS, type Game } from "./game.ts";
 
 import "./minimap.css";
 
@@ -39,7 +39,7 @@ export function MiniMap({ game }: { game: Game }) {
       title={
         hidden
           ? "Show map (M)"
-          : "Your arrow faces forward. Dots are rivals. The blue goal is safe. Tap to hide (M)."
+          : "Your arrow faces forward. Dots are rivals. Blue goals are safe. Tap to hide (M)."
       }
       aria-expanded={!hidden}
       onClick={() => setHidden(!hidden)}
@@ -101,8 +101,8 @@ export function MiniMap({ game }: { game: Game }) {
                   />
                 ),
             )}
-            {game.goal && (
-              <g transform={projection(game.goal.x, game.goal.z)}>
+            {game.goals.map((goal, i) => (
+              <g key={i} transform={projection(goal.x, goal.z)}>
                 <g transform={`rotate(${(angle * 180) / Math.PI})`}>
                   <rect
                     x="-8"
@@ -122,7 +122,20 @@ export function MiniMap({ game }: { game: Game }) {
                   />
                 </g>
               </g>
-            )}
+            ))}
+            {game.shots
+              .filter((s) => s.kind === "laser")
+              .map((s, i) => (
+                <circle
+                  key={i}
+                  cx={s.tx * scale}
+                  cy={s.tz * scale}
+                  r={Math.max(4, Math.min(10, scale * LASER_RADIUS))}
+                  stroke="#f8eeff"
+                  fill="#bd1680"
+                  strokeWidth="1.6"
+                />
+              ))}
             <g transform={projection(focus.x, focus.z)}>
               <path
                 d="M0 -10 7 7 0 4 -7 7Z"

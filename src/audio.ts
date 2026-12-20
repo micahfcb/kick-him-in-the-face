@@ -24,13 +24,14 @@ export function sound(kind: string) {
     win: [523, 659, 784, 1047],
     power: [320, 640, 960],
     trap: [220, 120],
+    wreck: [140, 75, 48],
   };
   try {
     (tones[kind] ?? [500]).forEach((frequency, i) => {
       const osc = context!.createOscillator(),
         gain = context!.createGain(),
         at = context!.currentTime + i * 0.065;
-      osc.type = kind === "kick" ? "triangle" : "sine";
+      osc.type = kind === "kick" || kind === "wreck" ? "triangle" : "sine";
       osc.frequency.setValueAtTime(frequency, at);
       gain.gain.setValueAtTime(0.12, at);
       gain.gain.exponentialRampToValueAtTime(0.001, at + 0.13);

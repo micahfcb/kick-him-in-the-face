@@ -85,8 +85,8 @@ export function createEnvironment(city: number): {
   groundGeometry.rotateX(-Math.PI / 2);
   const pos = groundGeometry.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
-  const light = new THREE.Color("#56aa59"),
-    darkTurf = new THREE.Color("#43964f");
+  const light = new THREE.Color("#5d8649"),
+    darkTurf = new THREE.Color("#527b40");
   for (let i = 0; i < pos.count; i += 3) {
     const stripe = Math.floor(
       (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 / 12,
@@ -97,14 +97,36 @@ export function createEnvironment(city: number): {
         x = pos.getX(k),
         z = pos.getZ(k);
       pos.setY(k, ground(x, z));
-      color.toArray(colors, k * 3);
+      color
+        .clone()
+        .multiplyScalar(
+          0.97 +
+            0.025 * Math.sin(x * 0.16 + z * 0.21) +
+            0.02 * Math.cos(z * 0.31 - x * 0.11),
+        )
+        .toArray(colors, k * 3);
     }
   }
   groundGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   groundGeometry.computeVertexNormals();
+  const grain = new Uint8Array(128 * 128 * 4);
+  for (let i = 0; i < 128 * 128; i++) {
+    const v = 190 + Math.floor(rand() * 65);
+    grain.set([v, v, v, 255], i * 4);
+  }
+  const turfTexture = new THREE.DataTexture(grain, 128, 128, THREE.RGBAFormat);
+  turfTexture.wrapS = turfTexture.wrapT = THREE.RepeatWrapping;
+  turfTexture.repeat.set(120, 120);
+  turfTexture.magFilter = THREE.LinearFilter;
+  turfTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  turfTexture.generateMipmaps = true;
+  turfTexture.needsUpdate = true;
   const groundMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 1,
+    map: turfTexture,
+    bumpMap: turfTexture,
+    bumpScale: 0.025,
+    roughness: 0.96,
   });
   const terrain = new THREE.Mesh(groundGeometry, groundMaterial);
   terrain.name = "Unobstructed rolling soccer turf";
@@ -179,44 +201,61 @@ export function createEnvironment(city: number): {
   const paint = new THREE.Mesh(paintGeometry, paintMaterial);
   paint.name = "Terrain-following soccer markings";
   group.add(paint);
+  const foliage: Block[] = [],
+    trunks: Block[] = [];
   const tree = (x: number, z: number, palm = false) => {
-    const h = 4 + rand() * 2;
-    cube(x, h / 2, z, 0.75, h, 0.75, "#9c7149");
-    if (palm) {
-      for (let k = 0; k < 6; k++) {
-        const a = (k * Math.PI) / 3;
-        cube(
-          x + Math.cos(a) * 1.25,
-          h + 0.15,
-          z + Math.sin(a) * 1.25,
-          3.6,
-          0.45,
-          1.1,
-          k % 2 ? "#278c5b" : "#42ad68",
-          -a,
-        );
+    const initialSeed = seed;
+    // Curved crowns, branching trunks and slender palms replace square foliage.
+    const base = ground(x * 1.2, z * 1.2),
+      h = 5 + rand() * 2;
+    trunks.push({
+      x,
+      y: base + h / 2,
+      z,
+      w: 0.55,
+      h,
+      d: 0.55,
+      color: "#74624b",
+      ry: 0,
+      rz: (rand() - 0.5) * 0.12,
+    });
+    if (palm && rand() < 0.25) {
+      for (let k = 0; k < 7; k++) {
+        const a = (k * Math.PI * 2) / 7;
+        foliage.push({
+          x: x + Math.cos(a) * 1.7,
+          y: base + h + 0.2,
+          z: z + Math.sin(a) * 1.7,
+          w: 5,
+          h: 0.8,
+          d: 1.35,
+          color: k % 2 ? "#376b42" : "#4d8250",
+          ry: -a,
+          rz: 0.12,
+        });
       }
     } else {
-      cube(x, h + 0.3, z, 3.8, 3.2, 3.8, "#32965c");
-      cube(
-        x - 0.6,
-        h + 1.8,
-        z - 0.4,
-        2.8,
-        1.7,
-        2.8,
-        id === 15 ? "#efa5b8" : "#59b75f",
-      );
-      cube(
-        x + 1.2,
-        h + 0.2,
-        z + 0.4,
-        1.8,
-        2,
-        2.5,
-        id === 15 ? "#ffc2cd" : "#79c96a",
-      );
+      for (let k = 0; k < 9; k++)
+        foliage.push({
+          x: x + Math.sin(k * 2.4) * 1.1,
+          y: base + h + 0.5 + Math.cos(k * 1.7) * 1.1,
+          z: z + Math.cos(k * 2.4) * 1.1,
+          w: 2.7 + rand() * 1.4,
+          h: 2.7 + rand() * 1.4,
+          d: 2.7 + rand() * 1.4,
+          color:
+            id === 15
+              ? ["#bc8d98", "#d8a8b1"][k % 2]!
+              : k % 2
+                ? "#426d43"
+                : "#557d49",
+          ry: 0,
+          rz: 0,
+        });
     }
+    // Keep architecture placement independent of extra foliage detail.
+    seed = initialSeed;
+    for (let k = 0; k < (palm ? 2 : 17); k++) rand();
   };
   const palm = [0, 3, 5, 11, 13, 14].includes(id);
   for (let i = 0; i < 84; i++) {
@@ -913,8 +952,13 @@ export function createEnvironment(city: number): {
     metalness: 0,
   });
   const meshes: THREE.InstancedMesh[] = [];
-  const batch = (data: Block[], parent: THREE.Group, name: string) => {
-    const mesh = new THREE.InstancedMesh(geometry, material, data.length);
+  const batch = (
+    data: Block[],
+    parent: THREE.Object3D,
+    name: string,
+    geo: THREE.BufferGeometry = geometry,
+  ) => {
+    const mesh = new THREE.InstancedMesh(geo, material, data.length);
     mesh.name = name;
     const matrix = new THREE.Matrix4(),
       rotation = new THREE.Quaternion(),
@@ -942,6 +986,11 @@ export function createEnvironment(city: number): {
   };
   const scenery = batch(voxels, group, "Perimeter architecture and landmarks");
   // Every building, tree and venue ribbon starts beyond the farthest follow camera.
+  const crownGeometry = new THREE.SphereGeometry(0.5, 10, 7);
+  const trunkGeometry = new THREE.CylinderGeometry(0.38, 0.5, 1, 7);
+  // Attach batches below scenery to keep the field's scene contract stable.
+  batch(foliage, scenery, "Natural tree crowns", crownGeometry);
+  batch(trunks, scenery, "Grounded tree trunks", trunkGeometry);
   scenery.scale.set(1.2, 1, 1.2);
   scenery.castShadow = false;
   scenery.userData.weather = weather(id);
@@ -952,6 +1001,9 @@ export function createEnvironment(city: number): {
     dispose() {
       for (const mesh of meshes) mesh.dispose();
       geometry.dispose();
+      crownGeometry.dispose();
+      trunkGeometry.dispose();
+      turfTexture.dispose();
       material.dispose();
       groundGeometry.dispose();
       groundMaterial.dispose();

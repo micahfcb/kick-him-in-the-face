@@ -53,3 +53,17 @@ test('import rejects text that is not a backup', () => {
   assert.deepEqual(store.importText('{"count":5}'), { count: 5 });
   assert.deepEqual(store.load(), { count: 5 });
 });
+
+test('the renamed game keeps the old best score, mute and team when storage is shared', () => {
+  const storage = fakeStorage();
+  const old = {best: 11, muted: true, team: 22};
+  storage.setItem('block-kick:v1', JSON.stringify(old));
+  const defaults = {best: 0, muted: false, team: 0};
+  const store = createStore(defaults, {storage});
+  assert.deepEqual(store.load(), old);
+  assert.deepEqual(JSON.parse(storage.getItem(STORAGE_KEY)), old);
+  store.save({...old, best: 14});
+  assert.equal(store.load().best, 14);
+  store.clear();
+  assert.deepEqual(store.load(), defaults);
+});

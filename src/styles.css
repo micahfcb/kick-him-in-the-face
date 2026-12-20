@@ -32,8 +32,15 @@
   --hero: 96px;
   --orange: #ff681f;
 }
+/* Safari can start a selection on the HUD, SVG labels, or the space
+   between controls. Native dialogs use the top layer, so include them too. */
 * {
   box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
 }
 html,
 body,
@@ -2351,5 +2358,426 @@ dialog .sheet-heading {
   }
   .power-list button {
     min-height: 80px;
+  }
+}
+
+/* Sports cover: the player owns the right side; the title sits in open sky. */
+.cover {
+  background: #06121d;
+}
+.cover-art {
+  width: 100%;
+  left: 0;
+  object-position: 62% 50%;
+}
+.cover-shade {
+  background:
+    linear-gradient(90deg, #03111feb 0%, #06182b99 31%, transparent 65%),
+    linear-gradient(0deg, #031321c7, transparent 38%);
+}
+.cover .wordmark {
+  top: 12%;
+  left: max(6%, var(--game-safe-left));
+  transform: none;
+  text-align: left;
+  font-family: Impact, "Arial Narrow", sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(44px, calc(8.8 * var(--game-vw)), 112px);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(0 4px 15px #0008);
+}
+.cover .wordmark span {
+  color: #fff;
+  text-shadow: none;
+  margin: 0;
+  font-size: 1em;
+  letter-spacing: -0.045em;
+}
+.cover .wordmark .wordmark-link {
+  color: #a6c4d9;
+  font-size: 0.32em;
+  letter-spacing: 0.22em;
+  margin: 0.48em 0 0.3em 0.15em;
+}
+.cover .wordmark span:last-child {
+  color: #ffdb45;
+  font-size: 1.47em;
+}
+.cover .cover-bottom {
+  left: max(6%, var(--game-safe-left));
+  transform: none;
+  width: min(34%, 360px);
+  gap: 14px;
+  bottom: 4%;
+  padding-bottom: max(8px, var(--game-safe-bottom));
+}
+.cover .play-button {
+  transform: none;
+  font-family: Impact, "Arial Narrow", sans-serif;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  border: 1px solid #ffe894;
+  border-radius: 8px;
+  background: #ffdb45;
+  box-shadow:
+    0 4px 0 #a97916,
+    0 10px 30px #0005;
+}
+.cover .play-button:active {
+  transform: translateY(3px);
+}
+.cover .cover-tools .icon-button {
+  border-radius: 50%;
+  border-width: 1px;
+  background: #06152599;
+}
+.cover .best {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+.cover .keyboard-intro {
+  font-size: 12px;
+}
+.cover .rotate-tip {
+  display: none;
+}
+@container game (max-height: 460px) {
+  .cover .wordmark {
+    top: 9%;
+    font-size: clamp(40px, calc(7.5 * var(--game-vw)), 76px);
+  }
+  .cover .cover-bottom {
+    gap: 8px;
+    bottom: 3%;
+  }
+  .cover .play-button {
+    min-height: 58px;
+    font-size: 26px;
+  }
+  .cover .cover-tools .icon-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@container game (max-height: 350px) {
+  .cover .wordmark {
+    top: 6%;
+    font-size: calc(7.4 * var(--game-vw));
+  }
+  .cover .cover-bottom {
+    gap: 6px;
+    bottom: 2%;
+  }
+  .cover .play-button {
+    min-height: 48px;
+  }
+  .cover .cover-tools .icon-button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .cover .cover-tools svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+@container game (orientation: portrait) {
+  .cover .wordmark {
+    top: 7%;
+    font-size: calc(12 * var(--game-vw));
+  }
+  .cover .cover-bottom {
+    width: 80%;
+    bottom: 3%;
+    left: 10%;
+  }
+  .cover-art {
+    object-position: 65% 50%;
+  }
+}
+
+.steering-wheel {
+  width: var(--pad-size);
+  height: var(--pad-size);
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 6px #00182999);
+}
+.steering-wheel > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.steering-wheel.is-held > svg {
+  filter: brightness(1.15);
+}
+.wheel-state {
+  position: absolute;
+  top: 68%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+.controls .movement:has(.steering-wheel) .control-label {
+  font-size: 12px;
+}
+
+/* Every power remains visible: 5 columns, 3 rows, including short phones. */
+dialog:has(.compact-powers) {
+  width: min(820px, calc(100 * var(--game-dvw) - 24px));
+  padding: 12px;
+  overflow: hidden;
+  border-width: 2px;
+  border-radius: 18px;
+}
+dialog:has(.compact-powers) .sheet-heading {
+  margin: 0 0 6px;
+  height: 40px;
+}
+dialog:has(.compact-powers) .sheet-heading .icon-button {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-width: 2px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.power-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  height: 28px;
+  margin: 0 0 6px;
+  line-height: 1.1;
+}
+.power-summary > strong {
+  color: #0770ad;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+.power-summary > span {
+  flex: 1;
+}
+.power-summary > small {
+  color: #52728c;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.power-list.compact-powers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.compact-powers button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 86px;
+  padding: 5px 2px;
+  gap: 2px;
+  border: 2px solid #b3c5d3;
+  border-radius: 12px;
+  background: #e9f1f7;
+  box-shadow: none;
+  text-align: center;
+}
+.compact-powers button > b {
+  font-size: 12px;
+  line-height: 1;
+}
+.power-list.compact-powers .power-icon {
+  width: 42px;
+  height: 42px;
+}
+.compact-powers button > strong {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  color: #335168;
+  font-size: 12px;
+}
+.compact-powers .power-blocked {
+  opacity: 0.65;
+}
+.compact-powers button[aria-disabled="true"]:active {
+  transform: none;
+}
+.power-list.compact-powers .power-ready {
+  background: #fff3b9;
+  box-shadow: none;
+  border-color: #c9a044;
+}
+@container game (max-height: 400px) {
+  dialog:has(.compact-powers) {
+    padding: 8px;
+    max-height: calc(100 * var(--game-dvh) - 20px);
+  }
+  dialog:has(.compact-powers) .sheet-heading {
+    height: 34px;
+    margin-bottom: 2px;
+  }
+  dialog:has(.compact-powers) .sheet-heading .icon-button {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .power-summary {
+    height: 24px;
+    margin-bottom: 4px;
+    font-size: 12px;
+  }
+  .power-list.compact-powers {
+    gap: 4px;
+  }
+  .compact-powers button {
+    min-height: 64px;
+    padding: 3px 1px;
+    gap: 0;
+    border-radius: 9px;
+  }
+  .power-list.compact-powers .power-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .compact-powers button > b {
+    font-size: 12px;
+  }
+  .compact-powers button > strong {
+    top: 2px;
+    right: 4px;
+    font-size: 12px;
+  }
+}
+@container game (max-width: 600px) and (max-height: 400px) {
+  .steer-options {
+    gap: 4px;
+  }
+  .steer-options button {
+    min-width: 48px;
+    min-height: 52px;
+  }
+  .steer-hint {
+    max-width: 180px;
+  }
+  .team-preview .btn-primary {
+    min-height: 64px;
+  }
+}
+
+.cover .cover-tools .icon-button {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+}
+.cover .play-button {
+  min-height: 64px;
+  font-size: 32px;
+}
+.cover .cover-tools svg {
+  width: 28px;
+  height: 28px;
+}
+dialog:has(.compact-powers) .sheet-heading {
+  height: 64px;
+  margin-bottom: 4px;
+  align-items: flex-start;
+}
+dialog:has(.compact-powers) .sheet-heading h2 {
+  padding-top: 3px;
+}
+dialog:has(.compact-powers) .sheet-heading .icon-button {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+}
+.power-summary {
+  position: absolute;
+  top: 36px;
+  left: 12px;
+  right: 88px;
+  height: 32px;
+  margin: 0;
+  font-size: 12px;
+}
+.power-summary > small {
+  display: none;
+}
+.power-summary > strong {
+  font-size: 16px;
+}
+.compact-powers .power-blocked {
+  opacity: 1;
+  color: #425c74;
+}
+.compact-powers .power-blocked .power-icon {
+  opacity: 0.65;
+}
+.compact-powers button > strong {
+  font-size: 12px;
+}
+.compact-powers button > b {
+  font-size: 12px;
+}
+@container game (max-height: 400px) {
+  .power-summary {
+    top: 30px;
+    left: 10px;
+    right: 84px;
+    font-size: 12px;
+  }
+}
+
+.power-summary {
+  z-index: 4;
+  pointer-events: none;
+  right: 90px;
+}
+.cover .wordmark .wordmark-link {
+  font-size: 32px;
+}
+@container game (max-height: 460px) {
+  .cover .wordmark .wordmark-link {
+    font-size: 16px;
+  }
+}
+.steer-options button {
+  min-width: 64px;
+  min-height: 64px;
+}
+@container game (max-width: 640px) and (orientation: landscape) {
+  .team-layout {
+    grid-template-columns: minmax(230px, 44%) 1fr;
+  }
+  .team-layout:has(#steer-center) {
+    grid-template-columns: minmax(300px, 56%) 1fr;
+  }
+  .steer-options {
+    gap: 4px;
+  }
+  .team-layout:has(#steer-center) .steer-options button {
+    font-size: 12px;
   }
 }

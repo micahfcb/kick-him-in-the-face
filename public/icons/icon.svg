@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0877eb"/><path d="M40 366 472 272v240H40z" fill="#33bd49"/><path d="m41 408 431-94" stroke="#fff" stroke-width="16"/><path d="m121 116 58-9 16 98 66-111 64-10-76 129 111 101-68 11-88-81 15 94-60 9z" fill="#09244c" stroke="#09244c" stroke-width="25" stroke-linejoin="round"/><path d="m111 100 58-9 16 98 66-111 64-10-76 129 111 101-68 11-88-81 15 94-60 9z" fill="#ffdb34" stroke="#09244c" stroke-width="9" stroke-linejoin="round"/><circle cx="342" cy="354" r="68" fill="#fff" stroke="#09244c" stroke-width="9"/><path d="m342 322 29 21-11 34h-36l-11-34zM286 336l26 8m48 32 18 22m-52-20-14 32m61-67 29-9m-61-12v-36" fill="#09244c" stroke="#09244c" stroke-width="9"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <linearGradient id="sky" x2=".2" y2="1"><stop stop-color="#16416a"/><stop offset="1" stop-color="#031023"/></linearGradient>
+  <linearGradient id="orange" x2=".6" y2="1"><stop stop-color="#ffc456"/><stop offset=".42" stop-color="#ff7613"/><stop offset="1" stop-color="#c42701"/></linearGradient>
+  <radialGradient id="ball" cx=".31" cy=".2" r=".88"><stop stop-color="white"/><stop offset=".65" stop-color="#eaf1f8"/><stop offset="1" stop-color="#7794af"/></radialGradient>
+ </defs>
+ <rect width="512" height="512" fill="url(#sky)"/>
+ <path fill="url(#orange)" d="m-50 445 612-294v74L-50 510zM0 533l512-242v32L0 565z"/>
+ <path fill="#021126" stroke="#021126" stroke-width="20" d="M123 113h269l-12 57-161 243h-90l168-242H110z"/>
+ <path fill="url(#orange)" d="M121 98h267l-12 57-161 243h-90l168-242H108z"/>
+ <circle cx="341" cy="323" r="100" fill="url(#ball)" stroke="#071931" stroke-width="11"/>
+ <path d="m315 271 46 12 6 48-42 19-35-33zm-70 33 20 9 5 44-16 12m46 44 11-29 45 4 14 31m57-54-31-13 6-47 34-11m-54-60 3 25-39-8-7-25m-62 20-2 24-25 10" fill="#0b2036"/>
+ <path d="m277 267 39 9m-55 40 31 1m66-32 28-30m-22 74 39 13m-76 3-9 42m35 4 46-39m-128 3 40 36" fill="none" stroke="#0b2036" stroke-width="5"/>
+</svg>

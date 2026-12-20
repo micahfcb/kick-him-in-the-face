@@ -81,6 +81,74 @@ export function PowerIcon({ name }: { name: string }) {
         <path d="m7 33 13-1 6-12 9 24 6-12h16" stroke="white" strokeWidth="4" />
       </>
     ),
+    clear: (
+      <>
+        <path d="m18 45 23-28 8 7-23 28Z" fill="#12b8bf" />
+        <path
+          d="m17 43-9 8 18 6 4-8M13 15l3 6m36 17 6 2M29 6v7"
+          stroke="#ff9d29"
+          strokeWidth="5"
+        />
+      </>
+    ),
+    armor: (
+      <>
+        <path
+          d="M32 6 55 16v17c0 15-23 25-23 25S9 48 9 33V16Z"
+          fill="#8a6ced"
+        />
+        <path
+          d="M32 15 46 22v12c0 7-14 15-14 15S18 41 18 34V22Z"
+          stroke="#d9faff"
+          strokeWidth="4"
+        />
+        <path d="m32 23-7 12h7v9l9-15h-9Z" fill="white" />
+      </>
+    ),
+    warp: (
+      <>
+        <ellipse
+          cx="33"
+          cy="33"
+          rx="19"
+          ry="26"
+          stroke="#8a6ced"
+          strokeWidth="6"
+        />
+        <ellipse cx="33" cy="33" rx="10" ry="18" fill="#c6f6ff" />
+        <path d="M4 32h30m-8-9 10 9-10 9" stroke="#ff9d29" strokeWidth="5" />
+      </>
+    ),
+    refill: (
+      <>
+        <path d="M9 29h47v27H9Z" fill="#ff9d29" />
+        <path d="M6 21h52v12H6Z" fill="#ffd84b" />
+        <path d="M32 21v35" stroke="white" strokeWidth="6" />
+        <path
+          d="M32 21C9 20 14 1 25 10Zm0 0C54 20 50 1 39 10Z"
+          fill="#f35c83"
+        />
+        <path d="m5 11 3 3m49-2 3-3" stroke="#8a6ced" strokeWidth="4" />
+      </>
+    ),
+    slow: (
+      <>
+        <circle
+          cx="32"
+          cy="34"
+          r="23"
+          fill="#d8f4ff"
+          stroke="#0877eb"
+          strokeWidth="4"
+        />
+        <path
+          d="M32 21v14l10 6M26 5h12M32 5v6"
+          stroke="#0877eb"
+          strokeWidth="5"
+        />
+        <path d="M3 28h13M1 39h12M6 50h11" stroke="#ff9d29" strokeWidth="4" />
+      </>
+    ),
     ghost: (
       <>
         <path d="M13 54V29a19 19 0 0 1 38 0v25l-10-6-9 7-9-7Z" fill="#a5f3d9" />

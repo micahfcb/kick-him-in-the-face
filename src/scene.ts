@@ -1,4 +1,9 @@
 import * as T from "three";
+import { makeAthlete } from "./athlete.ts";
+import { makeGift } from "./gift.ts";
+import { wreckVisuals } from "./wreck.ts";
+import { makeVehicle, preserveVehicleSlots } from "./vehicles.ts";
+import { aerialVisuals } from "./aerial.ts";
 import { framing, renderPixelRatio } from "./framing.ts";
 import { createEnvironment } from "./environment.ts";
 import {
@@ -13,24 +18,19 @@ import { teams } from "./cities.ts";
 import { conformRing } from "./field-surface.ts";
 import { ground, weather, type Weather } from "./field.ts";
 
-type Cube = {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-  h: number;
-  d: number;
-  c: T.ColorRepresentation;
-};
 type Mini = {
   root: T.Group;
   body: T.Group;
-  arms: T.Group[];
-  legs: T.Group[];
+  arms: T.Bone[];
+  legs: T.Bone[];
   shield: T.Mesh;
   ring: T.Mesh;
-  knees: T.Group[];
-  elbows: T.Group[];
+  animate: (
+    phase: number,
+    moving: boolean,
+    kick: number,
+    backwards: boolean,
+  ) => void;
   kickTime: number;
 };
 const ink = "#09244c",
@@ -62,45 +62,6 @@ function box(
   m.receiveShadow = true;
   g.add(m);
   return m;
-}
-function batch(g: T.Object3D, items: Cube[]) {
-  if (!items.length) return;
-  const m = new T.InstancedMesh(cubeGeo, flat, items.length),
-    a = new T.Object3D(),
-    c = new T.Color();
-  items.forEach((b, i) => {
-    a.position.set(b.x, b.y, b.z);
-    a.scale.set(b.w, b.h, b.d);
-    a.updateMatrix();
-    m.setMatrixAt(i, a.matrix);
-    m.setColorAt(i, c.set(b.c));
-  });
-  m.castShadow = true;
-  m.receiveShadow = true;
-  m.computeBoundingSphere();
-  g.add(m);
-  return m;
-}
-function batchJoint(group: T.Group) {
-  const cubes: Cube[] = [];
-  for (const child of [...group.children])
-    if (
-      child instanceof T.Mesh &&
-      child.geometry === cubeGeo &&
-      child.rotation.z === 0
-    ) {
-      cubes.push({
-        x: child.position.x,
-        y: child.position.y,
-        z: child.position.z,
-        w: child.scale.x,
-        h: child.scale.y,
-        d: child.scale.z,
-        c: (child.material as T.MeshLambertMaterial).color.getHex(),
-      });
-      group.remove(child);
-    }
-  batch(group, cubes);
 }
 function label(text: string, color = white, bg = "transparent", size = 128) {
   const canvas = document.createElement("canvas");
@@ -166,120 +127,10 @@ function ring(g: T.Object3D, r: number, color: string, width = 0.08) {
   return m;
 }
 function mini(id: number, color: string, accent: string): Mini {
-  const root = new T.Group(),
-    body = new T.Group();
+  const root = new T.Group();
+  const { body, arms, legs, animate } = makeAthlete(id, color, accent);
   root.add(body);
   body.rotation.order = "YXZ";
-  const skin = [
-    "#bb713c",
-    "#f1b57a",
-    "#8b4d2c",
-    "#e6a472",
-    "#cc8856",
-    "#f0c192",
-    "#875538",
-    "#eab17d",
-  ][id % 8]!;
-  const hair = [
-    "#34251f",
-    "#533020",
-    "#211d23",
-    "#e6c452",
-    "#302021",
-    "#bb7135",
-    "#332820",
-    "#201e23",
-  ][id % 8]!;
-  const cubes: Cube[] = [];
-  const add = (
-    c: string,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-  ) => cubes.push({ c, x, y, z, w, h, d });
-  add(color, 0, 1.25, 0, 0.89, 0.79, 0.54);
-  add(white, 0, 1.61, -0.02, 0.32, 0.12, 0.58);
-  add(color, 0, 1.56, -0.04, 0.16, 0.17, 0.61);
-  add("#17365b", 0, 0.78, 0, 0.83, 0.3, 0.55);
-  add(accent, -0.35, 1.25, 0, 0.055, 0.6, 0.57);
-  add(accent, 0.35, 1.25, 0, 0.055, 0.6, 0.57);
-  add(skin, 0, 1.98, -0.035, 0.82, 0.72, 0.73);
-  add(skin, -0.45, 1.96, 0, 0.16, 0.25, 0.27);
-  add(skin, 0.45, 1.96, 0, 0.16, 0.25, 0.27);
-  // Square expressive face looks toward local -Z.
-  add(ink, -0.19, 2.01, -0.415, 0.12, 0.18, 0.035);
-  add(ink, 0.19, 2.01, -0.415, 0.12, 0.18, 0.035);
-  add(white, -0.21, 2.055, -0.438, 0.035, 0.06, 0.02);
-  add(white, 0.17, 2.055, -0.438, 0.035, 0.06, 0.02);
-  add("#f3c39a", 0, 1.9, -0.44, 0.13, 0.11, 0.09);
-  add("#612d23", 0, 1.8, -0.412, 0.32, 0.085, 0.035);
-  add(white, 0, 1.825, -0.436, 0.24, 0.035, 0.015);
-  for (let x = -2; x <= 2; x++)
-    for (let z = -2; z <= 1; z++) {
-      const h = 0.22 + ((x * x + z * 3 + id + 20) % 3) * 0.055;
-      add(hair, x * 0.185, 2.35 + h * 0.2, z * 0.185 + 0.045, 0.22, h, 0.23);
-      if ((x === -2 || x === 2) && z >= 0)
-        add(hair, x * 0.185, 2.17, z * 0.185 + 0.04, 0.23, 0.3, 0.24);
-    }
-  // Rear skull is fully covered: the camera sees curls, never a blank skin face.
-  for (let x = -2; x <= 2; x++)
-    for (let y = 0; y < 3; y++)
-      add(
-        hair,
-        x * 0.18,
-        1.89 + y * 0.18,
-        0.345 + (x % 2) * 0.025,
-        0.23,
-        0.24,
-        0.22,
-      );
-  batch(body, cubes);
-  const elbows: T.Group[] = [],
-    knees: T.Group[] = [];
-  const arms = [-1, 1].map((side) => {
-    const p = new T.Group();
-    p.position.set(side * 0.58, 1.5, 0);
-    box(p, color, 0, -0.15, 0, 0.34, 0.38, 0.38);
-    box(p, accent, 0, -0.32, 0, 0.35, 0.08, 0.39);
-    const elbow = new T.Group();
-    elbow.position.y = -0.34;
-    box(elbow, skin, 0, -0.18, 0, 0.29, 0.35, 0.31);
-    box(elbow, skin, 0, -0.38, -0.03, 0.34, 0.23, 0.35);
-    batchJoint(elbow);
-    batchJoint(p);
-    p.add(elbow);
-    elbows.push(elbow);
-    body.add(p);
-    return p;
-  });
-  const legs = [-1, 1].map((side) => {
-    const p = new T.Group();
-    p.position.set(side * 0.24, 0.75, 0);
-    box(p, skin, 0, -0.14, 0, 0.3, 0.29, 0.33);
-    const knee = new T.Group();
-    knee.position.y = -0.28;
-    box(knee, white, 0, -0.15, 0, 0.32, 0.3, 0.36);
-    // Longer toe points local -Z, matching eyes and movement.
-    box(knee, ink, 0, -0.35, -0.14, 0.39, 0.2, 0.69);
-    box(knee, gold, 0, -0.44, -0.18, 0.4, 0.055, 0.65);
-    box(knee, white, 0, -0.27, -0.32, 0.23, 0.045, 0.12);
-    batchJoint(knee);
-    batchJoint(p);
-    p.add(knee);
-    knees.push(knee);
-    body.add(p);
-    return p;
-  });
-  // A fixed jersey number on +Z, with no billboard or face on the back.
-  if (id === 0) {
-    box(body, ink, 0, 1.25, 0.282, 0.5, 0.57, 0.025);
-    box(body, white, 0, 1.46, 0.305, 0.38, 0.095, 0.025);
-    const stroke = box(body, white, 0.045, 1.23, 0.305, 0.1, 0.45, 0.025);
-    stroke.rotation.z = -0.32;
-  }
   root.userData.kit = color + accent;
   const shadow = disc(root, 0.13, 0.1, 0.8, ink, 0.35, 0.018);
   shadow.scale.z = 0.8;
@@ -306,55 +157,11 @@ function mini(id: number, color: string, accent: string): Mini {
     body,
     arms,
     legs,
-    knees,
-    elbows,
+    animate,
     shield,
     ring: r,
     kickTime: 1,
   };
-}
-function car(): T.Group {
-  const g = new T.Group(),
-    a: Cube[] = [];
-  const b = (
-    c: string,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-  ) => a.push({ c, x, y, z, w, h, d });
-  b("#987373", 0, 0.42, 0, 1.55, 0.28, 2.7);
-  b("#fff5ee", 0, 0.78, 0, 1.65, 0.55, 2.65);
-  b("#fff5ee", 0, 1.13, 0.12, 1.48, 0.22, 2.2);
-  b("#fff5ee", 0, 1.36, 0.24, 1.23, 0.48, 1.25);
-  b("#b9e8ff", 0, 1.4, -0.43, 1.08, 0.35, 0.055);
-  b("#19394f", 0, 1.4, 0.89, 1.08, 0.3, 0.04);
-  b("#8fd7ff", -0.64, 1.4, 0.22, 0.04, 0.31, 1.1);
-  b("#8fd7ff", 0.64, 1.4, 0.22, 0.04, 0.31, 1.1);
-  b("#fff5ee", 0, 1.66, 0.24, 1.32, 0.15, 1.38);
-  for (const x of [-0.27, 0.27]) {
-    b(white, x, 1.11, -0.86, 0.17, 0.03, 0.95);
-    b(white, x, 1.75, 0.23, 0.17, 0.025, 1.3);
-    b(white, x, 1.1, 1.13, 0.17, 0.03, 0.32);
-  }
-  b(ink, 0, 0.63, -1.38, 0.82, 0.25, 0.08);
-  b("#daf9ff", -0.6, 0.86, -1.37, 0.38, 0.2, 0.07);
-  b("#daf9ff", 0.6, 0.86, -1.37, 0.38, 0.2, 0.07);
-  b("#ff553d", -0.6, 0.8, 1.37, 0.35, 0.18, 0.07);
-  b("#ff553d", 0.6, 0.8, 1.37, 0.35, 0.18, 0.07);
-  b("#b6d2e5", 0, 0.41, -1.4, 1.5, 0.12, 0.15);
-  for (const x of [-0.83, 0.83])
-    for (const z of [-0.86, 0.9]) {
-      b("#172238", x, 0.4, z, 0.27, 0.65, 0.65);
-      b("#b3c7d3", x * 1.18, 0.4, z, 0.03, 0.33, 0.33);
-    }
-  const body = batch(g, a)!;
-  body.material = flat.clone();
-  body.name = "carBody";
-  disc(g, 0.15, 0.1, 1.4, ink, 0.24);
-  return g;
 }
 function football() {
   const g = new T.Group();
@@ -427,8 +234,11 @@ export function createScene(canvas: HTMLCanvasElement) {
   renderer.shadowMap.autoUpdate = false;
   let lastShadow = -Infinity;
   const scene = new T.Scene();
+  const aerial = aerialVisuals(scene);
+  const wrecks = wreckVisuals(scene);
+  const previousCars: Game["cars"] = [];
   const skyCanvas = document.createElement("canvas");
-  skyCanvas.width = 16;
+  skyCanvas.width = 1024;
   skyCanvas.height = 512;
   const skyContext = skyCanvas.getContext("2d")!;
   const skyGradient = skyContext.createLinearGradient(0, 0, 0, 512);
@@ -436,14 +246,14 @@ export function createScene(canvas: HTMLCanvasElement) {
   skyGradient.addColorStop(0.6, "#62c8ff");
   skyGradient.addColorStop(1, "#d3f4ff");
   skyContext.fillStyle = skyGradient;
-  skyContext.fillRect(0, 0, 16, 512);
+  skyContext.fillRect(0, 0, 1024, 512);
   const skyTexture = new T.CanvasTexture(skyCanvas);
   skyTexture.colorSpace = T.SRGBColorSpace;
   scene.background = skyTexture;
-  scene.fog = new T.Fog("#a1d9ef", 135, 370);
-  scene.add(new T.HemisphereLight("#e1f2ff", "#b4c8ac", 2.0));
-  const sun = new T.DirectionalLight("#fff0cf", 2.4);
-  sun.position.set(-22, 42, 18);
+  scene.fog = new T.Fog("#c8d9d7", 95, 310);
+  scene.add(new T.HemisphereLight("#dceafa", "#647956", 1.6));
+  const sun = new T.DirectionalLight("#ffdfae", 3.0);
+  sun.position.set(-32, 38, 13);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -34;
@@ -528,69 +338,109 @@ export function createScene(canvas: HTMLCanvasElement) {
   boundarySparks.frustumCulled = false;
   scene.add(boundarySparks);
   const sparkTransform = new T.Object3D();
-  const goalVisual = new T.Group();
-  scene.add(goalVisual);
-  const goalFrame = new T.Group();
-  goalVisual.add(goalFrame);
-  for (const x of [-4.4, 4.4]) {
-    box(goalFrame, white, x, 1.9, 2.5, 0.22, 3.8, 0.22);
-    box(goalFrame, "#71efff", x, 0.12, 3.6, 0.18, 0.24, 2.3);
-  }
-  box(goalFrame, white, 0, 3.8, 2.5, 9, 0.24, 0.24);
-  box(goalFrame, "#71efff", 0, 0.18, 4.7, 9, 0.15, 0.18);
-  const netPoints: number[] = [];
-  for (let x = -4.4; x <= 4.41; x += 0.55)
-    netPoints.push(x, 0, 4.7, x, 3.8, 2.5);
-  for (let y = 0.4; y <= 3.81; y += 0.4)
-    netPoints.push(
-      -4.4,
-      y,
-      4.7 - (y / 3.8) * 2.2,
-      4.4,
-      y,
-      4.7 - (y / 3.8) * 2.2,
+  function makeGoal() {
+    const goalVisual = new T.Group();
+    scene.add(goalVisual);
+    const goalFrame = new T.Group();
+    goalVisual.add(goalFrame);
+    const postMaterial = new T.MeshStandardMaterial({
+      color: "#f7f5e9",
+      metalness: 0.28,
+      roughness: 0.38,
+    });
+    const pole = (a: T.Vector3, b: T.Vector3, r = 0.1) => {
+      const length = a.distanceTo(b),
+        mesh = new T.Mesh(
+          new T.CylinderGeometry(r, r, length, 10),
+          postMaterial,
+        );
+      mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        b.clone().sub(a).normalize(),
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      goalFrame.add(mesh);
+    };
+    for (const x of [-4.4, 4.4]) {
+      pole(new T.Vector3(x, 0, 2.5), new T.Vector3(x, 3.8, 2.5));
+      pole(new T.Vector3(x, 0, 4.7), new T.Vector3(x, 3.2, 4.7), 0.055);
+      pole(new T.Vector3(x, 3.8, 2.5), new T.Vector3(x, 3.2, 4.7), 0.055);
+      pole(new T.Vector3(x, 0.05, 2.5), new T.Vector3(x, 0.05, 4.7), 0.055);
+    }
+    pole(new T.Vector3(-4.4, 3.8, 2.5), new T.Vector3(4.4, 3.8, 2.5));
+    pole(new T.Vector3(-4.4, 3.2, 4.7), new T.Vector3(4.4, 3.2, 4.7), 0.055);
+    const netPoints: number[] = [];
+    for (let x = -4.4; x <= 4.41; x += 0.4) {
+      netPoints.push(x, 0, 4.7, x, 3.2, 4.7);
+      netPoints.push(x, 3.2, 4.7, x, 3.8, 2.5);
+    }
+    for (let y = 0.0; y <= 3.21; y += 0.4) {
+      netPoints.push(-4.4, y, 4.7, 4.4, y, 4.7);
+      for (const x of [-4.4, 4.4])
+        netPoints.push(x, y, 4.7, x, (y * 3.8) / 3.2, 2.5);
+    }
+    for (let z = 2.5; z <= 4.71; z += 0.4) {
+      const top = 3.8 - ((z - 2.5) * 0.6) / 2.2;
+      netPoints.push(-4.4, top, z, 4.4, top, z);
+      for (const x of [-4.4, 4.4]) netPoints.push(x, 0, z, x, top, z);
+    }
+    const netGeo = new T.BufferGeometry();
+    netGeo.setAttribute("position", new T.Float32BufferAttribute(netPoints, 3));
+    const net = new T.LineSegments(
+      netGeo,
+      new T.LineBasicMaterial({
+        color: "#f3f1df",
+        transparent: true,
+        opacity: 0.32,
+      }),
     );
-  const netGeo = new T.BufferGeometry();
-  netGeo.setAttribute("position", new T.Float32BufferAttribute(netPoints, 3));
-  const net = new T.LineSegments(
-    netGeo,
-    new T.LineBasicMaterial({
-      color: "#d8ffff",
-      transparent: true,
-      opacity: 0.48,
-    }),
-  );
-  goalFrame.add(net);
-  const safeFootprint = new T.Group();
-  scene.add(safeFootprint);
-  const safeRing = ring(safeFootprint, GOAL_RADIUS, "#adffff", 0.26);
-  const safeGlow = ring(safeFootprint, GOAL_RADIUS + 0.18, "#2cd9ed", 0.45);
-  (safeGlow.material as T.MeshBasicMaterial).transparent = true;
-  (safeGlow.material as T.MeshBasicMaterial).opacity = 0.22;
-  const safeFill = new T.Mesh(
-    new T.CircleGeometry(GOAL_RADIUS, 80),
-    new T.MeshBasicMaterial({
-      color: "#42e6f1",
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  );
-  safeFill.rotation.x = -Math.PI / 2;
-  safeFill.position.y = 0.04;
-  safeFootprint.add(safeFill);
-  const goalBeacon = label("SAFE", white, "#107b91", 96);
-  goalBeacon.position.set(0, 5, 2.5);
-  goalVisual.add(goalBeacon);
-  const goalCountdown = Array.from({ length: 11 }, (_, i) => {
-    const s = label(String(i + 1), white, "#107b91", 128);
-    s.position.set(0, 5, 2.5);
-    s.scale.set(1.6, 1, 1);
-    s.visible = false;
-    goalVisual.add(s);
-    return s;
-  });
+    goalFrame.add(net);
+    const safeFootprint = new T.Group();
+    scene.add(safeFootprint);
+    const safeRing = ring(safeFootprint, GOAL_RADIUS, "#adffff", 0.26);
+    const safeGlow = ring(safeFootprint, GOAL_RADIUS + 0.18, "#2cd9ed", 0.45);
+    (safeGlow.material as T.MeshBasicMaterial).transparent = true;
+    (safeGlow.material as T.MeshBasicMaterial).opacity = 0.22;
+    const safeFill = new T.Mesh(
+      new T.CircleGeometry(GOAL_RADIUS, 80),
+      new T.MeshBasicMaterial({
+        color: "#42e6f1",
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    );
+    safeFill.rotation.x = -Math.PI / 2;
+    safeFill.position.y = 0.04;
+    safeFootprint.add(safeFill);
+    const goalBeacon = label("SAFE", white, "#107b91", 96);
+    goalBeacon.position.set(0, 5, 2.5);
+    goalVisual.add(goalBeacon);
+    const goalCountdown = Array.from({ length: 11 }, (_, i) => {
+      const s = label(String(i + 1), white, "#107b91", 128);
+      s.position.set(0, 5, 2.5);
+      s.scale.set(1.6, 1, 1);
+      s.visible = false;
+      goalVisual.add(s);
+      return s;
+    });
+    return {
+      goalVisual,
+      goalFrame,
+      netGeo,
+      netPoints,
+      safeFootprint,
+      safeRing,
+      safeGlow,
+      safeFill,
+      goalBeacon,
+      goalCountdown,
+    };
+  }
+  const goals = Array.from({ length: 3 }, () => makeGoal());
   // Small weather particles stay around the camera; the whole field is never simulated.
   const rainPositions = new Float32Array(160 * 6),
     snowPositions = new Float32Array(160 * 3);
@@ -629,25 +479,27 @@ export function createScene(canvas: HTMLCanvasElement) {
     const segments: T.Mesh[] = [];
     for (let i = 0; i < 24; i++) {
       const dash = new T.Group();
-      const border = new T.Mesh(
-        new T.PlaneGeometry(0.68, 0.81),
-        new T.MeshBasicMaterial({ color: ink }),
-      );
-      border.rotation.x = -Math.PI / 2;
-      border.position.y = 0.065;
       const fill = new T.Mesh(
-        new T.PlaneGeometry(0.46, 0.66),
-        new T.MeshBasicMaterial({ color }),
+        new T.CircleGeometry(0.22, 12),
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.8,
+          depthWrite: false,
+        }),
       );
       fill.rotation.x = -Math.PI / 2;
-      fill.position.y = 0.071;
-      dash.add(border, fill);
+      fill.position.y = 0.075;
+      fill.scale.setScalar(1 - i / 36);
+      dash.add(fill);
       parent.add(dash);
-      segments.push(border);
+      segments.push(fill);
     }
     return segments;
   };
   const aimDashes = path(aimGroup, white);
+  const carTarget = ring(scene, 2.1, "#ffe294", 0.1);
+  carTarget.visible = false;
   const tipShape = new T.Shape();
   tipShape.moveTo(0, -0.72);
   tipShape.lineTo(0.58, 0.3);
@@ -682,7 +534,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   scene.add(fx);
   type Particle = { mesh: T.Mesh; v: T.Vector3; life: number; ttl: number };
   const particles: Particle[] = [];
-  const dustGeo = new T.BoxGeometry(1, 1, 1);
+  const dustGeo = new T.SphereGeometry(0.7, 5, 4);
   const particleBatch = new T.InstancedMesh(dustGeo, flat, 96);
   particleBatch.count = 0;
   particleBatch.frustumCulled = false;
@@ -720,13 +572,27 @@ export function createScene(canvas: HTMLCanvasElement) {
           ? ["#617da5", "#9bb6cb", "#c8d8df"]
           : venueWeather === "snow"
             ? ["#819cc1", "#b4d0df", "#e1eceb"]
-            : ["#1686e9", "#7bcded", "#d6eddf"];
+            : ["#327baa", "#9ec8db", "#e3e9df"];
     const gradient = skyContext.createLinearGradient(0, 0, 0, 512);
     gradient.addColorStop(0, colors[0]!);
     gradient.addColorStop(0.62, colors[1]!);
     gradient.addColorStop(1, colors[2]!);
     skyContext.fillStyle = gradient;
-    skyContext.fillRect(0, 0, 16, 512);
+    skyContext.fillRect(0, 0, 1024, 512);
+    // Soft distant cloud bands keep the horizon calm and the field legible.
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 173) % 1100) - 40;
+      const y = 80 + ((i * 43) % 170);
+      skyContext.save();
+      skyContext.translate(x, y);
+      skyContext.scale(3.8, 1);
+      const cloud = skyContext.createRadialGradient(0, 0, 2, 0, 0, 33);
+      cloud.addColorStop(0, "rgba(255,250,239,.16)");
+      cloud.addColorStop(1, "rgba(255,255,255,0)");
+      skyContext.fillStyle = cloud;
+      skyContext.fillRect(-34, -34, 68, 68);
+      skyContext.restore();
+    }
     skyTexture.needsUpdate = true;
     (scene.fog as T.Fog).color.set(colors[1]!);
     sun.color.set(
@@ -734,10 +600,10 @@ export function createScene(canvas: HTMLCanvasElement) {
         ? "#ffcf9c"
         : venueWeather === "rain"
           ? "#d7e6f1"
-          : "#fff0cf",
+          : "#ffe1b4",
     );
     sun.intensity =
-      venueWeather === "rain" ? 1.1 : venueWeather === "snow" ? 1.7 : 2.4;
+      venueWeather === "rain" ? 1.5 : venueWeather === "snow" ? 2.2 : 3.0;
     const group = environment.group;
     world.add(group);
     city = index;
@@ -786,6 +652,11 @@ export function createScene(canvas: HTMLCanvasElement) {
           m.root.traverse((o) => {
             if (o instanceof T.InstancedMesh) o.dispose();
             if (o instanceof T.Mesh) {
+              if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
+              for (const m of Array.isArray(o.material)
+                ? o.material
+                : [o.material])
+                if ("map" in m) (m as T.MeshStandardMaterial).map?.dispose();
               if (o.geometry !== cubeGeo && o.geometry !== circleGeo)
                 o.geometry.dispose();
               const materials = Array.isArray(o.material)
@@ -835,22 +706,22 @@ export function createScene(canvas: HTMLCanvasElement) {
         cameraYaw +=
           delta * (1 - Math.exp(-Math.max(dt, 0) * (hero.id === 0 ? 14 : 3)));
       }
-      sun.position.set(hero.x - 22, ground(hero.x, hero.z) + 42, hero.z + 18);
+      sun.position.set(hero.x - 32, ground(hero.x, hero.z) + 38, hero.z + 13);
       sun.target.position.set(hero.x, ground(hero.x, hero.z), hero.z);
       const landscape = lastW > lastH,
         forwardX = Math.sin(cameraYaw),
         forwardZ = -Math.cos(cameraYaw),
         view = framing(lastW, lastH),
-        behind = view.behind;
+        behind = view.behind * 0.7;
       camera.position.set(
-        follow.x - forwardX * behind,
-        follow.y + view.eye,
-        follow.z - forwardZ * behind,
+        follow.x - forwardX * behind - forwardZ * 1.65,
+        follow.y + view.eye * 0.8,
+        follow.z - forwardZ * behind + forwardX * 1.65,
       );
       camera.lookAt(
-        follow.x + forwardX * view.ahead,
+        follow.x + forwardX * view.ahead - forwardZ * 1.65,
         follow.y + view.target,
-        follow.z + forwardZ * view.ahead,
+        follow.z + forwardZ * view.ahead + forwardX * 1.65,
       );
       camera.updateMatrixWorld();
       const radius = game.radius;
@@ -871,50 +742,66 @@ export function createScene(canvas: HTMLCanvasElement) {
         );
       wallPositions.needsUpdate = true;
       boundaryWall.geometry.computeBoundingSphere();
-      const goal = game.goal;
-      goalVisual.visible = safeFootprint.visible = !!goal;
-      if (goal) {
-        goalVisual.position.set(goal.x, ground(goal.x, goal.z), goal.z);
-        goalFrame.rotation.y = Math.atan2(goal.x, goal.z);
-        const ca = Math.cos(goalFrame.rotation.y),
-          sa = Math.sin(goalFrame.rotation.y),
-          gy = ground(goal.x, goal.z);
-        for (const child of goalFrame.children)
-          if (child instanceof T.Mesh) {
-            const base = (child.userData.baseY ??= child.position.y) as number;
-            child.position.y =
-              base +
-              ground(
-                goal.x + child.position.x * ca + child.position.z * sa,
-                goal.z - child.position.x * sa + child.position.z * ca,
-              ) -
-              gy;
+      goals.forEach((visual, index) => {
+        const {
+          goalVisual,
+          goalFrame,
+          netGeo,
+          netPoints,
+          safeFootprint,
+          safeRing,
+          safeGlow,
+          safeFill,
+          goalBeacon,
+          goalCountdown,
+        } = visual;
+        const goal = game.goals[index];
+
+        goalVisual.visible = safeFootprint.visible = !!goal;
+        if (goal) {
+          goalVisual.position.set(goal.x, ground(goal.x, goal.z), goal.z);
+          goalFrame.rotation.y = Math.atan2(goal.x, goal.z);
+          const ca = Math.cos(goalFrame.rotation.y),
+            sa = Math.sin(goalFrame.rotation.y),
+            gy = ground(goal.x, goal.z);
+          for (const child of goalFrame.children)
+            if (child instanceof T.Mesh) {
+              const base = (child.userData.baseY ??=
+                child.position.y) as number;
+              child.position.y =
+                base +
+                ground(
+                  goal.x + child.position.x * ca + child.position.z * sa,
+                  goal.z - child.position.x * sa + child.position.z * ca,
+                ) -
+                gy;
+            }
+          const nv = netGeo.getAttribute("position");
+          for (let i = 0; i < nv.count; i++) {
+            const x = netPoints[i * 3]!,
+              z = netPoints[i * 3 + 2]!;
+            nv.setY(
+              i,
+              netPoints[i * 3 + 1]! +
+                ground(goal.x + x * ca + z * sa, goal.z - x * sa + z * ca) -
+                gy,
+            );
           }
-        const nv = netGeo.getAttribute("position");
-        for (let i = 0; i < nv.count; i++) {
-          const x = netPoints[i * 3]!,
-            z = netPoints[i * 3 + 2]!;
-          nv.setY(
-            i,
-            netPoints[i * 3 + 1]! +
-              ground(goal.x + x * ca + z * sa, goal.z - x * sa + z * ca) -
-              gy,
+          nv.needsUpdate = true;
+          safeFootprint.position.set(goal.x, 0, goal.z);
+          conformRing(safeRing, goal.x, goal.z);
+          conformRing(safeGlow, goal.x, goal.z);
+          conformRing(safeFill, goal.x, goal.z);
+          goalBeacon.visible = goal.remaining <= 0;
+          goalCountdown.forEach(
+            (s, i) =>
+              (s.visible =
+                goal.remaining > 0 && i + 1 === Math.ceil(goal.remaining)),
           );
+          (safeGlow.material as T.MeshBasicMaterial).opacity =
+            0.28 + (reduce ? 0 : (Math.sin(elapsed * 2) + 1) * 0.07);
         }
-        nv.needsUpdate = true;
-        safeFootprint.position.set(goal.x, 0, goal.z);
-        conformRing(safeRing, goal.x, goal.z);
-        conformRing(safeGlow, goal.x, goal.z);
-        conformRing(safeFill, goal.x, goal.z);
-        goalBeacon.visible = goal.remaining <= 0;
-        goalCountdown.forEach(
-          (s, i) =>
-            (s.visible =
-              goal.remaining > 0 && i + 1 === Math.ceil(goal.remaining)),
-        );
-        (safeGlow.material as T.MeshBasicMaterial).opacity =
-          0.28 + (reduce ? 0 : (Math.sin(elapsed * 2) + 1) * 0.07);
-      }
+      });
       rain.visible = venueWeather === "rain";
       snow.visible = venueWeather === "snow";
       if (!reduce && (rain.visible || snow.visible)) {
@@ -983,14 +870,16 @@ export function createScene(canvas: HTMLCanvasElement) {
             k = knockouts[i] = { age: 0, puff, burst: false };
           }
           k.age += Math.max(0, dt);
-          const progress = Math.min(1, k.age / 0.72);
+          const progress = Math.min(1, k.age / (p.lifted ? 1.4 : 0.72));
           m.root.visible = progress < 1;
           m.root.position.set(
             p.x,
             ground(p.x, p.z) +
-              (reduce
-                ? Math.sin(progress * Math.PI) * 0.35
-                : Math.sin(progress * Math.PI) * 1.8),
+              (p.lifted
+                ? progress * (reduce ? 2 : 14)
+                : reduce
+                  ? Math.sin(progress * Math.PI) * 0.35
+                  : Math.sin(progress * Math.PI) * 1.8),
             p.z,
           );
           m.body.rotation.y =
@@ -1037,8 +926,6 @@ export function createScene(canvas: HTMLCanvasElement) {
         m.body.rotation.y = Math.atan2(-p.dx, -p.dz);
         // Rotation maps local -Z to (dx,dz), also during chase and backpedal.
         const phase = elapsed * 15 + i;
-        const run =
-          p.moving && !reduce ? Math.sin(phase) * (backwards ? -0.5 : 0.85) : 0;
         if (game.events.some((e) => e.kind === "kick" && e.player === i))
           m.kickTime = 0;
         m.kickTime += Math.max(0, dt);
@@ -1047,18 +934,15 @@ export function createScene(canvas: HTMLCanvasElement) {
         m.body.rotation.x = p.moving ? (backwards ? 0.07 : -0.12) : -0.025;
         m.body.position.y =
           p.moving && !reduce ? Math.abs(Math.sin(phase)) * 0.075 : 0;
-        m.arms.forEach((v, j) => {
-          v.rotation.x = run * (j ? 1 : -1) * 0.85 - kick * 0.35;
-          v.rotation.z = (j ? -1 : 1) * (0.13 + kick * 0.18);
-          m.elbows[j]!.rotation.x = 0.65 + Math.abs(run) * 0.35;
-        });
-        m.legs.forEach((v, j) => {
-          const stride = run * (j ? -1 : 1);
-          v.rotation.x = stride + (j ? kick * 1.5 : -kick * 0.2);
-          m.knees[j]!.rotation.x = -Math.max(0, -stride) * 0.9 * (1 - kick);
-        });
+        m.animate(
+          reduce ? 0 : phase,
+          p.moving && !reduce,
+          reduce ? 0 : kick,
+          backwards,
+        );
         m.shield.visible =
           p.shield ||
+          p.armor > 0 ||
           p.ghost > 0 ||
           p.magnet > 0 ||
           p.freeze > 0 ||
@@ -1080,7 +964,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         );
         if (p.speed > 0 && p.moving && dt > 0 && Math.random() < 0.16)
           burst(p.x - p.dx, p.z - p.dz, p.color, 1);
-        m.shield.rotation.y = elapsed;
+        m.shield.rotation.y = reduce ? 0 : elapsed;
       });
       game.balls.forEach((b, i) => {
         if (!balls[i]) {
@@ -1147,8 +1031,8 @@ export function createScene(canvas: HTMLCanvasElement) {
               ? Math.abs(Math.sin(elapsed * 13)) * 0.09
               : 0;
           const dribble = {
-            x: hero.x - hero.dz * 1.02 + hero.dx * 0.85,
-            z: hero.z + hero.dx * 1.02 + hero.dz * 0.85,
+            x: hero.x - hero.dz * 0.58 + hero.dx * 0.65,
+            z: hero.z + hero.dx * 0.58 + hero.dz * 0.65,
           };
           const radial = Math.hypot(dribble.x, dribble.z);
           const keepInside = Math.min(
@@ -1158,22 +1042,18 @@ export function createScene(canvas: HTMLCanvasElement) {
           m.position.set(
             dribble.x * keepInside,
             ground(dribble.x * keepInside, dribble.z * keepInside) +
-              0.47 +
+              0.35 +
               dribbleBob,
             dribble.z * keepInside,
           );
           if (hero.moving && dt > 0) m.rotation.x += dt * 8;
         } else {
           visual.release = Math.min(1, visual.release + Math.max(0, dt) / 0.13);
-          m.position.set(
-            b.x,
-            ground(b.x, b.z) + (b.holder !== null ? 0.65 : 0.45),
-            b.z,
-          );
+          m.position.set(b.x, ground(b.x, b.z) + (b.giant ? 0.61 : 0.35), b.z);
           if (visual.release < 1)
             m.position.lerp(visual.from, 1 - visual.release);
         }
-        m.scale.setScalar(b.giant ? 1.8 : 1);
+        m.scale.setScalar((b.giant ? 1.8 : 1) * 0.77);
         if (dt > 0) {
           m.rotation.x += b.vz * dt * 2;
           m.rotation.z -= b.vx * dt * 2;
@@ -1185,9 +1065,11 @@ export function createScene(canvas: HTMLCanvasElement) {
         balls[i]!.visible = false;
         ballDanger[i]!.visible = false;
       }
+      aerial.draw(game, elapsed, reduce);
+      preserveVehicleSlots(previousCars, game.cars, cars, carWarnings);
       game.cars.forEach((c, i) => {
         if (!cars[i]) {
-          cars[i] = car();
+          cars[i] = makeVehicle(c.variant, i);
           scene.add(cars[i]!);
           const w = new T.Group();
           const r = ring(w, 1.4, "#ff5333", 0.14);
@@ -1222,6 +1104,21 @@ export function createScene(canvas: HTMLCanvasElement) {
           scene.add(w);
           carWarnings[i] = w;
         }
+        if (cars[i]!.userData.variant !== (c.variant ?? "sport")) {
+          const old = cars[i]!;
+          scene.remove(old);
+          old.traverse((o) => {
+            if (o instanceof T.Mesh) {
+              o.geometry.dispose();
+              for (const material of Array.isArray(o.material)
+                ? o.material
+                : [o.material])
+                material.dispose();
+            }
+          });
+          cars[i] = makeVehicle(c.variant, i);
+          scene.add(cars[i]!);
+        }
         const m = cars[i]!;
         m.visible = true;
         m.traverse((o) => {
@@ -1236,10 +1133,13 @@ export function createScene(canvas: HTMLCanvasElement) {
         const frozen = game.ice > 0;
         const safe = frozen || c.warning > 0;
         const carColor = frozen ? "#73dcff" : safe ? "#ffc34d" : "#ff3d32";
-        (
-          (m.getObjectByName("carBody") as T.InstancedMesh)
-            .material as T.MeshLambertMaterial
-        ).color.set(carColor);
+        const paint = m.userData.paint as T.MeshStandardMaterial;
+        paint.emissive.set(frozen ? "#3c8fab" : safe ? "#000000" : "#4b0b04");
+        paint.emissiveIntensity = frozen ? 0.35 : 0.18;
+        if (!safe && !reduce)
+          m.children.forEach((o) => {
+            if (o.name === "wheel") o.rotation.x += dt * 16;
+          });
         w.visible = true;
         w.children.forEach((o) => {
           if (o.name === "danger") o.visible = !safe;
@@ -1252,7 +1152,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           else if (o instanceof T.Mesh)
             (o.material as T.MeshBasicMaterial).color.set(carColor);
         });
-        w.scale.setScalar(1 + Math.sin(elapsed * 12) * 0.08);
+        w.scale.setScalar(1 + (reduce ? 0 : Math.sin(elapsed * 12) * 0.08));
         if (c.warning <= 0 && dt > 0 && Math.random() < 0.08)
           burst(c.x - c.dx, c.z - c.dz, "#e6f2dd", 2);
       });
@@ -1279,6 +1179,8 @@ export function createScene(canvas: HTMLCanvasElement) {
               if (o.geometry !== cubeGeo && o.geometry !== circleGeo)
                 o.geometry.dispose();
               const material = o.material as T.Material;
+              if ("map" in material)
+                (material as T.MeshStandardMaterial).map?.dispose();
               if (
                 material !== flat &&
                 ![...materialCache.values()].includes(
@@ -1291,11 +1193,7 @@ export function createScene(canvas: HTMLCanvasElement) {
           g.clear();
           g.userData.kind = p.kind;
           if (p.kind === "gift") {
-            box(g, gold, 0, 0.6, 0, 0.8, 0.8, 0.8);
-            box(g, white, 0, 0.61, 0, 0.17, 0.83, 0.83);
-            box(g, white, 0, 0.61, 0, 0.83, 0.83, 0.17);
-            box(g, "#ff863a", 0, 1.05, 0, 0.4, 0.15, 0.35);
-            ring(g, 0.75, gold, 0.08);
+            g.add(makeGift(i));
           } else {
             box(g, "#ef5043", 0, 0.17, 0, 1, 0.27, 1);
             box(g, ink, 0, 0.33, 0, 0.6, 0.08, 0.6);
@@ -1318,7 +1216,11 @@ export function createScene(canvas: HTMLCanvasElement) {
           }
         }
         g.traverse((o) => {
-          if (o instanceof T.Mesh) o.castShadow = false;
+          if (o instanceof T.Mesh)
+            o.castShadow =
+              o.name !== "giftShadow" &&
+              p.kind === "gift" &&
+              Math.hypot(p.x - hero.x, p.z - hero.z) < 16;
         });
         if (
           p.kind === "trap" &&
@@ -1340,20 +1242,20 @@ export function createScene(canvas: HTMLCanvasElement) {
           g.scale.setScalar(
             arming ? 0.65 + Math.abs(Math.sin(elapsed * 8)) * 0.15 : 1,
           );
-        } else g.scale.setScalar(1.55);
-        g.position.set(
-          p.x,
-          ground(p.x, p.z) +
-            0.08 +
-            (p.kind === "gift" && !reduce
-              ? Math.sin(elapsed * 3 + i) * 0.13
-              : 0),
-          p.z,
-        );
-        if (p.kind === "gift" && !reduce) g.rotation.y = elapsed;
+        } else g.scale.setScalar(1.35);
+        g.position.set(p.x, ground(p.x, p.z) + 0.035, p.z);
+        if (p.kind === "gift") {
+          g.rotation.y = i * 1.3;
+          const glint = g.getObjectByName("giftGlint") as T.Mesh;
+          if (glint)
+            glint.scale.setScalar(
+              reduce ? 0.7 : 0.65 + Math.sin(elapsed * 2 + i) * 0.3,
+            );
+        }
       });
       for (let i = game.pickups.length; i < pickups.length; i++)
         pickups[i]!.visible = false;
+      carTarget.visible = false;
       const you = game.players[0];
       aimGroup.visible =
         !!you?.alive && !inGoal(game, you) && you.ball !== null;
@@ -1372,6 +1274,18 @@ export function createScene(canvas: HTMLCanvasElement) {
             const across = Math.abs((p.x - you.x) * d.z - (p.z - you.z) * d.x);
             if (p.id !== 0 && p.alive && along > 1.4 && across < 0.95)
               length = Math.min(length, along);
+          }
+          for (const car of game.cars) {
+            const along = (car.x - you.x) * d.x + (car.z - you.z) * d.z;
+            const across = Math.abs(
+              (car.x - you.x) * d.z - (car.z - you.z) * d.x,
+            );
+            if (along > 1.4 && across < 1.45 && along - 0.8 < length) {
+              length = along - 0.8;
+              carTarget.visible = true;
+              carTarget.position.set(car.x, 0, car.z);
+              conformRing(carTarget, car.x, car.z);
+            }
           }
           const radial = you.x * d.x + you.z * d.z;
           length = Math.min(
@@ -1446,7 +1360,13 @@ export function createScene(canvas: HTMLCanvasElement) {
         else if (e.kind === "pickup" || e.kind === "steal")
           burst(e.x, e.z, gold, 10);
         else if (e.kind === "trap") burst(e.x, e.z, "#ff5533", 14);
+        else if (e.kind === "wreck") {
+          wrecks.spawn(e.x, e.z);
+          burst(e.x, e.z, "#ffe5a0", 24, 1);
+          burst(e.x, e.z, "#c8eeff", 12, 0.6);
+        }
       }
+      wrecks.draw(dt, reduce);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]!;
         p.life += Math.min(dt, 0.06);
@@ -1543,6 +1463,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       renderer.render(scene, camera);
     },
     dispose() {
+      wrecks.dispose();
       resetKnockouts();
       if (environment) {
         world.remove(environment.group);
@@ -1551,6 +1472,10 @@ export function createScene(canvas: HTMLCanvasElement) {
       const geometries = new Set<T.BufferGeometry>();
       const materials = new Set<T.Material>();
       scene.traverse((o) => {
+        if (o instanceof T.SkinnedMesh) o.skeleton.dispose();
+        if (o instanceof T.Mesh)
+          for (const m of Array.isArray(o.material) ? o.material : [o.material])
+            if ("map" in m) (m as T.MeshStandardMaterial).map?.dispose();
         if (o instanceof T.InstancedMesh) o.dispose();
         if (
           o instanceof T.Mesh ||

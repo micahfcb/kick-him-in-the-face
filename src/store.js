@@ -7,7 +7,8 @@
 // If storage is blocked or full (private mode, quota), the app keeps working
 // for the session with an in-memory copy.
 
-export const STORAGE_KEY = 'block-kick:v1';
+export const STORAGE_KEY = 'kick-him-in-the-face:v1';
+const OLD_KEY = 'block-kick:v1';
 
 function browserStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
@@ -48,14 +49,28 @@ export function createStore(defaults, { key = STORAGE_KEY, storage = browserStor
     /** The saved state, or the defaults when nothing valid is saved. */
     load() {
       const text = read();
-      if (text === null) return fresh();
+      if (text === null) {
+        // GitHub Pages project paths share the same origin. Import the former
+        // game's validated state once, leaving its copy intact if saving fails.
+        if (key === STORAGE_KEY) {
+          try {
+            const old = storage?.getItem(OLD_KEY);
+            if (old) {
+              const state = parse(old);
+              write(JSON.stringify(state));
+              return state;
+            }
+          } catch { /* unavailable or invalid old save */ }
+        }
+        return fresh();
+      }
       try { return parse(text); } catch { return fresh(); }
     },
     /** Saves the state. Returns false when only the session copy was kept. */
     save(state) { return write(JSON.stringify(state)); },
     clear() {
       memory.delete(key);
-      try { storage?.removeItem(key); } catch { /* ignore */ }
+      try { storage?.removeItem(key); if (key === STORAGE_KEY) storage?.removeItem(OLD_KEY); } catch { /* ignore */ }
     },
     /** The saved state as text, for an Export button. */
     exportText(state) { return JSON.stringify(state, null, 2); },

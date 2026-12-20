@@ -13,7 +13,12 @@ export type Power =
   | "magnet"
   | "ice"
   | "pulse"
-  | "ghost";
+  | "ghost"
+  | "clear"
+  | "armor"
+  | "warp"
+  | "refill"
+  | "slow";
 export const powers: { id: Power; cost: number; name: string }[] = [
   { id: "recall", cost: 1, name: "Ball Recall" },
   { id: "magnet", cost: 2, name: "Gift Magnet" },
@@ -25,6 +30,11 @@ export const powers: { id: Power; cost: number; name: string }[] = [
   { id: "triple", cost: 3, name: "Triple Kick" },
   { id: "thunder", cost: 4, name: "Giant Thunderball" },
   { id: "lightning", cost: 6, name: "Lightning Strike" },
+  { id: "clear", cost: 2, name: "Trap Sweep" },
+  { id: "armor", cost: 4, name: "Force Field" },
+  { id: "warp", cost: 3, name: "Safe Warp" },
+  { id: "refill", cost: 2, name: "Gift Rush" },
+  { id: "slow", cost: 3, name: "Slow Motion" },
 ];
 export type Player = {
   id: number;
@@ -32,6 +42,8 @@ export type Player = {
   team: number;
   magnet: number;
   ghost: number;
+  armor: number;
+  lifted?: boolean;
   color: string;
   x: number;
   z: number;
@@ -60,6 +72,7 @@ export type Ball = {
 };
 
 export type Car = {
+  variant?: "sport" | "truck" | "van";
   x: number;
   z: number;
   dx: number;
@@ -78,7 +91,8 @@ export type Pickup = {
 
 export type GameEvent = {
   source?: number;
-  kind: "kick" | "out" | "steal" | "power" | "trap" | "win" | "pickup";
+  kind:
+    "kick" | "out" | "steal" | "power" | "trap" | "win" | "pickup" | "wreck";
   x: number;
   z: number;
   text: string;
@@ -86,9 +100,31 @@ export type GameEvent = {
 };
 
 export const GOAL_RADIUS = 5;
+export const LASER_RADIUS = 3.8;
+export type Flight = {
+  x: number;
+  z: number;
+  y: number;
+  dx: number;
+  dz: number;
+};
+export type Shot = {
+  x: number;
+  z: number;
+  y: number;
+  tx: number;
+  tz: number;
+  kind: "trap" | "laser";
+  remaining: number;
+  duration: number;
+};
 export type Goal = { x: number; z: number; remaining: number };
 export type Game = {
   goal: Goal | null;
+  goals: Goal[];
+  flights: Flight[];
+  shots: Shot[];
+  slow: number;
   watch: number;
   ice: number;
   round: number;
@@ -119,6 +155,9 @@ type State = {
   ages: number[];
   nextGift: number;
   nextCar: number;
+  nextFlight: number;
+  refillAt: number;
+  refillOrigin: { x: number; z: number } | null;
   ringDelayed: boolean;
 };
 const states = new WeakMap<Game, State>();
@@ -156,18 +195,19 @@ function contain(
   Object.assign(p, settle(p.x, p.z, padding, limit));
 }
 
-/** Protection starts on entry, even before the next simulation tick. */
-export function inGoal(g: Game, p: Player): boolean {
-  return p.alive && g.goal !== null && distance(g.goal, p) <= GOAL_RADIUS;
+/** Keep the primary shelter alias compatible with saved games and callers. */
+function shelters(g: Game): Goal[] {
+  return g.goal ? [g.goal, ...g.goals.slice(1)] : [];
 }
-function relocateGoal(g: Game) {
-  const old = g.goal;
-  if (!old || g.radius <= 18 || g.time >= 80) {
-    g.goal = null;
-    return;
-  }
+/** Protection starts on entry, even before the next simulation tick. */
+export function goalAt(g: Game, p: { x: number; z: number }): Goal | undefined {
+  return shelters(g).find((goal) => distance(goal, p) <= GOAL_RADIUS);
+}
+export function inGoal(g: Game, p: Player): boolean {
+  return p.alive && goalAt(g, p) !== undefined;
+}
+function relocateGoal(g: Game, old: Goal): Goal {
   const opposite = direction(-old.x, -old.z);
-  // Rotate away from anyone already waiting at the opposite edge.
   let best = opposite,
     clearance = -Infinity;
   for (const angle of [0, -0.65, 0.65, -1.3, 1.3]) {
@@ -178,41 +218,60 @@ function relocateGoal(g: Game) {
     const point = { x: v.x * (g.radius - 8), z: v.z * (g.radius - 8) };
     const gap = Math.min(
       ...g.players.filter((p) => p.alive).map((p) => distance(p, point)),
+      ...shelters(g)
+        .filter((goal) => goal !== old)
+        .map((goal) => distance(goal, point) - 12),
     );
     if (gap > clearance) {
       best = v;
       clearance = gap;
     }
   }
-  g.goal = {
+  return {
     x: best.x * (g.radius - 8),
     z: best.z * (g.radius - 8),
     remaining: 0,
   };
 }
 function activateGoal(g: Game): boolean {
-  if (!g.goal || g.goal.remaining > 0 || !g.players.some((p) => inGoal(g, p)))
-    return false;
-  g.goal.remaining = 11;
-  const me = g.players[0];
-  if (inGoal(g, me)) emit(g, "power", me, "Safe goal! 11s");
-  return true;
+  let activated = false;
+  for (const goal of shelters(g)) {
+    if (
+      goal.remaining > 0 ||
+      !g.players.some((p) => p.alive && distance(goal, p) <= GOAL_RADIUS)
+    )
+      continue;
+    goal.remaining = 11;
+    const me = g.players[0];
+    if (distance(goal, me) <= GOAL_RADIUS)
+      emit(g, "power", me, "Safe goal! 11s");
+    activated = true;
+  }
+  return activated;
 }
 function updateGoal(g: Game, dt: number) {
-  const goal = g.goal;
-  if (!goal) return;
-  if (goal.remaining > 0) {
-    goal.remaining = Math.max(0, goal.remaining - dt);
-    if (goal.remaining < 1e-7) relocateGoal(g);
-    return;
+  const current = shelters(g);
+  const next: Goal[] = [];
+  for (let index = 0; index < current.length; index++) {
+    const goal = current[index];
+    const retire =
+      g.radius <= 18 ||
+      g.time >= 80 ||
+      (index > 0 && (g.time >= 65 || g.radius < 36));
+    if (goal.remaining > 0) {
+      goal.remaining = Math.max(0, goal.remaining - dt);
+      if (goal.remaining < 1e-7) {
+        if (!retire) next.push(relocateGoal(g, goal));
+      } else next.push(goal);
+    } else if (!retire) {
+      // Honor entrants before moving an unused shelter with the ring.
+      if (!g.players.some((p) => p.alive && distance(goal, p) <= GOAL_RADIUS))
+        Object.assign(goal, settle(goal.x, goal.z, 0, g.radius - 8));
+      next.push(goal);
+    }
   }
-  if (g.radius <= 18 || g.time >= 80) {
-    g.goal = null;
-    return;
-  }
-  // Honor an entrant before moving an unoccupied shelter with the ring.
-  if (activateGoal(g)) return;
-  Object.assign(goal, settle(goal.x, goal.z, 0, g.radius - 8));
+  g.goals = next;
+  g.goal = next[0] ?? null;
   activateGoal(g);
 }
 
@@ -224,8 +283,11 @@ function state(g: Game): State {
       think: g.players.map(() => 1),
       immunity: g.players.map(() => 0),
       ages: g.balls.map(() => 0),
-      nextGift: 9,
-      nextCar: 24,
+      nextGift: 5,
+      nextCar: 14,
+      nextFlight: 8,
+      refillAt: 0,
+      refillOrigin: null,
       ringDelayed: false,
     };
     states.set(g, s);
@@ -304,6 +366,7 @@ export function createGame(round = 1, previous?: Game, team = 0): Game {
     color: teams[carried?.players[id]?.team ?? roster[id]].color,
     magnet: 0,
     ghost: 0,
+    armor: 0,
     x,
     z,
     dx: 0,
@@ -330,6 +393,10 @@ export function createGame(round = 1, previous?: Game, team = 0): Game {
   }));
   const g: Game = {
     goal: { x: 85, z: 46, remaining: 0 },
+    goals: [],
+    flights: [],
+    shots: [],
+    slow: 0,
     round,
     watch: 0,
     ice: 0,
@@ -345,16 +412,21 @@ export function createGame(round = 1, previous?: Game, team = 0): Game {
     winner: null,
     cause: "",
   };
+  g.goals = [
+    g.goal!,
+    { x: -83, z: -43, remaining: 0 },
+    { x: 30, z: -88, remaining: 0 },
+  ];
   const s = state(g);
-  for (let x = -88; x <= 88; x += 22)
-    for (let z = -88; z <= 88; z += 22) {
+  for (let x = -88; x <= 88; x += 17)
+    for (let z = -88; z <= 88; z += 17) {
       if (
         Math.hypot(x, z) > arenaRadius - 6 ||
         players.some((p) => distance({ x, z }, p) < (p.id === 0 ? 12 : 5))
       )
         continue;
       if (random(g) < 0.25) continue;
-      // Sparse gifts leave the open field readable.
+      // More gifts reward moving across the field.
       const offset = () => (random(g) < 0.5 ? -1 : 1) * (1.6 + random(g) * 2.2);
       g.pickups.push({
         x: x + offset(),
@@ -409,9 +481,26 @@ export function aim(g: Game): {
       z: -1,
     };
   const q = targetFor(g, p, true);
-  return q
-    ? direction(q.x - p.x, q.z - p.z)
-    : { x: Math.sin(g.yaw), z: -Math.cos(g.yaw) };
+  let target: { x: number; z: number } | undefined = q;
+  const facing = { x: Math.sin(g.yaw), z: -Math.cos(g.yaw) };
+  const angleTo = (point: { x: number; z: number }) => {
+    const v = direction(point.x - p.x, point.z - p.z);
+    return Math.acos(clamp(v.x * facing.x + v.z * facing.z, -1, 1));
+  };
+  const playerAngle = q ? angleTo(q) : Infinity;
+  let score = q ? distance(p, q) + (1 - Math.cos(playerAngle)) * 6 : Infinity;
+  for (const car of g.cars) {
+    const angle = angleTo(car),
+      d = distance(p, car);
+    // Keep a clean player shot when a nearer car sits off to the side.
+    if (angle > 0.65 || d > 26 || angle > playerAngle + 0.08) continue;
+    const candidate = d + (1 - Math.cos(angle)) * 6;
+    if (candidate < score) {
+      score = candidate;
+      target = car;
+    }
+  }
+  return target ? direction(target.x - p.x, target.z - p.z) : facing;
 }
 
 function checkWinner(g: Game) {
@@ -435,6 +524,7 @@ function hit(
   if (
     !p.alive ||
     inGoal(g, p) ||
+    p.armor > 0 ||
     g.winner !== null ||
     state(g).immunity[p.id] > 0
   )
@@ -471,7 +561,7 @@ function hit(
     shooter === 0
       ? `${p.name} out! +1 point +1 energy`
       : shooter === null && p.id !== 0
-        ? `A ${cause.includes("trap") ? "trap" : "car"} caught ${p.name}!`
+        ? `A ${cause.includes("trap") ? "trap" : cause.includes("laser") ? "laser" : "car"} caught ${p.name}!`
         : cause;
   emit(g, "out", p, notice, shooter ?? -1);
   checkWinner(g);
@@ -575,6 +665,33 @@ export function powerBlock(g: Game, id: Power): string {
   if (id === "magnet" && p.magnet > 0) return "Magnet is active";
   if (id === "ghost" && p.ghost > 0) return "Ghost is active";
   if (id === "ice" && g.ice > 0) return "Cars are frozen";
+  if (id === "armor" && p.armor > 0) return "Force field is active";
+  if (id === "slow" && g.slow > 0) return "Slow motion is active";
+  if (
+    id === "clear" &&
+    !g.pickups.some((item) => item.kind === "trap") &&
+    !g.shots.some((shot) => shot.kind === "trap")
+  )
+    return "No traps to sweep";
+  if (
+    id === "warp" &&
+    !shelters(g).some(
+      (goal) =>
+        goal.remaining <= 0 &&
+        !g.players.some((q) => q.alive && distance(q, goal) <= GOAL_RADIUS),
+    )
+  )
+    return "No fresh safe goal";
+  if (id === "magnet" && g.pickups.some((item) => rushGifts.has(item)))
+    return "Collect your rush gifts first";
+  if (id === "refill") {
+    if (p.magnet > 0) return "Wait for magnet to finish";
+    if (g.radius < 30) return "Field too small for Gift Rush";
+    if (g.time < state(g).refillAt) return "Gift Rush is recharging";
+    const origin = state(g).refillOrigin;
+    if (origin && distance(p, origin) < 14)
+      return "Move 14m before another rush";
+  }
   if (
     id === "pulse" &&
     !g.players.some(
@@ -610,7 +727,46 @@ export function usePower(
   }
   p.energy -= spec.cost;
   let message = "Next kick powered!";
-  if (power === "speed") {
+  if (power === "clear") {
+    g.pickups = g.pickups.filter((item) => item.kind !== "trap");
+    g.shots = g.shots.filter((shot) => shot.kind !== "trap");
+    message = "Traps swept away!";
+  } else if (power === "armor") {
+    p.armor = 8;
+    message = "Force field! 8s";
+  } else if (power === "slow") {
+    g.slow = 7;
+    message = "Slow motion! 7s";
+  } else if (power === "warp") {
+    const goal = shelters(g)
+      .filter(
+        (goal) =>
+          goal.remaining <= 0 &&
+          !g.players.some((q) => q.alive && distance(q, goal) <= GOAL_RADIUS),
+      )
+      .sort((a, b) => distance(p, a) - distance(p, b))[0];
+    p.x = goal.x;
+    p.z = goal.z;
+    activateGoal(g);
+    message = "Safe warp! 11s";
+  } else if (power === "refill") {
+    // Two gifts yield a small reward only after a real trip; never at the player's feet.
+    const inward = Math.atan2(-p.z, -p.x);
+    for (const offset of [-0.22, 0.22]) {
+      const point = settle(
+        p.x + Math.cos(inward + offset) * 22,
+        p.z + Math.sin(inward + offset) * 22,
+        1,
+        g.radius - 3,
+      );
+      const item: Pickup = { ...point, kind: "gift", life: 24 };
+      rushGifts.add(item);
+      g.pickups.push(item);
+    }
+    state(g).refillAt = g.time + 18;
+    state(g).refillOrigin = { x: p.x, z: p.z };
+    message = "Two gifts ahead! Go get them";
+  } else if (power === "speed") {
     p.speed = 7;
     message = "Super speed! 7s";
   } else if (power === "shield") {
@@ -671,6 +827,8 @@ export function freeBall(g: Game, p: Player): Ball | undefined {
   return nearest;
 }
 
+const rushGifts = new WeakSet<Pickup>();
+
 function move(p: Player, dx: number, dz: number, dt: number, speed: number) {
   const length = Math.hypot(dx, dz);
   p.moving = length > 0.12 && p.freeze <= 0;
@@ -726,10 +884,11 @@ function bot(g: Game, p: Player, dt: number) {
     }
   }
   // A bot crosses the shelter instead of camping inside it.
-  if (inGoal(g, p) && g.goal) {
+  const shelter = goalAt(g, p);
+  if (shelter) {
     const away = direction(
-      p.x - g.goal.x || Math.sin(p.id),
-      p.z - g.goal.z || Math.cos(p.id),
+      p.x - shelter.x || Math.sin(p.id),
+      p.z - shelter.z || Math.cos(p.id),
     );
     dx = away.x;
     dz = away.z;
@@ -766,7 +925,7 @@ function spawnCar(g: Game) {
   if (alive.length < 2) return;
   // Early cars pressure bots first; the user gets a clear warning before pursuit.
   const options =
-    g.time < 16 - (clamp(g.round, 1, 3) - 1) * 4
+    g.time < 28 - (clamp(g.round, 1, 3) - 1) * 2
       ? alive.filter((p) => p.id !== 0)
       : alive;
   const uncovered = options.filter(
@@ -781,6 +940,7 @@ function spawnCar(g: Game) {
   const z = axis ? 0 : sign * (g.radius + 4);
   const v = direction(target.x - x, target.z - z);
   g.cars.push({
+    variant: (["sport", "truck", "van"] as const)[g.cars.length % 3],
     x,
     z,
     dx: v.x,
@@ -860,15 +1020,9 @@ function cars(g: Game, dt: number) {
     const nextDrop = trapDrops.get(c) ?? g.time + 3;
     trapDrops.set(c, nextDrop);
     if (g.time >= nextDrop) {
-      const point = { x: c.x - c.dx * 3.5, z: c.z - c.dz * 3.5 };
-      // Never drop on a player or shelter. Fresh traps blink before turning lethal.
-      if (
-        Math.hypot(point.x, point.z) < g.radius - 2 &&
-        g.players.every((q) => !q.alive || distance(q, point) > 4) &&
-        (!g.goal || distance(point, g.goal) > GOAL_RADIUS + 2)
-      ) {
-        g.pickups.push({ ...point, kind: "trap", arm: 1.3, life: 16 });
-      }
+      const point = { x: c.x + c.dx * 10, z: c.z + c.dz * 10 };
+      // The projectile and blinking landing give time to avoid each trap.
+      launchTrap(g, c, point, 1.1);
       trapDrops.set(c, g.time + 4 + random(g) * 2);
     }
     for (const q of g.players)
@@ -886,11 +1040,212 @@ function cars(g: Game, dt: number) {
   }
 }
 
-function balls(g: Game, dt: number) {
+const shotOrigins = new WeakMap<Shot, { x: number; z: number; y: number }>();
+const beamFlights = new WeakMap<Shot, Flight>();
+const flightStates = new WeakMap<
+  Flight,
+  { age: number; trap: number; laser: boolean; distance: number }
+>();
+function safeLanding(g: Game, point: { x: number; z: number }): boolean {
+  return (
+    Math.hypot(point.x, point.z) < g.radius - 2 &&
+    g.players.every((p) => !p.alive || distance(p, point) > 4) &&
+    shelters(g).every((goal) => distance(goal, point) > GOAL_RADIUS + 2)
+  );
+}
+function launchTrap(
+  g: Game,
+  source: { x: number; z: number; y?: number },
+  target: { x: number; z: number },
+  duration: number,
+) {
+  if (!safeLanding(g, target)) return;
+  const shot: Shot = {
+    x: source.x,
+    z: source.z,
+    y: source.y ?? 1.2,
+    tx: target.x,
+    tz: target.z,
+    kind: "trap",
+    remaining: duration,
+    duration,
+  };
+  shotOrigins.set(shot, { x: shot.x, z: shot.z, y: shot.y });
+  g.shots.push(shot);
+}
+function aircraft(g: Game, dt: number) {
+  const s = state(g);
+  if (g.time >= s.nextFlight && g.time < 78) {
+    const me = g.players[0].alive
+      ? g.players[0]
+      : (g.players.find((p) => p.alive) ?? g.players[0]);
+    const side = Math.floor(s.nextFlight / 14) % 2 ? -1 : 1;
+    const yaw = me.id === 0 ? g.yaw : Math.atan2(me.dx, -me.dz);
+    const forward = { x: Math.sin(yaw), z: -Math.cos(yaw) };
+    const right = { x: Math.cos(yaw), z: Math.sin(yaw) };
+    // Cross the current view at a readable height. Forward drift keeps the
+    // plane above a running player's horizon throughout the central flyby.
+    const heading = direction(
+      right.x * side + forward.x * 0.3,
+      right.z * side + forward.z * 0.3,
+    );
+    g.flights.push({
+      x: me.x + forward.x * 38 - right.x * 48 * side,
+      z: me.z + forward.z * 38 - right.z * 48 * side,
+      y: 11,
+      dx: heading.x,
+      dz: heading.z,
+    });
+    s.nextFlight = g.time + 14;
+  }
+  for (const plane of g.flights) {
+    let f = flightStates.get(plane);
+    if (!f) {
+      f = { age: 0, trap: 1, laser: false, distance: 0 };
+      flightStates.set(plane, f);
+    }
+    f.age += dt;
+    f.distance += 12 * dt;
+    plane.x += plane.dx * 12 * dt;
+    plane.z += plane.dz * 12 * dt;
+    if (f.age >= f.trap) {
+      launchTrap(
+        g,
+        plane,
+        { x: plane.x + plane.dx * 11, z: plane.z + plane.dz * 11 },
+        1.8,
+      );
+      f.trap += 2.6;
+    }
+    if (!f.laser && f.age >= 1.8) {
+      f.laser = true;
+      const exposed = g.players.filter(
+        (p) => p.alive && !inGoal(g, p) && (g.time >= 30 || p.id !== 0),
+      );
+      // A fixed, generous warning zone can be escaped even without a speed power.
+      const target = exposed.sort(
+        (a, b) => distance(plane, a) - distance(plane, b),
+      )[0];
+      if (target) {
+        const shot: Shot = {
+          x: plane.x,
+          z: plane.z,
+          y: plane.y,
+          tx: target.x,
+          tz: target.z,
+          kind: "laser",
+          remaining: 3.2,
+          duration: 3.2,
+        };
+        beamFlights.set(shot, plane);
+        g.shots.push(shot);
+        emit(g, "power", target, "Laser warning! Leave the red circle");
+      }
+    }
+  }
+  g.flights = g.flights.filter(
+    (plane) => (flightStates.get(plane)?.distance ?? 0) < 110,
+  );
+}
+function projectiles(g: Game, dt: number) {
+  for (const shot of g.shots) {
+    shot.remaining = Math.max(0, shot.remaining - dt);
+    if (shot.kind === "laser") {
+      const plane = beamFlights.get(shot);
+      if (plane) {
+        shot.x = plane.x;
+        shot.z = plane.z;
+        shot.y = plane.y;
+      }
+      if (shot.remaining <= 0.45) {
+        for (const p of g.players) {
+          if (
+            p.alive &&
+            distance(p, { x: shot.tx, z: shot.tz }) <= LASER_RADIUS
+          ) {
+            if (hit(g, p, null, "Beamed up by an airplane laser"))
+              p.lifted = true;
+            if (g.winner !== null) return;
+          }
+        }
+      }
+    } else {
+      let origin = shotOrigins.get(shot);
+      if (!origin) {
+        origin = { x: shot.x, z: shot.z, y: shot.y };
+        shotOrigins.set(shot, origin);
+      }
+      const t = clamp(
+        1 - shot.remaining / Math.max(0.001, shot.duration),
+        0,
+        1,
+      );
+      shot.x = origin.x + (shot.tx - origin.x) * t;
+      shot.z = origin.z + (shot.tz - origin.z) * t;
+      shot.y = origin.y * (1 - t) + Math.sin(Math.PI * t) * 3;
+      if (shot.remaining <= 0 && safeLanding(g, { x: shot.tx, z: shot.tz })) {
+        g.pickups.push({
+          x: shot.tx,
+          z: shot.tz,
+          kind: "trap",
+          arm: 1.3,
+          life: 16,
+        });
+      }
+    }
+  }
+  g.shots = g.shots.filter((shot) => shot.remaining > 0);
+}
+
+/** First contact along a ball's movement, including contacts already overlapping. */
+function contact(
+  start: { x: number; z: number },
+  end: { x: number; z: number },
+  target: { x: number; z: number },
+  radius: number,
+): number | undefined {
+  const dx = end.x - start.x,
+    dz = end.z - start.z;
+  const ox = start.x - target.x,
+    oz = start.z - target.z;
+  const c = ox * ox + oz * oz - radius * radius;
+  if (c <= 0) return 0;
+  const a = dx * dx + dz * dz;
+  if (a < 1e-12) return undefined;
+  const half = ox * dx + oz * dz,
+    disc = half * half - a * c;
+  if (disc < 0) return undefined;
+  const t = (-half - Math.sqrt(disc)) / a;
+  return t >= 0 && t <= 1 ? t : undefined;
+}
+function wreck(g: Game, car: Car, b: Ball) {
+  const index = g.cars.indexOf(car);
+  if (index < 0) return;
+  g.cars.splice(index, 1);
+  const shooter = g.players[b.owner ?? -1];
+  if (shooter) {
+    shooter.score++;
+    shooter.energy++;
+  }
+  g.events.push({
+    kind: "wreck",
+    x: car.x,
+    z: car.z,
+    player: b.owner ?? -1,
+    source: b.owner ?? -1,
+    text:
+      b.owner === 0
+        ? "Vehicle smashed! +1 point! +1 energy"
+        : `${shooter?.name ?? "A ball"} smashed a vehicle!`,
+  });
+}
+
+function balls(g: Game, dt: number, hazardDt = dt) {
   const s = state(g);
   for (let index = 0; index < g.balls.length; index++) {
     const b = g.balls[index];
-    s.ages[index] = (s.ages[index] ?? 0) + dt;
+    const ballDt = b.owner === 0 ? dt : hazardDt;
+    s.ages[index] = (s.ages[index] ?? 0) + ballDt;
     if (b.holder !== null) {
       const p = g.players[b.holder];
       b.x = p.x + p.dx * 0.9;
@@ -904,9 +1259,10 @@ function balls(g: Game, dt: number) {
 
       continue;
     }
-    b.x += b.vx * dt;
-    b.z += b.vz * dt;
-    const drag = Math.exp(-dt * (b.hot ? hotDrag : 3.8));
+    const start = { x: b.x, z: b.z };
+    b.x += b.vx * ballDt;
+    b.z += b.vz * ballDt;
+    const drag = Math.exp(-ballDt * (b.hot ? hotDrag : 3.8));
     b.vx *= drag;
     b.vz *= drag;
     const edge = g.radius - 0.43;
@@ -927,18 +1283,36 @@ function balls(g: Game, dt: number) {
     if (s.ages[index] > hotTime(b.giant) || Math.hypot(b.vx, b.vz) < coolSpeed)
       b.hot = false;
     if (!b.hot) b.giant = false;
-    for (const p of g.players) {
-      if (!p.alive) continue;
-      const d = distance(b, p);
-      if (b.hot && b.owner !== p.id && d < (b.giant ? 1.5 : 0.99)) {
-        const shield = p.shield;
-        hit(
-          g,
-          p,
-          b.owner,
-          `${g.players[b.owner ?? -1]?.name ?? "A rival"} hit ${p.id === 0 ? "you" : p.name} with ${b.giant ? "a thunderball" : "a kicked ball"}`,
-        );
-        if (!b.giant || shield) {
+    if (b.hot) {
+      const contacts: { t: number; car?: Car; player?: Player }[] = [];
+      for (const car of g.cars) {
+        const t = contact(start, b, car, b.giant ? 2.35 : 1.85);
+        if (t !== undefined) contacts.push({ t, car });
+      }
+      for (const p of g.players) {
+        if (!p.alive || b.owner === p.id) continue;
+        const t = contact(start, b, p, b.giant ? 1.5 : 0.99);
+        if (t !== undefined) contacts.push({ t, player: p });
+      }
+      // A nearer player or vehicle always receives the hit first.
+      contacts.sort((a, b) => a.t - b.t);
+      for (const collision of contacts) {
+        if (!b.hot) break;
+        let stopped = !b.giant;
+        if (collision.car) wreck(g, collision.car, b);
+        else if (collision.player) {
+          const p = collision.player;
+          stopped ||= p.shield;
+          hit(
+            g,
+            p,
+            b.owner,
+            `${g.players[b.owner ?? -1]?.name ?? "A rival"} hit ${p.id === 0 ? "you" : p.name} with ${b.giant ? "a thunderball" : "a kicked ball"}`,
+          );
+        }
+        if (stopped) {
+          b.x = start.x + (b.x - start.x) * collision.t;
+          b.z = start.z + (b.z - start.z) * collision.t;
           b.hot = false;
           b.giant = false;
           b.vx *= 0.16;
@@ -946,6 +1320,9 @@ function balls(g: Game, dt: number) {
         }
         if (g.winner !== null) return;
       }
+    }
+    for (const p of g.players) {
+      const d = distance(b, p);
       if (!p.alive) continue;
       if (
         !b.hot &&
@@ -995,11 +1372,13 @@ function tick(g: Game, input: Input, dt: number) {
   const previousRadius = g.radius;
   g.radius = scheduledRadius;
   // An occupied shelter holds its full footprint inside the ring until expiry.
-  if (g.goal && (g.goal.remaining > 0 || g.players.some((p) => inGoal(g, p)))) {
-    g.radius = Math.max(
-      g.radius,
-      Math.hypot(g.goal.x, g.goal.z) + GOAL_RADIUS + 1,
-    );
+  for (const goal of shelters(g)) {
+    if (!(
+      goal.remaining > 0 ||
+      g.players.some((p) => p.alive && distance(p, goal) <= GOAL_RADIUS)
+    ))
+      continue;
+    g.radius = Math.max(g.radius, Math.hypot(goal.x, goal.z) + GOAL_RADIUS + 1);
     if (g.radius > scheduledRadius + 1e-7) s.ringDelayed = true;
   }
   // Catch up smoothly only after shelter delayed the normal schedule.
@@ -1009,7 +1388,10 @@ function tick(g: Game, input: Input, dt: number) {
   }
   updateGoal(g, dt);
   g.ice = Math.max(0, g.ice - dt);
+  g.slow = Math.max(0, g.slow - dt);
+  const hazardDt = dt * (g.slow > 0 ? 0.4 : 1);
   for (const p of g.players) {
+    p.armor = Math.max(0, p.armor - dt);
     p.magnet = Math.max(0, p.magnet - dt);
     p.ghost = Math.max(0, p.ghost - dt);
     p.speed = Math.max(0, p.speed - dt);
@@ -1017,7 +1399,7 @@ function tick(g: Game, input: Input, dt: number) {
     s.immunity[p.id] = Math.max(0, s.immunity[p.id] - dt);
     if (!p.alive) continue;
     if (p.id > 0) {
-      bot(g, p, dt);
+      bot(g, p, hazardDt);
       continue;
     }
     const steer = clamp(Number.isFinite(input.x) ? input.x : 0, -1, 1);
@@ -1069,9 +1451,11 @@ function tick(g: Game, input: Input, dt: number) {
       Math.hypot(item.x, item.z) <= g.radius - 2 &&
       (item.life === undefined || item.life > 0),
   );
-  balls(g, dt);
+  balls(g, dt, hazardDt);
   if (g.winner !== null) return;
-  cars(g, dt);
+  cars(g, hazardDt);
+  aircraft(g, hazardDt);
+  projectiles(g, hazardDt);
   if (g.winner !== null) return;
   for (let i = g.pickups.length - 1; i >= 0; i--) {
     const item = g.pickups[i];
@@ -1093,23 +1477,32 @@ function tick(g: Game, input: Input, dt: number) {
         break;
       }
   }
-  if (g.time >= s.nextCar && g.cars.length < 7) {
-    spawnCar(g);
+  if (g.time >= s.nextCar) {
+    if (g.cars.length < 7) spawnCar(g);
     s.nextCar += 10;
   }
   if (g.time >= s.nextGift) {
     if (
       g.pickups.length <
-      Math.max(3, Math.floor(48 * (g.radius / arenaRadius) ** 2))
-    )
-      g.pickups.push({
-        x: (random(g) * 2 - 1) * (g.radius - 3) * 0.65,
-        z: (random(g) * 2 - 1) * (g.radius - 3) * 0.65,
-        kind: "gift",
-      });
+      Math.max(3, Math.floor(90 * (g.radius / arenaRadius) ** 2))
+    ) {
+      // Leave room to pick up one parcel at a time. A random replacement
+      // must not hide a trap or stack on top of a Gift Rush reward.
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const item: Pickup = {
+          x: (random(g) * 2 - 1) * (g.radius - 3) * 0.65,
+          z: (random(g) * 2 - 1) * (g.radius - 3) * 0.65,
+          kind: "gift",
+        };
+        if (g.pickups.some((other) => distance(item, other) < 3.2)) continue;
+        if (g.players.some((p) => p.alive && distance(item, p) < 2)) continue;
+        g.pickups.push(item);
+        break;
+      }
+    }
     for (const item of g.pickups)
       Object.assign(item, settle(item.x, item.z, 0.7, g.radius - 2));
-    s.nextGift += 3;
+    s.nextGift += 1.5;
   }
   checkWinner(g);
 }
