@@ -46,6 +46,70 @@ body,
 body {
   overflow: hidden;
 }
+/* The game measures a landscape viewport even when the OS stays in portrait.
+   Descendant size queries follow this box, including native top-layer dialogs. */
+:root {
+  --game-vw: 1vw;
+  --game-vh: 1vh;
+  --game-dvw: 1dvw;
+  --game-dvh: 1dvh;
+  --game-safe-top: env(safe-area-inset-top, 0px);
+  --game-safe-right: env(safe-area-inset-right, 0px);
+  --game-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --game-safe-left: env(safe-area-inset-left, 0px);
+}
+#root {
+  height: 100dvh;
+  container: game / size;
+}
+html[data-turn] {
+  overflow: hidden;
+  --game-vw: 1dvh;
+  --game-vh: 1dvw;
+  --game-dvw: 1dvh;
+  --game-dvh: 1dvw;
+}
+html[data-turn="90"] {
+  --game-turn: 90deg;
+  --game-safe-top: env(safe-area-inset-right, 0px);
+  --game-safe-right: env(safe-area-inset-bottom, 0px);
+  --game-safe-bottom: env(safe-area-inset-left, 0px);
+  --game-safe-left: env(safe-area-inset-top, 0px);
+}
+html[data-turn="-90"] {
+  --game-turn: -90deg;
+  --game-safe-top: env(safe-area-inset-left, 0px);
+  --game-safe-right: env(safe-area-inset-top, 0px);
+  --game-safe-bottom: env(safe-area-inset-right, 0px);
+  --game-safe-left: env(safe-area-inset-bottom, 0px);
+}
+html[data-turn] #root {
+  position: fixed;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: 0 0;
+  transform: rotate(var(--game-turn));
+}
+html[data-turn="90"] #root {
+  top: 0;
+  left: 100dvw;
+}
+html[data-turn="-90"] #root {
+  top: 100dvh;
+  left: 0;
+}
+/* showModal() escapes ancestor transforms; center and turn its own top-layer box. */
+html[data-turn] dialog {
+  position: fixed;
+  inset: 50dvh auto auto 50dvw;
+  margin: 0;
+  max-width: calc(
+    100dvh - max(16px, var(--game-safe-left)) -
+      max(16px, var(--game-safe-right))
+  );
+  transform: translate(-50%, -50%) rotate(var(--game-turn));
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -94,8 +158,7 @@ b {
   font-weight: 900;
 }
 .app {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   isolation: isolate;
@@ -136,11 +199,11 @@ b {
 }
 .wordmark {
   position: absolute;
-  top: max(6%, env(safe-area-inset-top));
+  top: max(6%, var(--game-safe-top));
   left: 50%;
   transform: translateX(-50%) rotate(-6deg);
   font-family: "Black Ops One", Impact, sans-serif;
-  font-size: clamp(72px, 22vw, 128px);
+  font-size: clamp(72px, calc(22 * var(--game-vw)), 128px);
   font-weight: 400;
   line-height: 0.83;
   letter-spacing: -0.045em;
@@ -173,7 +236,7 @@ b {
   left: 50%;
   width: min(90%, 430px);
   transform: translateX(-50%);
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
+  padding-bottom: max(18px, var(--game-safe-bottom));
   display: grid;
   gap: 16px;
 }
@@ -264,8 +327,8 @@ canvas {
   top: 0;
   left: 0;
   right: 0;
-  padding: max(18px, env(safe-area-inset-top))
-    max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+  padding: max(18px, var(--game-safe-top)) max(18px, var(--game-safe-right)) 0
+    max(18px, var(--game-safe-left));
   display: grid;
   grid-template-columns: 1fr 64px;
   gap: 12px;
@@ -339,8 +402,8 @@ canvas {
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 max(18px, env(safe-area-inset-right))
-    max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  padding: 0 max(18px, var(--game-safe-right))
+    max(22px, var(--game-safe-bottom)) max(18px, var(--game-safe-left));
   pointer-events: none;
   background: linear-gradient(0deg, #09244c65, transparent);
   padding-top: 18px;
@@ -482,8 +545,8 @@ dialog {
   border: 4px solid var(--ink);
   border-radius: 26px;
   padding: 20px;
-  width: min(440px, calc(100% - 24px));
-  max-height: calc(100dvh - 32px);
+  width: min(440px, calc(100 * var(--game-dvw) - 24px));
+  max-height: calc(calc(100 * var(--game-dvh)) - 32px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -635,8 +698,8 @@ dialog .btn-primary {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(16px, env(safe-area-inset-top)) 14px
-    max(18px, env(safe-area-inset-bottom));
+  padding: max(16px, var(--game-safe-top)) 14px
+    max(18px, var(--game-safe-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -709,7 +772,7 @@ dialog .btn-primary {
 .result-panel .eyebrow {
   font-size: var(--small);
 }
-@media (max-width: 360px) {
+@container game (max-width: 360px) {
   .controls {
     padding-left: 12px;
     padding-right: 12px;
@@ -748,11 +811,11 @@ dialog .btn-primary {
 
   .wordmark {
     top: 5%;
-    font-size: 22vw;
+    font-size: calc(22 * var(--game-vw));
   }
   .cover-bottom {
     gap: 12px;
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-bottom: max(12px, var(--game-safe-bottom));
   }
   .play-button {
     min-height: 72px;
@@ -787,7 +850,7 @@ dialog .btn-primary {
     margin-top: 10px;
   }
 }
-@media (min-width: 700px) and (min-height: 600px) {
+@container game (min-width: 700px) and (min-height: 600px) {
   .wordmark {
     font-size: var(--hero);
     top: 5%;
@@ -797,7 +860,7 @@ dialog .btn-primary {
   }
   .cover-bottom {
     width: min(54%, 480px);
-    padding-bottom: max(32px, env(safe-area-inset-bottom));
+    padding-bottom: max(32px, var(--game-safe-bottom));
   }
   .play-button {
     min-height: 94px;
@@ -853,18 +916,16 @@ dialog .btn-primary {
 .rotate-tip {
   display: none;
 }
-@media (orientation: portrait) and (pointer: coarse) {
-  .rotate-tip {
-    display: block;
-    text-align: center;
-  }
-  .cup-label {
-    display: none;
+@media (pointer: coarse) {
+  @container game (orientation: portrait) {
+    .cup-label {
+      display: none;
+    }
   }
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .cover {
-    --menu-center: calc(25% + env(safe-area-inset-left) / 2);
+    --menu-center: calc(25% + var(--game-safe-left) / 2);
   }
   .cover-art {
     object-fit: cover;
@@ -876,7 +937,11 @@ dialog .btn-primary {
     background: linear-gradient(90deg, #0877eb 36%, transparent 63%);
   }
   .wordmark {
-    font-size: min(10.5vw, 19dvh, 150px);
+    font-size: min(
+      calc(10.5 * var(--game-vw)),
+      calc(19 * var(--game-dvh)),
+      150px
+    );
     left: var(--menu-center);
     top: 10%;
   }
@@ -885,10 +950,10 @@ dialog .btn-primary {
     width: min(42%, 440px);
     bottom: max(0px, 25% - 96px);
     gap: 16px;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-bottom: max(10px, var(--game-safe-bottom));
   }
   .play-button {
-    min-height: clamp(64px, 17dvh, 94px);
+    min-height: clamp(64px, calc(17 * var(--game-dvh)), 94px);
   }
   .cover-tools {
     gap: 8px;
@@ -896,20 +961,20 @@ dialog .btn-primary {
   .hud {
     grid-template-columns: minmax(0, 1fr) auto 64px;
     align-items: center;
-    padding-top: max(10px, 3dvh, env(safe-area-inset-top));
+    padding-top: max(10px, calc(3 * var(--game-dvh)), var(--game-safe-top));
   }
   .score-strip {
     grid-column: 2;
     grid-row: 1;
-    width: clamp(190px, 25vw, 290px);
+    width: clamp(190px, calc(25 * var(--game-vw)), 290px);
   }
 
   .power-button {
     margin-left: auto;
-    margin-right: clamp(12px, 2vw, 24px);
+    margin-right: clamp(12px, calc(2 * var(--game-vw)), 24px);
   }
   dialog:has(.power-list, .instructions, .target-grid) {
-    width: min(840px, 92vw);
+    width: min(840px, calc(92 * var(--game-vw)));
     padding: 12px 18px;
   }
   .instructions,
@@ -934,7 +999,7 @@ dialog .btn-primary {
     margin-top: 8px;
   }
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@container game (orientation: landscape) and (max-height: 600px) {
   .cover-tools {
     text-align: center;
   }
@@ -950,7 +1015,7 @@ dialog .btn-primary {
     font-size: var(--small);
   }
   .controls {
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-bottom: max(12px, var(--game-safe-bottom));
     padding-top: 0;
   }
   .joystick {
@@ -983,7 +1048,7 @@ dialog .btn-primary {
     gap: 8px;
   }
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .result-panel {
     width: min(720px, 100%);
     display: grid;
@@ -1029,7 +1094,7 @@ dialog .btn-primary {
     padding: 12px;
   }
 }
-@media (orientation: landscape) and (max-height: 460px) {
+@container game (orientation: landscape) and (max-height: 460px) {
   .result-panel {
     padding: 10px 12px 16px;
     column-gap: 12px;
@@ -1056,30 +1121,32 @@ dialog .btn-primary {
     animation: none !important;
   }
 }
-@media (display-mode: standalone) and (orientation: portrait) {
-  .hud {
-    padding-top: max(50px, env(safe-area-inset-top));
-  }
+@media (display-mode: standalone) {
+  @container game (orientation: portrait) {
+    .hud {
+      padding-top: max(50px, var(--game-safe-top));
+    }
 
-  .wordmark {
-    top: max(7%, 56px);
+    .wordmark {
+      top: max(7%, 56px);
+    }
   }
 }
 
-@media (max-width: 360px) {
+@container game (max-width: 360px) {
   .wordmark {
-    font-size: 20.2vw;
+    font-size: calc(20.2 * var(--game-vw));
   }
 }
-@media (orientation: landscape) and (max-width: 760px) {
+@container game (orientation: landscape) and (max-width: 760px) {
   .score-strip {
     width: auto;
   }
 }
-@media (orientation: landscape) and (max-height: 360px) {
+@container game (orientation: landscape) and (max-height: 360px) {
   .wordmark {
     top: 7%;
-    font-size: min(10vw, 16dvh);
+    font-size: min(calc(10 * var(--game-vw)), calc(16 * var(--game-dvh)));
   }
   .cover-bottom {
     gap: 12px;
@@ -1119,7 +1186,7 @@ dialog .btn-primary {
 .game-screen:has(.result-overlay) .hud {
   visibility: hidden;
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@container game (orientation: landscape) and (max-height: 600px) {
   .result-panel > .cup-best {
     grid-column: 1;
     margin: 0;
@@ -1136,7 +1203,7 @@ dialog .btn-primary {
   line-height: 1.1;
   letter-spacing: 0.02em;
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@container game (orientation: landscape) and (max-height: 600px) {
   .city strong {
     font-size: var(--medium);
   }
@@ -1144,7 +1211,7 @@ dialog .btn-primary {
     margin-top: 2px;
   }
 }
-@media (min-width: 700px) and (min-height: 600px) {
+@container game (min-width: 700px) and (min-height: 600px) {
   .city strong {
     font-size: var(--large);
   }
@@ -1276,7 +1343,7 @@ dialog .btn-primary {
 .power-list small {
   font-size: var(--small);
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .hud {
     grid-template-columns: minmax(0, 1fr) auto 64px;
     gap: 12px;
@@ -1295,14 +1362,14 @@ dialog .btn-primary {
     margin: 0;
   }
   .controls {
-    padding-left: max(24px, env(safe-area-inset-left));
-    padding-right: max(24px, env(safe-area-inset-right));
+    padding-left: max(24px, var(--game-safe-left));
+    padding-right: max(24px, var(--game-safe-right));
   }
   dialog:has(.instructions) {
-    width: min(840px, 94vw);
+    width: min(840px, calc(94 * var(--game-vw)));
   }
 }
-@media (min-width: 700px) and (min-height: 600px) {
+@container game (min-width: 700px) and (min-height: 600px) {
   .city strong {
     font-size: var(--large);
   }
@@ -1315,7 +1382,7 @@ dialog .btn-primary {
     margin: 0;
   }
 }
-@media (max-width: 360px) {
+@container game (max-width: 360px) {
   .power-wrap {
     margin-right: 0;
   }
@@ -1349,9 +1416,9 @@ dialog .btn-primary {
 .kick-wrap .control-label {
   text-align: center;
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
 }
-@media (max-width: 360px) {
+@container game (max-width: 360px) {
   .movement {
     width: 108px;
   }
@@ -1388,7 +1455,7 @@ dialog .btn-primary {
 .city-power {
   display: none;
 }
-@media (orientation: landscape) and (max-width: 960px) {
+@container game (orientation: landscape) and (max-width: 960px) {
   .control-power {
     display: none;
   }
@@ -1416,7 +1483,7 @@ dialog .btn-primary {
 .hud .game-message span {
   line-height: 1.25;
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .hud {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 64px;
   }
@@ -1442,7 +1509,7 @@ dialog .btn-primary {
     grid-row: 1;
   }
 }
-@media (max-width: 430px) {
+@container game (max-width: 430px) {
   .controls {
     padding-left: 12px;
     padding-right: 12px;
@@ -1497,12 +1564,12 @@ dialog .btn-primary {
 
 /* Thumb reach follows usable height, including browser bars, without a tablet jump. */
 .controls {
-  --pad-size: clamp(108px, 25dvh, 164px);
-  --kick-size: clamp(106px, 23dvh, 148px);
-  --control-edge: clamp(18px, 3vw, 44px);
-  --control-bottom: max(16px, env(safe-area-inset-bottom));
-  padding: 0 max(var(--control-edge), env(safe-area-inset-right))
-    var(--control-bottom) max(var(--control-edge), env(safe-area-inset-left));
+  --pad-size: clamp(108px, calc(25 * var(--game-dvh)), 164px);
+  --kick-size: clamp(106px, calc(23 * var(--game-dvh)), 148px);
+  --control-edge: clamp(18px, calc(3 * var(--game-vw)), 44px);
+  --control-bottom: max(16px, var(--game-safe-bottom));
+  padding: 0 max(var(--control-edge), var(--game-safe-right))
+    var(--control-bottom) max(var(--control-edge), var(--game-safe-left));
 }
 .controls .movement {
   width: var(--pad-size);
@@ -1587,8 +1654,8 @@ dialog button:focus-visible,
 }
 dialog {
   max-height: calc(
-    100dvh - max(16px, env(safe-area-inset-top)) -
-      max(16px, env(safe-area-inset-bottom))
+    calc(100 * var(--game-dvh)) - max(16px, var(--game-safe-top)) -
+      max(16px, var(--game-safe-bottom))
   );
   scroll-padding: 16px;
 }
@@ -1598,7 +1665,7 @@ dialog .sheet-heading {
   z-index: 3;
   background: #f4fbff;
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .controls {
     gap: 16px;
   }
@@ -1609,14 +1676,14 @@ dialog .sheet-heading {
   }
   .controls .active-power {
     right: 0;
-    max-width: min(210px, 28vw);
+    max-width: min(210px, calc(28 * var(--game-vw)));
   }
   .result-overlay {
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, var(--game-safe-left));
+    padding-right: max(16px, var(--game-safe-right));
   }
 }
-@media (orientation: landscape) and (min-height: 700px) {
+@container game (orientation: landscape) and (min-height: 700px) {
   .controls .power-wrap {
     width: 72px;
   }
@@ -1625,17 +1692,17 @@ dialog .sheet-heading {
     height: 72px;
   }
 }
-@media (orientation: landscape) and (max-height: 400px) {
+@container game (orientation: landscape) and (max-height: 400px) {
   .controls {
     --pad-size: 108px;
     --kick-size: 104px;
-    --control-bottom: max(12px, env(safe-area-inset-bottom));
+    --control-bottom: max(12px, var(--game-safe-bottom));
   }
   .keyboard-intro {
     display: none;
   }
 }
-@media (orientation: portrait) and (max-width: 430px) {
+@container game (orientation: portrait) and (max-width: 430px) {
   .controls {
     --pad-size: 108px;
     --kick-size: 106px;
@@ -1655,9 +1722,8 @@ dialog .sheet-heading {
 /* City selection is a scrollable, keyboard-friendly kit gallery. */
 .team-screen {
   background: radial-gradient(ellipse at top left, #a7e9ff, #e9f7ff 60%);
-  padding: max(18px, env(safe-area-inset-top))
-    max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
-    max(20px, env(safe-area-inset-left));
+  padding: max(18px, var(--game-safe-top)) max(20px, var(--game-safe-right))
+    max(18px, var(--game-safe-bottom)) max(20px, var(--game-safe-left));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1706,8 +1772,8 @@ dialog .sheet-heading {
   filter: drop-shadow(0 4px 0 #09244c22);
 }
 .team-preview > .shirt {
-  width: clamp(90px, 16vh, 170px);
-  height: clamp(90px, 16vh, 170px);
+  width: clamp(90px, calc(16 * var(--game-vh)), 170px);
+  height: clamp(90px, calc(16 * var(--game-vh)), 170px);
 }
 .team-preview h2 {
   font-size: 20px;
@@ -1849,7 +1915,7 @@ dialog .sheet-heading {
 }
 .watch-panel {
   position: absolute;
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(24px, var(--game-safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1897,10 +1963,10 @@ dialog .sheet-heading {
 .field-status:empty {
   display: none;
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .hud {
     align-items: start;
-    padding-top: max(10px, env(safe-area-inset-top));
+    padding-top: max(10px, var(--game-safe-top));
   }
   .hud .city {
     max-width: 230px;
@@ -1918,7 +1984,7 @@ dialog .sheet-heading {
     overflow: visible;
   }
 }
-@media (orientation: portrait) {
+@container game (orientation: portrait) {
   .team-screen {
     overflow: auto;
   }
@@ -1977,7 +2043,7 @@ dialog .sheet-heading {
     max-width: 175px;
   }
 }
-@media (orientation: landscape) and (max-height: 500px) {
+@container game (orientation: landscape) and (max-height: 500px) {
   .team-screen {
     padding: 12px 20px;
     gap: 10px;
@@ -2009,7 +2075,7 @@ dialog .sheet-heading {
     min-height: 124px;
   }
 }
-@media (orientation: landscape) and (max-height: 360px) {
+@container game (orientation: landscape) and (max-height: 360px) {
   .team-preview > .shirt {
     width: 56px;
     height: 56px;
@@ -2028,7 +2094,7 @@ dialog .sheet-heading {
     margin-top: 4px;
   }
 }
-@media (orientation: portrait) {
+@container game (orientation: portrait) {
   .team-screen {
     overflow: hidden;
   }
@@ -2049,7 +2115,7 @@ dialog .sheet-heading {
 .kick-button:not(.is-chasing) {
   background: var(--gold);
 }
-@media (max-width: 640px) and (orientation: landscape) {
+@container game (max-width: 640px) and (orientation: landscape) {
   .team-layout {
     gap: 16px;
     grid-template-columns: minmax(190px, 38%) 1fr;
@@ -2081,7 +2147,7 @@ dialog .sheet-heading {
 .standings strong {
   flex-shrink: 0;
 }
-@media (orientation: portrait) and (max-width: 430px) {
+@container game (orientation: portrait) and (max-width: 430px) {
   .team-heading h1 {
     font-size: 20px;
   }
@@ -2100,7 +2166,7 @@ dialog .sheet-heading {
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-@media (orientation: portrait) {
+@container game (orientation: portrait) {
   .hud .game-message {
     width: calc(100% - 82px);
     justify-self: end;
@@ -2183,7 +2249,7 @@ dialog .sheet-heading {
 .pause-options + .title-button {
   margin-top: 12px;
 }
-@media (orientation: landscape) and (max-height: 500px) {
+@container game (orientation: landscape) and (max-height: 500px) {
   .team-preview {
     display: grid;
     grid-template-columns: 56px 1fr;
@@ -2222,7 +2288,7 @@ dialog .sheet-heading {
     min-height: 96px;
   }
 }
-@media (orientation: portrait) {
+@container game (orientation: portrait) {
   .team-preview .steer-settings {
     grid-row: 4;
   }
@@ -2249,7 +2315,7 @@ dialog .sheet-heading {
 .team-grid-short {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-@media (max-width: 640px) {
+@container game (max-width: 640px) {
   .team-grid-short {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2265,7 +2331,7 @@ dialog .sheet-heading {
     font-size: 14px;
   }
 }
-@media (orientation: landscape) and (max-height: 360px) {
+@container game (orientation: landscape) and (max-height: 360px) {
   .team-preview .tilt-ready-hint {
     display: none;
   }
@@ -2279,7 +2345,7 @@ dialog .sheet-heading {
   background: #fff4ab;
   box-shadow: inset 4px 0 0 #edb500;
 }
-@media (orientation: landscape) {
+@container game (orientation: landscape) {
   .power-list {
     gap: 8px;
   }

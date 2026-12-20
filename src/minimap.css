@@ -1,9 +1,13 @@
 .game-screen .field-map {
   position: absolute;
-  left: max(14px, env(safe-area-inset-left));
-  top: max(92px, calc(env(safe-area-inset-top) + 78px));
+  left: max(14px, var(--game-safe-left));
+  top: max(92px, calc(var(--game-safe-top) + 78px));
   padding: 0;
-  width: clamp(64px, min(17dvh, 100dvh - 260px), 144px);
+  width: clamp(
+    64px,
+    min(calc(17 * var(--game-dvh)), calc(100 * var(--game-dvh)) - 260px),
+    144px
+  );
   aspect-ratio: 1;
   border: none;
   border-radius: 50%;
@@ -23,20 +27,24 @@
   background: #09244cbb;
   border: 2px solid white;
 }
-@media (orientation: portrait) {
+@container game (orientation: portrait) {
   .game-screen .field-map {
-    top: max(158px, calc(env(safe-area-inset-top) + 136px));
-    width: clamp(64px, 19vw, 124px);
-    left: max(10px, env(safe-area-inset-left));
+    top: max(158px, calc(var(--game-safe-top) + 136px));
+    width: clamp(64px, calc(19 * var(--game-vw)), 124px);
+    left: max(10px, var(--game-safe-left));
   }
 }
-@media (orientation: landscape) and (max-width: 960px) {
+@container game (orientation: landscape) and (max-width: 960px) {
   .game-screen:has(.city-power) .field-map {
-    top: min(124px, calc(100dvh - 228px));
-    width: clamp(64px, min(17dvh, 100dvh - 292px), 115px);
+    top: min(124px, calc(calc(100 * var(--game-dvh)) - 228px));
+    width: clamp(
+      64px,
+      min(calc(17 * var(--game-dvh)), calc(100 * var(--game-dvh)) - 292px),
+      115px
+    );
   }
 }
-@media (orientation: landscape) and (max-height: 315px) {
+@container game (orientation: landscape) and (max-height: 315px) {
   .game-screen .field-map {
     left: 144px;
     top: 82px;

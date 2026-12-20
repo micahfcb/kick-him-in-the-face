@@ -1,3 +1,4 @@
+import { inverseTurn, presentationTurn } from "./orientation.ts";
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { buildId } from "./shell.js";
@@ -457,12 +458,14 @@ export function App() {
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("pointerdown", pointer);
+    window.addEventListener("gameorientationchange", resetInput);
     return () => {
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("blur", blur);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("pointerdown", pointer);
+      window.removeEventListener("gameorientationchange", resetInput);
     };
   }, [screen, sheet, error]);
   useEffect(() => {
@@ -519,8 +522,13 @@ export function App() {
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (stickPointer.current !== event.pointerId) return;
     const r = event.currentTarget.getBoundingClientRect(),
-      x = (event.clientX - r.left - r.width / 2) / (r.width * 0.32),
-      z = (event.clientY - r.top - r.height / 2) / (r.height * 0.32),
+      point = inverseTurn(
+        (event.clientX - r.left - r.width / 2) / (r.width * 0.32),
+        (event.clientY - r.top - r.height / 2) / (r.height * 0.32),
+        presentationTurn(),
+      ),
+      x = point.x,
+      z = point.y,
       len = Math.max(1, Math.hypot(x, z));
     pointerMove.current = { x: x / len, z: z / len };
     setStick({ x: x / len, z: z / len });

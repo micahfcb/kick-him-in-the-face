@@ -1,3 +1,5 @@
+import { logicalScreenAngle } from "./orientation.ts";
+
 export type SteerMode = "touch" | "waiting" | "tilt";
 
 const rad = Math.PI / 180;
@@ -67,7 +69,7 @@ export function createSteering(
   }
 
   function rotation() {
-    return device.screen.orientation?.angle ?? device.orientation ?? 0;
+    return logicalScreenAngle(device);
   }
   function orientation(event: DeviceOrientationEvent) {
     if (

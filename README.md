@@ -2,6 +2,8 @@
 
 A three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Choose one of 60 cities to represent. Each cup visits three different venues from 24 cities worldwide. The top corner shows where you are playing. The highest total score takes the trophy. Players who tie share it.
 
+Hold your phone or tablet sideways. If the phone switches to portrait, the game keeps a landscape view and the round continues.
+
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
 Each knockout earns one point and one energy. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars count down in amber before turning red. Dodge red cars, the traps they drop and flying balls. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
@@ -38,6 +40,7 @@ Built with React, TypeScript, Vite, and Three.js. Original cover art; locally bu
 | `src/scene.ts`                        | Three.js city, players, cues, effects, rendering                 |
 | `src/cities.ts`, `src/environment.ts` | Teams, host cities and pitch scenery                             |
 | `src/MiniMap.tsx`, `src/minimap.css`  | Rotating field map and visibility toggle                         |
+| `src/orientation.ts`                  | Landscape lock, fallback rotation and input axes                 |
 | `src/steering.ts`                     | Optional motion controls and calibration                         |
 | `src/PowerIcon.tsx`                   | Original power illustrations                                     |
 | `src/audio.ts`                        | Short synthesized game sounds                                    |
