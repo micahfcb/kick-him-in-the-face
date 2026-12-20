@@ -1,13 +1,15 @@
 import * as THREE from "three";
+import { blocks, streets } from "./streets.ts";
 
-/** Original, entirely procedural city parks. One instanced voxel batch per environment. */
+/** Original procedural street districts with independently occludable city lots. */
 export function createEnvironment(city: number): {
   group: THREE.Group;
+  lots: THREE.Group[];
   dispose(): void;
 } {
   const id = ((Math.floor(city) % 18) + 18) % 18;
   const group = new THREE.Group();
-  group.name = `City park ${id}`;
+  group.name = `City streets ${id}`;
   type Block = {
     x: number;
     y: number;
@@ -19,7 +21,10 @@ export function createEnvironment(city: number): {
     ry: number;
     rz: number;
   };
-  const blocks: Block[] = [];
+  const voxels: Block[] = [];
+  let destination = voxels;
+  const lotVoxels: Block[][] = [];
+  const lots: THREE.Group[] = [];
   const cube = (
     x: number,
     y: number,
@@ -31,7 +36,7 @@ export function createEnvironment(city: number): {
     ry = 0,
     rz = 0,
   ) => {
-    blocks.push({ x, y, z, w, h, d, color, ry, rz });
+    destination.push({ x, y, z, w, h, d, color, ry, rz });
   };
   const palettes = [
     ["#eed9ad", "#dc8e62", "#7dbbd0", "#15536e", "#ef613d"],
@@ -66,7 +71,7 @@ export function createEnvironment(city: number): {
   };
   const groundGeometry = new THREE.PlaneGeometry(240, 240);
   const groundMaterial = new THREE.MeshStandardMaterial({
-    color: "#299b42",
+    color: "#d4c8ad",
     roughness: 1,
   });
   const ground = new THREE.Mesh(groundGeometry, groundMaterial);
@@ -74,74 +79,84 @@ export function createEnvironment(city: number): {
   ground.position.y = -0.09;
   ground.receiveShadow = true;
   group.add(ground);
-  // Open lawn extends into the avenues, with broad mowing bands rather than a fenced pitch.
-  for (let x = -112; x < 120; x += 12)
-    cube(x, -0.075, 0, 6, 0.025, 240, "#31a949");
-  // Four broad promenades skirt the play space. Buildings start beyond them.
-  for (const s of [-1, 1]) {
-    cube(s * 50.5, -0.035, 0, 7, 0.07, 220, "#e5d6af");
-    cube(0, -0.035, s * 50.5, 94, 0.07, 7, "#e5d6af");
-    cube(s * 57, -0.04, 0, 5, 0.06, 220, "#70878b");
-    cube(0, -0.04, s * 57, 110, 0.06, 5, "#70878b");
-    for (let t = -96; t <= 96; t += 12) {
-      cube(s * 57, 0.005, t, 0.2, 0.025, 3, "#f9dc81");
-      cube(t, 0.005, s * 57, 3, 0.025, 0.2, "#f9dc81");
+  // The ground is continuous paving; all road paint stays flush below y=0.
+  const flat = (
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    c: string,
+    y = -0.025,
+  ) => cube(x, y, z, w, 0.02, d, c);
+  const road = [0, 15, 16].includes(id)
+    ? "#8b9eaa"
+    : [7, 8, 11, 13].includes(id)
+      ? "#b3aaa0"
+      : "#99a5a8";
+  for (const street of streets) {
+    flat(street, 0, 11.8, 99, road, -0.055);
+    flat(0, street, 99, 11.8, road, -0.054);
+    for (const side of [-1, 1]) {
+      flat(street + side * 5.8, 0, 0.15, 90, cream, -0.025);
+      flat(0, street + side * 5.8, 90, 0.15, cream, -0.025);
+    }
+    for (let n = -43; n <= 43; n += 4) {
+      if (streets.some((c) => Math.abs(c - n) < 7)) continue;
+      flat(street, n, 0.12, 1.8, "#f8e9b7", -0.012);
+      flat(n, street, 1.8, 0.12, "#f8e9b7", -0.012);
     }
   }
-  // Broken football arcs leave an open park, with no enclosing pitch rectangle.
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
+  // Zebra crossings connect every block, while the central junction is a soccer plaza.
+  for (const x of streets)
+    for (const z of streets) {
+      if (x === 0 && z === 0) continue;
+      for (const side of [-1, 1])
+        for (let n = -3; n <= 3; n++) {
+          flat(x + n * 0.95, z + side * 4.6, 0.58, 1.65, white, -0.012);
+          flat(x + side * 4.6, z + n * 0.95, 1.65, 0.58, white, -0.012);
+        }
+    }
+  flat(0, 0, 10, 10, "#48a77b", -0.028);
+  for (let n = -4; n <= 4; n += 2) flat(n, 0, 1, 9.8, "#50b58a", -0.015);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
     cube(
-      Math.cos(a) * 11.5,
-      -0.035,
-      Math.sin(a) * 11.5,
-      0.75,
-      0.035,
-      0.18,
-      "#e0eebc",
+      Math.cos(a) * 3.3,
+      -0.008,
+      Math.sin(a) * 3.3,
+      0.48,
+      0.012,
+      0.09,
+      white,
       -a,
     );
   }
-  for (const s of [-1, 1]) {
-    cube(s * 23, -0.03, 0, 7, 0.035, 0.2, "#e9efc4");
-    cube(0, -0.03, s * 23, 0.2, 0.035, 7, "#e9efc4");
+  flat(0, 0, 9, 0.1, white, -0.007);
+  // Sidewalk tile bands carry local color at foot level, never as collision obstacles.
+  for (const block of blocks) {
+    flat(block.x, block.z, 10, 10, "#e7d8b8", -0.022);
+    for (let n = -4; n <= 4; n++)
+      for (const side of [-1, 1]) {
+        const tileColor =
+          id === 3
+            ? n % 3
+              ? cream
+              : "#3c6670"
+            : id === 9 || id === 11
+              ? n % 2
+                ? "#539fcb"
+                : cream
+              : id === 4
+                ? n % 3
+                  ? "#a6d5e7"
+                  : cream
+                : n % 2
+                  ? p[4]!
+                  : cream;
+        flat(block.x + n, block.z + side * 4.85, 0.8, 0.22, tileColor, -0.008);
+        flat(block.x + side * 4.85, block.z + n, 0.22, 0.8, tileColor, -0.008);
+      }
   }
-  // Local paving motifs lie flush with the grass, close enough to see while playing.
-  const tile = (
-    x: number,
-    z: number,
-    color: string,
-    w = 0.8,
-    d = 0.8,
-    ry = 0,
-  ) => cube(x, -0.022, z, w, 0.035, d, color, ry);
-  const tiledCorner = (kind: number) => {
-    for (const side of [-1, 1])
-      for (let a = -6; a <= 6; a++)
-        for (let b = -3; b <= 3; b++) {
-          const x = side * 27 + a * 0.85,
-            z = 13 + b * 0.85;
-          let color: string;
-          if (kind === 0) color = (a + b) % 3 === 0 ? p[4]! : cream;
-          else if (kind === 1) color = (a + b) % 2 === 0 ? p[3]! : cream;
-          else if (kind === 2)
-            color = Math.sin(a * 0.8 + b) > 0 ? p[3]! : cream;
-          else color = (Math.abs(a) + Math.abs(b)) % 3 === 0 ? p[4]! : p[3]!;
-          if (id === 3) color = Math.sin(a * 0.8 + b) > 0 ? "#345d67" : cream;
-          if (id === 9) color = (a + b) % 2 === 0 ? "#53a4d5" : cream;
-          if (id === 4) color = Math.abs(b) > 1 ? "#8ecce5" : cream;
-          if (id === 2)
-            color = Math.abs(a) < 1 || Math.abs(b) < 1 ? "#d35950" : cream;
-          tile(x, z, color, 0.78, 0.78, kind === 3 ? Math.PI / 4 : 0);
-        }
-  };
-  tiledCorner([0, 3, 0, 2, 1, 3, 1, 0, 3, 1, 1, 1, 3, 3, 3, 1, 3, 0][id]!);
-  // Inset colored park running lanes and little touchline dashes.
-  for (let j = -4; j <= 4; j++)
-    for (const s of [-1, 1]) {
-      tile(s * 36, j * 6, p[4]!, 0.45, 2.7);
-      tile(j * 6, s * 36, cream, 2.7, 0.45);
-    }
   const tree = (x: number, z: number, palm = false) => {
     const h = 4 + rand() * 2;
     cube(x, h / 2, z, 0.75, h, 0.75, "#9c7149");
@@ -187,7 +202,12 @@ export function createEnvironment(city: number): {
     // The north vista is kept clear for the city's signature building.
     if (Math.sin(a) < -0.91) continue;
     const r = 49 + (i % 2) * 2;
-    tree(Math.cos(a) * r, Math.sin(a) * r, palm);
+    const tx = Math.cos(a) * r,
+      tz = Math.sin(a) * r;
+    // Keep the three avenues open even where they meet the perimeter.
+    if (streets.some((s) => Math.abs(tx - s) < 8 || Math.abs(tz - s) < 8))
+      continue;
+    tree(tx, tz, palm);
   }
   const building = (
     x: number,
@@ -300,8 +320,6 @@ export function createEnvironment(city: number): {
         j + 2,
       );
     }
-    tree(side * 14, -47, palm);
-    tree(side * 18, -51, palm);
   }
   // Landmark helpers place all signature silhouettes in the north-facing vista.
   const L = (
@@ -747,43 +765,571 @@ export function createEnvironment(city: number): {
         );
     }
   }
-  // Every visible block shares geometry and material; instance colors carry the art.
+  // Each collision footprint owns its own batch, so the camera can hide only that lot.
+  blocks.forEach((lot, index) => {
+    const data: Block[] = [];
+    destination = data;
+    const lotGroup = new THREE.Group();
+    lotGroup.name = `Street lot ${index}`;
+    lotGroup.userData.blockIndex = index;
+    lotGroup.userData.center = { x: lot.x, z: lot.z };
+    lots.push(lotGroup);
+    lotVoxels.push(data);
+    group.add(lotGroup);
+    const B = (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      c: string,
+      ry = 0,
+    ) => cube(lot.x + x, y, lot.z + z, w, h, d, c, ry);
+    const side = (
+      face: number,
+      u: number,
+      y: number,
+      out: number,
+      w: number,
+      h: number,
+      depth: number,
+      c: string,
+    ) => {
+      const a = (face * Math.PI) / 2;
+      B(
+        Math.cos(a) * u + Math.sin(a) * out,
+        y,
+        -Math.sin(a) * u + Math.cos(a) * out,
+        w,
+        h,
+        depth,
+        c,
+        a,
+      );
+    };
+    const type = index % 3;
+    const localRoof = [2, 6, 10, 17].includes(id)
+      ? "#52647a"
+      : [7, 8, 9, 11, 12].includes(id)
+        ? "#bd6c4d"
+        : id === 15 || id === 16
+          ? "#3c6973"
+          : p[3]!;
+    const accent = [p[3]!, p[4]!, "#477c79", "#a95057"][(index + id) % 4]!;
+    // Low residences have actual doors, steps and little gardens, never a shop frontage.
+    // Lot 6, visible at the starting intersection, is deliberately one of these houses.
+    if (type === 0) {
+      lotGroup.userData.archetype = "local house";
+      const timber = id === 15 || id === 16;
+      const terrace = [2, 6, 10, 17].includes(id);
+      const flatRoof = [0, 3, 4, 5, 13, 14].includes(id);
+      const h = timber ? 4.1 : terrace ? 5.8 : 3.8 + (index % 2) * 1.4;
+      const houseColor =
+        id === 0
+          ? "#d0e1d0"
+          : id === 2 || id === 17
+            ? ["#b96149", "#cd8061"][index % 2]!
+            : id === 6
+              ? "#f0e2c8"
+              : id === 13
+                ? "#e2bc83"
+                : id === 15
+                  ? "#e8d2b0"
+                  : id === 16
+                    ? "#f2e5c6"
+                    : p[(index / 3) % 3]!;
+      const faceOut = 3.26;
+      B(0, h / 2, 0, 6.4, h, 6.4, houseColor);
+      for (let face = 0; face < 4; face++) {
+        const entrance = face === (lot.x < 0 ? 1 : 3) || face === 0;
+        side(face, 0, 0.18, 3.3, 6.6, 0.36, 0.22, cream);
+        if (entrance) {
+          side(face, -0.9, 1.25, faceOut, 1.2, 2.3, 0.14, accent);
+          side(face, -0.9, 2.55, 3.3, 1.55, 0.25, 0.25, cream);
+          side(face, -0.9, 1.95, 3.35, 0.7, 0.45, 0.12, "#abd9d9");
+          side(face, -0.5, 1.15, 3.37, 0.1, 0.1, 0.1, "#e4ba5a");
+          for (let k = 0; k < 3; k++)
+            side(
+              face,
+              -0.9,
+              0.075 + k * 0.12,
+              4.2 - k * 0.25,
+              1.9,
+              0.15,
+              0.55,
+              cream,
+            );
+          side(face, 2, 1.85, faceOut, 1.5, 1.55, 0.16, "#5b8e9a");
+          side(face, 2, 1.85, 3.38, 0.08, 1.55, 0.1, cream);
+          side(face, 2, 1.85, 3.38, 1.5, 0.08, 0.1, cream);
+          side(face, 2, 1, 3.5, 1.9, 0.15, 0.5, cream);
+          if ([1, 7, 8, 9, 11, 14].includes(id))
+            for (const t of [-1, 1])
+              side(face, 2 + t * 0.95, 1.85, 3.35, 0.32, 1.7, 0.15, accent);
+        } else {
+          for (const u of [-1.7, 1.7]) {
+            side(face, u, 1.9, faceOut, 1.4, 1.5, 0.15, "#6796a2");
+            side(face, u, 1.9, 3.38, 0.09, 1.5, 0.12, cream);
+          }
+        }
+        if (h > 5)
+          for (const u of [-1.75, 1.75]) {
+            side(face, u, 4.4, faceOut, 1.4, 1.65, 0.15, "#6b9aa4");
+            side(face, u, 3.55, 3.4, 1.7, 0.12, 0.35, cream);
+            side(face, u, 4.4, 3.4, 0.1, 1.65, 0.1, cream);
+          }
+        // Regional wall construction changes the whole house, rather than its sign.
+        if (id === 2 || id === 17)
+          for (let r = 0; r < 8; r++)
+            side(face, 0, 0.55 + r * 0.65, 3.24, 6.4, 0.045, 0.08, "#e0a583");
+        if (id === 11)
+          for (let u = -5; u <= 5; u++)
+            for (let r = 0; r < 4; r++)
+              side(
+                face,
+                u * 0.56,
+                3 + r * 0.22,
+                3.3,
+                0.24,
+                0.15,
+                0.08,
+                (u + r) % 2 ? "#3789b7" : cream,
+              );
+        if (id === 4)
+          for (let u = -10; u <= 10; u++)
+            side(face, u * 0.3, h - 0.5, 3.27, 0.055, 0.75, 0.08, p[4]!);
+        if (id === 9 || timber) {
+          for (const u of [-3.05, 0, 3.05])
+            side(
+              face,
+              u,
+              h / 2,
+              3.35,
+              0.17,
+              h,
+              0.15,
+              timber ? "#87664d" : "#725243",
+            );
+          side(face, 0, h - 0.35, 3.35, 6.4, 0.2, 0.15, "#87664d");
+        }
+        if (id === 13 || id === 5) {
+          side(face, -0.9, 2.6, 3.34, 1.7, 0.3, 0.2, p[4]!);
+          side(face, -0.9, 2.85, 3.34, 1.1, 0.25, 0.2, p[4]!);
+          if (id === 13)
+            for (const u of [1.5, 2, 2.5])
+              side(face, u, 1.85, 3.45, 0.09, 1.6, 0.14, "#a98057");
+        }
+        if (id === 12) {
+          side(face, 0, h - 0.8, 3.6, 3.4, 1.5, 0.8, p[(index + 1) % 3]!);
+          side(face, 0, h - 0.8, 4.05, 2.4, 0.9, 0.12, "#6c969a");
+        }
+        if (id === 1)
+          for (let k = -3; k <= 3; k++)
+            side(
+              face,
+              k * 0.8,
+              h + 0.15,
+              3.3,
+              0.65,
+              0.3 + (k % 2) * 0.12,
+              0.2,
+              k % 2 ? p[3]! : p[4]!,
+            );
+      }
+      if (flatRoof) {
+        for (const q of [-3.3, 3.3]) {
+          B(q, h + 0.3, 0, 0.2, 0.6, 6.8, houseColor);
+          B(0, h + 0.3, q, 6.8, 0.6, 0.2, houseColor);
+        }
+        if (id === 0) {
+          for (let k = 0; k < 4; k++)
+            B(
+              0,
+              h + 0.2 + k * 0.18,
+              0,
+              7.2 - k * 1.4,
+              0.2,
+              7.2 - k * 1.4,
+              "#7c8b81",
+            );
+        }
+        if (id === 3 || id === 14) {
+          B(-2, h + 0.5, -1.4, 1.4, 0.9, 1.4, accent);
+          B(-2, h + 1.1, -1.4, 1.9, 0.4, 1.7, "#5fb87b");
+        }
+      } else if (id === 10) {
+        for (let k = 0; k < 6; k++)
+          B(0, h + 0.25 + k * 0.5, 0, 6.6 - k * 0.95, 0.55, 6.5, houseColor);
+      } else if (id === 6) {
+        for (let k = 0; k < 5; k++)
+          B(
+            0,
+            h + 0.3 + k * 0.4,
+            0,
+            6.8 - k * 0.65,
+            0.45,
+            6.8 - k * 0.65,
+            localRoof,
+          );
+        for (const x of [-1.8, 1.8]) {
+          B(x, h + 1, 3, 0.9, 1.1, 0.7, cream);
+          B(x, h + 1, 3.4, 0.55, 0.7, 0.1, "#6796a2");
+        }
+      } else {
+        for (let k = 0; k < 5; k++)
+          B(
+            0,
+            h + 0.3 + k * 0.4,
+            0,
+            (timber ? 7.8 : 7.2) - k * 1.15,
+            0.45,
+            (timber ? 7.7 : 7.2) - k * (timber ? 0.9 : 0),
+            localRoof,
+          );
+        if (id === 2 || id === 17)
+          B(-2.2, h + 2.1, -1.8, 0.65, 1.9, 0.7, houseColor);
+      }
+      // Individual gardens and wall lanterns replace repeated boulevard lamp pairs.
+      if (timber || id === 12)
+        for (const x of [-2.2, 2.2]) {
+          B(x, 2.2, 3.8, 0.35, 0.65, 0.35, id === 15 ? "#ed8b61" : "#ffdd95");
+          B(x, 2.6, 3.8, 0.6, 0.12, 0.55, localRoof);
+        }
+      else {
+        B(2.8, 0.24, 4.1, 1.5, 0.48, 1.2, accent);
+        B(2.8, 0.66, 4.1, 1.6, 0.5, 1.25, "#62ae71");
+        for (const x of [2.35, 2.8, 3.25])
+          B(x, 0.98, 4.1, 0.25, 0.16, 0.25, id === 14 ? "#f2b84a" : "#ed9ca4");
+      }
+      destination = voxels;
+      return;
+    }
+    // The third type has a completely different arcade or a glass lobby, with no awning.
+    if (type === 2) {
+      const glass = [0, 15, 16].includes(id);
+      lotGroup.userData.archetype = glass ? "glass lobby" : "local arcade";
+      const h = glass ? 13 + (index % 4) * 1.8 : 5.5 + (index % 2) * 2;
+      const col = p[(index + 1) % 3]!;
+      B(0, h / 2, 0, 7.4, h, 7.4, glass ? "#69b2c7" : col);
+      for (let face = 0; face < 4; face++) {
+        if (glass) {
+          side(face, 0, 1.8, 3.76, 6.3, 3.6, 0.14, "#4b899f");
+          for (const u of [-3, 0, 3])
+            side(face, u, h / 2, 3.83, 0.15, h, 0.18, cream);
+          for (let r = 0; r < 4; r++)
+            side(face, 0, 3.5 + r * 2.7, 3.83, 7.6, 0.15, 0.18, "#c7e9e3");
+          side(face, 0, 3.7, 4.05, 4.2, 0.3, 1.5, "#b5dadd");
+          side(face, 0, 1.5, 3.95, 1.5, 2.9, 0.16, "#92d1da");
+        } else {
+          for (const u of [-2.5, 0, 2.5]) {
+            // Recessed masonry portals and stepped arch lintels.
+            side(face, u, 1.3, 3.76, 1.6, 2.6, 0.15, accent);
+            side(face, u, 2.8, 3.83, 1.9, 0.25, 0.3, cream);
+            side(face, u, 3.02, 3.83, 1.35, 0.25, 0.3, cream);
+            for (const q of [-1, 1])
+              side(face, u + q * 0.96, 1.4, 3.86, 0.25, 2.9, 0.35, cream);
+            side(face, u, h - 1.1, 3.78, 1.2, 1.25, 0.16, "#62909a");
+          }
+          side(face, 0, 3.4, 3.86, 7.8, 0.3, 0.45, cream);
+          if ([1, 4, 7, 8, 11, 12].includes(id)) {
+            side(face, 0, h - 1.9, 4.05, 6.8, 0.15, 0.75, accent);
+            side(face, 0, h - 1.5, 4.4, 6.8, 0.6, 0.12, accent);
+          }
+          if (id === 9)
+            for (const u of [-3.4, 0, 3.4])
+              side(face, u, h / 2, 3.96, 0.2, h, 0.16, "#745442");
+          if (id === 11 || id === 5 || id === 13)
+            for (let k = -5; k <= 5; k++)
+              side(
+                face,
+                k * 0.65,
+                3.85,
+                3.96,
+                0.4,
+                0.28,
+                0.12,
+                k % 2 ? accent : cream,
+              );
+          if (id === 2 || id === 17)
+            for (let r = 0; r < 6; r++)
+              side(face, 0, 0.7 + r * 0.8, 3.8, 7.4, 0.05, 0.08, "#e8b08b");
+        }
+      }
+      if (glass) {
+        B(0, h + 0.2, 0, 7.8, 0.4, 7.8, "#dcece0");
+        B(1, h + 1, 0, 3, 1.4, 4, "#9dc5cc");
+      } else if ([0, 3, 4, 5, 13, 14].includes(id)) {
+        for (const q of [-3.8, 3.8]) {
+          B(q, h + 0.3, 0, 0.2, 0.6, 7.6, col);
+          B(0, h + 0.3, q, 7.6, 0.6, 0.2, col);
+        }
+      } else
+        for (let k = 0; k < 5; k++)
+          B(
+            0,
+            h + 0.3 + k * 0.45,
+            0,
+            8.3 - k * 1.35,
+            0.5,
+            8.2 - k * ([6, 15, 16].includes(id) ? 1.1 : 0),
+            localRoof,
+          );
+      // Two sculptural planters, a seat and one small lantern distinguish public entrances.
+      for (const x of [-4.35, 4.35]) {
+        B(x, 0.4, 0, 0.85, 0.8, 1.8, cream);
+        B(x, 1, 0, 0.85, 0.55, 1.8, "#70b47a");
+      }
+      B(0, 0.6, 4.25, 3.2, 0.2, 0.55, accent);
+      B(-1.2, 0.3, 4.25, 0.2, 0.6, 0.4, accent);
+      B(1.2, 0.3, 4.25, 0.2, 0.6, 0.4, accent);
+      destination = voxels;
+      return;
+    }
+    lotGroup.userData.archetype = "neighborhood shop";
+    const modern = false;
+
+    const short = [3, 5, 13, 14].includes(id);
+    const height = modern
+      ? 12 + (index % 3) * 3.2
+      : short
+        ? 5.8 + (index % 3) * 1.8
+        : 6.5 + (index % 4) * 1.4;
+    const facade = p[(Math.floor(index / 3) + id) % 3]!;
+    const roofColor = [2, 6, 10, 17].includes(id)
+      ? p[3]!
+      : [7, 8, 9, 11, 12].includes(id)
+        ? "#bc7959"
+        : p[3]!;
+    B(0, height / 2, 0, 8.3, height, 8.3, modern ? "#c7dce0" : facade);
+    // Ground-floor glazing and broad doors face all four streets.
+    for (let face = 0; face < 4; face++) {
+      side(face, 0, 1.35, 4.18, 6.8, 2.3, 0.12, "#3d7888");
+      for (const u of [-3.3, -1.1, 1.1, 3.3])
+        side(face, u, 1.4, 4.28, 0.16, 2.5, 0.16, cream);
+      side(face, 0, 0.16, 4.3, 7.4, 0.32, 0.4, p[3]!);
+      // Striped shop awnings and fascia signs make the streets readable at player height.
+      for (let k = 0; k < 7; k++)
+        side(
+          face,
+          (k - 3) * 0.95,
+          2.9,
+          4.4,
+          0.96,
+          0.22,
+          0.98,
+          k % 2 ? cream : accent,
+        );
+      side(face, 0, 3.35, 4.22, 4.8, 0.65, 0.18, accent);
+      for (let k = -2; k <= 2; k++)
+        side(
+          face,
+          k * 0.65,
+          3.35,
+          4.33,
+          0.35,
+          0.14 + (Math.abs(k) % 2) * 0.15,
+          0.08,
+          cream,
+        );
+      for (let row = 0; row < Math.floor((height - 3.5) / 2.5); row++) {
+        const y = 4.7 + row * 2.5;
+        side(
+          face,
+          0,
+          y - 1.05,
+          4.2,
+          8.5,
+          0.17,
+          0.2,
+          modern ? "#e4f1e8" : cream,
+        );
+        for (const u of [-2.65, 0, 2.65]) {
+          side(
+            face,
+            u,
+            y,
+            4.2,
+            modern ? 2.15 : 1.3,
+            1.55,
+            0.18,
+            modern ? "#65adc6" : "#3e6877",
+          );
+          side(face, u, y - 0.86, 4.28, 1.65, 0.15, 0.38, cream);
+          if ([1, 4, 7, 8, 11, 12].includes(id)) {
+            side(face, u, y - 0.65, 4.55, 1.9, 0.12, 0.7, p[3]!);
+            side(face, u, y - 0.3, 4.87, 1.9, 0.55, 0.08, p[3]!);
+            for (const q of [-0.7, 0, 0.7])
+              side(face, u + q, y - 0.28, 4.87, 0.07, 0.55, 0.08, cream);
+          }
+          if ([7, 9, 14].includes(id))
+            for (const q of [-1, 1])
+              side(face, u + q * 0.86, y, 4.26, 0.32, 1.65, 0.13, p[3]!);
+          if (id === 13)
+            for (const q of [-0.4, 0, 0.4])
+              side(face, u + q, y, 4.36, 0.1, 1.55, 0.14, "#9f7956");
+        }
+      }
+      // Local masonry, azulejo panels, colorful corrugation and timber framing.
+      if (id === 11 || id === 1)
+        for (let k = -4; k <= 4; k++)
+          for (let r = 0; r < 2; r++)
+            side(
+              face,
+              k * 0.9,
+              3.95 + r * 0.3,
+              4.3,
+              0.32,
+              0.23,
+              0.1,
+              (k + r) % 2 ? p[3]! : cream,
+            );
+      if (id === 4)
+        for (let k = -9; k <= 9; k++)
+          side(face, k * 0.42, height - 0.45, 4.22, 0.08, 0.65, 0.12, p[4]!);
+      if (id === 9) {
+        for (const u of [-3.8, 0, 3.8])
+          side(
+            face,
+            u,
+            height / 2 + 1,
+            4.31,
+            0.18,
+            height - 2,
+            0.15,
+            "#775d4c",
+          );
+        side(face, 0, height - 0.8, 4.3, 8.3, 0.2, 0.18, "#775d4c");
+      }
+      if (id === 17 || id === 2)
+        for (let r = 0; r < 4; r++)
+          side(face, 0, 4 + r * 1.6, 4.28, 8.3, 0.1, 0.12, "#e2b494");
+      if (id === 12)
+        side(face, 0, height - 2, 4.45, 3.5, 2.5, 0.8, p[(index + 1) % 3]!);
+    }
+    B(0, height + 0.2, 0, 8.7, 0.4, 8.7, cream);
+    // Country-specific roof silhouettes are visible from the first block.
+    if ([2, 7, 8, 9, 11, 12, 17].includes(id)) {
+      for (let k = 0; k < 5; k++)
+        B(0, height + 0.55 + k * 0.45, 0, 8.8 - k * 1.45, 0.48, 8.7, roofColor);
+      if (id === 17) B(2.7, height + 2.4, -2.8, 0.8, 3.5, 0.8, "#a3614b");
+      if (id === 2)
+        for (const x of [-2.8, 2.8])
+          B(x, height + 2.4, -2.8, 1, 2.6, 1, "#b96c55");
+    } else if (id === 10) {
+      for (const x of [-2.8, 0, 2.8])
+        for (let k = 0; k < 5; k++)
+          B(x, height + 0.55 + k * 0.5, 0, 2.6 - k * 0.45, 0.55, 8.4, facade);
+    } else if (id === 15 || id === 16) {
+      if (!modern)
+        for (let k = 0; k < 4; k++)
+          B(
+            0,
+            height + 0.6 + k * 0.45,
+            0,
+            9.6 - k * 1.8,
+            0.5,
+            9.3 - k * 1.4,
+            id === 15 ? "#54767b" : "#417f80",
+          );
+      else B(0, height + 0.9, 0, 4.6, 1.5, 5.5, "#cfddd4");
+    } else {
+      for (const x of [-4, 4]) B(x, height + 0.6, 0, 0.3, 0.9, 8.3, facade);
+      for (const z of [-4, 4]) B(0, height + 0.6, z, 8.3, 0.9, 0.3, facade);
+      B(-1.9, height + 0.6, -1.8, 2, 0.8, 2.4, "#b4c9bd");
+      if (id === 0) B(1.6, height + 1.8, 0.8, 2.3, 3.1, 2.6, "#7aabba");
+      if (id === 1)
+        for (let k = -3; k <= 3; k++)
+          B(
+            k * 1.1,
+            height + 0.95,
+            4,
+            0.7,
+            0.6 + (k % 2) * 0.2,
+            0.5,
+            k % 2 ? p[3]! : p[4]!,
+          );
+    }
+    // Compact corner lamps and planters remain entirely inside their collision lot.
+    for (const s of [-1, 1]) {
+      B(s * 4.55, 1.7, -4.55, 0.12, 3.4, 0.12, dark);
+      B(s * 4.55, 3.5, -4.55, 0.48, 0.55, 0.48, "#ffe5a0");
+      B(s * 4.55, 3.82, -4.55, 0.65, 0.12, 0.65, p[3]!);
+      B(s * 4.4, 0.3, 4.4, 0.9, 0.6, 0.9, p[3]!);
+      B(s * 4.4, 0.85, 4.4, 0.9, 0.6, 0.9, id === 15 ? "#f7adc0" : "#5ebc76");
+      B(
+        s * 4.4,
+        1.15,
+        4.4,
+        0.55,
+        0.25,
+        0.55,
+        id === 15 ? "#ffd2d7" : "#8ad88a",
+      );
+    }
+    if (id === 0 && index % 4 === 0) {
+      B(4.5, 1.4, 0, 0.5, 2.8, 0.5, cream);
+      B(4.5, 2.9, 0, 0.35, 0.35, 0.35, "#ed7955");
+    }
+    if (id === 2 && index % 3 === 0) {
+      B(4.45, 1.1, 1.6, 0.8, 2.2, 0.9, "#e7574e");
+      B(4.88, 1.4, 1.6, 0.06, 1.2, 0.55, "#badbd9");
+    }
+    if (id === 15 && index % 2 === 0) {
+      B(4.5, 1.2, 1, 0.8, 2.4, 1.4, "#f2eee0");
+      B(4.92, 1.4, 1, 0.04, 1.1, 1, "#66b9c3");
+    }
+    if (id === 16 && index % 2 === 1)
+      for (const x of [-2, 0, 2])
+        B(x, height + 0.8, 1.6, 0.8, 0.9, 0.8, "#986c50");
+    destination = voxels;
+  });
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const material = new THREE.MeshStandardMaterial({
     roughness: 0.91,
     metalness: 0,
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, blocks.length);
-  mesh.name = "City architecture, trees and park mosaics";
-  const matrix = new THREE.Matrix4(),
-    rotation = new THREE.Quaternion(),
-    scale = new THREE.Vector3(),
-    position = new THREE.Vector3(),
-    euler = new THREE.Euler(),
-    color = new THREE.Color();
-  blocks.forEach((b, i) => {
-    position.set(b.x, b.y, b.z);
-    scale.set(b.w, b.h, b.d);
-    euler.set(0, b.ry, b.rz);
-    rotation.setFromEuler(euler);
-    matrix.compose(position, rotation, scale);
-    mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, color.set(b.color));
-  });
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  group.add(mesh);
+  const meshes: THREE.InstancedMesh[] = [];
+  const batch = (data: Block[], parent: THREE.Group, name: string) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, data.length);
+    mesh.name = name;
+    const matrix = new THREE.Matrix4(),
+      rotation = new THREE.Quaternion(),
+      scale = new THREE.Vector3(),
+      position = new THREE.Vector3(),
+      euler = new THREE.Euler(),
+      color = new THREE.Color();
+    data.forEach((b, i) => {
+      position.set(b.x, b.y, b.z);
+      scale.set(b.w, b.h, b.d);
+      euler.set(0, b.ry, b.rz);
+      rotation.setFromEuler(euler);
+      matrix.compose(position, rotation, scale);
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color.set(b.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    parent.add(mesh);
+    meshes.push(mesh);
+  };
+  batch(voxels, group, "Landmarks, streets, city skyline");
+  lotVoxels.forEach((data, i) =>
+    batch(data, lots[i]!, `Occludable building ${i}`),
+  );
   return {
     group,
+    lots,
     dispose() {
-      mesh.dispose();
+      for (const mesh of meshes) mesh.dispose();
       geometry.dispose();
       material.dispose();
       groundGeometry.dispose();
       groundMaterial.dispose();
+      for (const lot of lots) lot.clear();
       group.clear();
     },
   };

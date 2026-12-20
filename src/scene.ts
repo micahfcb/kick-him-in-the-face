@@ -1,6 +1,8 @@
 import * as T from "three";
 import { createEnvironment } from "./environment.ts";
-import { aim, type Game } from "./game.ts";
+import { aim, freeBall, type Game } from "./game.ts";
+import { blocks } from "./streets.ts";
+import { wallDistance, waypoint, slide } from "./navigation.ts";
 
 type Cube = {
   x: number;
@@ -18,7 +20,9 @@ type Mini = {
   legs: T.Group[];
   shield: T.Mesh;
   ring: T.Mesh;
-  marker: T.Sprite;
+  knees: T.Group[];
+  elbows: T.Group[];
+  kickTime: number;
 };
 const ink = "#09244c",
   white = "#ffffff",
@@ -134,6 +138,7 @@ function mini(id: number, color: string): Mini {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
+  body.rotation.order = "YXZ";
   const skin = [
     "#bb713c",
     "#f1b57a",
@@ -188,37 +193,58 @@ function mini(id: number, color: string): Mini {
       if ((x === -2 || x === 2) && z >= 0)
         add(hair, x * 0.185, 2.17, z * 0.185 + 0.04, 0.23, 0.3, 0.24);
     }
+  // Rear skull is fully covered: the camera sees curls, never a blank skin face.
+  for (let x = -2; x <= 2; x++)
+    for (let y = 0; y < 3; y++)
+      add(
+        hair,
+        x * 0.18,
+        1.89 + y * 0.18,
+        0.345 + (x % 2) * 0.025,
+        0.23,
+        0.24,
+        0.22,
+      );
   batch(body, cubes);
+  const elbows: T.Group[] = [],
+    knees: T.Group[] = [];
   const arms = [-1, 1].map((side) => {
     const p = new T.Group();
     p.position.set(side * 0.58, 1.5, 0);
-    const c: Cube[] = [
-      { c: color, x: 0, y: -0.12, z: 0, w: 0.34, h: 0.4, d: 0.38 },
-      { c: white, x: 0, y: -0.32, z: 0, w: 0.35, h: 0.09, d: 0.39 },
-      { c: skin, x: 0, y: -0.52, z: 0, w: 0.29, h: 0.34, d: 0.31 },
-      { c: skin, x: 0, y: -0.72, z: -0.03, w: 0.34, h: 0.25, d: 0.35 },
-    ];
-    batch(p, c);
+    box(p, color, 0, -0.15, 0, 0.34, 0.38, 0.38);
+    box(p, white, 0, -0.32, 0, 0.35, 0.08, 0.39);
+    const elbow = new T.Group();
+    elbow.position.y = -0.34;
+    box(elbow, skin, 0, -0.18, 0, 0.29, 0.35, 0.31);
+    box(elbow, skin, 0, -0.38, -0.03, 0.34, 0.23, 0.35);
+    p.add(elbow);
+    elbows.push(elbow);
     body.add(p);
     return p;
   });
   const legs = [-1, 1].map((side) => {
     const p = new T.Group();
     p.position.set(side * 0.24, 0.75, 0);
-    batch(p, [
-      { c: skin, x: 0, y: -0.17, z: 0, w: 0.3, h: 0.35, d: 0.33 },
-      { c: white, x: 0, y: -0.43, z: 0, w: 0.32, h: 0.3, d: 0.36 },
-      { c: ink, x: 0, y: -0.63, z: -0.1, w: 0.39, h: 0.2, d: 0.61 },
-      { c: gold, x: 0, y: -0.71, z: -0.14, w: 0.4, h: 0.055, d: 0.58 },
-    ]);
+    box(p, skin, 0, -0.14, 0, 0.3, 0.29, 0.33);
+    const knee = new T.Group();
+    knee.position.y = -0.28;
+    box(knee, white, 0, -0.15, 0, 0.32, 0.3, 0.36);
+    // Longer toe points local -Z, matching eyes and movement.
+    box(knee, ink, 0, -0.35, -0.14, 0.39, 0.2, 0.69);
+    box(knee, gold, 0, -0.44, -0.18, 0.4, 0.055, 0.65);
+    box(knee, white, 0, -0.27, -0.32, 0.23, 0.045, 0.12);
+    p.add(knee);
+    knees.push(knee);
     body.add(p);
     return p;
   });
-  const jersey = label(String(id === 0 ? 7 : id + 1), white, "transparent");
-  jersey.material.depthTest = true;
-  jersey.scale.set(0.52, 0.3, 1);
-  jersey.position.set(0, 1.3, 0.34);
-  body.add(jersey);
+  // A fixed jersey number on +Z, with no billboard or face on the back.
+  if (id === 0) {
+    box(body, ink, 0, 1.25, 0.282, 0.5, 0.57, 0.025);
+    box(body, white, 0, 1.46, 0.305, 0.38, 0.095, 0.025);
+    const stroke = box(body, white, 0.045, 1.23, 0.305, 0.1, 0.45, 0.025);
+    stroke.rotation.z = -0.32;
+  }
   const shadow = disc(root, 0.13, 0.1, 0.8, ink, 0.35, 0.018);
   shadow.scale.z = 0.8;
   const r = ring(
@@ -239,12 +265,17 @@ function mini(id: number, color: string): Mini {
   shield.position.y = 1.12;
   root.add(shield);
   shield.visible = false;
-  const marker = label("YOU", gold, ink, 96);
-  marker.position.y = 3.22;
-  marker.scale.set(1.46, 0.55, 1);
-  marker.visible = id === 0;
-  root.add(marker);
-  return { root, body, arms, legs, shield, ring: r, marker };
+  return {
+    root,
+    body,
+    arms,
+    legs,
+    knees,
+    elbows,
+    shield,
+    ring: r,
+    kickTime: 1,
+  };
 }
 function car(): T.Group {
   const g = new T.Group(),
@@ -290,7 +321,8 @@ function car(): T.Group {
 function football() {
   const g = new T.Group();
   const geo = new T.IcosahedronGeometry(0.43, 2);
-  const shell = new T.Mesh(geo, mat(white));
+  const shell = new T.Mesh(geo, new T.MeshLambertMaterial({ color: white }));
+  shell.name = "shell";
   shell.castShadow = true;
   g.add(shell);
   const vs = new T.IcosahedronGeometry(1, 0).getAttribute("position");
@@ -303,11 +335,30 @@ function football() {
       .join();
     if (points.has(key)) continue;
     points.add(key);
-    const m = new T.Mesh(new T.CircleGeometry(0.13, 5), mat("#14243c"));
+    const m = new T.Mesh(new T.CircleGeometry(0.155, 5), mat("#14243c"));
     m.position.copy(v.multiplyScalar(0.427));
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), v.normalize());
     g.add(m);
+    if (points.size % 2 === 0) {
+      const panel = new T.Mesh(new T.CircleGeometry(0.145, 5), mat(white));
+      panel.position.copy(v.clone().multiplyScalar(0.432));
+      panel.quaternion.copy(m.quaternion);
+      panel.name = "orange";
+      g.add(panel);
+    }
   }
+  const rim = new T.Mesh(
+    new T.SphereGeometry(0.48, 14, 10),
+    new T.MeshBasicMaterial({
+      color: "#ffb35c",
+      transparent: true,
+      opacity: 0.24,
+      side: T.BackSide,
+      depthWrite: false,
+    }),
+  );
+  rim.name = "rim";
+  g.add(rim);
   return g;
 }
 
@@ -359,9 +410,9 @@ export function createScene(canvas: HTMLCanvasElement) {
   const follow = new T.Vector3();
   let cameraYaw = 0;
   let cameraReady = false;
-  const edgeCues = Array.from({ length: 6 }, (_, i) => {
+  const edgeCues = Array.from({ length: 4 }, (_, i) => {
     const sprite = label(
-      i === 0 ? "BALL" : i < 4 ? "! CAR" : "RIVAL",
+      i === 0 ? "BALL" : "! CAR",
       i === 0 ? gold : white,
       i === 0 ? ink : i < 4 ? "#c52c20" : ink,
       96,
@@ -373,6 +424,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const world = new T.Group();
   scene.add(world);
   let city = -1;
+  let lastGame: Game | null = null;
   const players: Mini[] = [],
     balls: T.Group[] = [],
     ballDanger: T.Group[] = [],
@@ -430,35 +482,60 @@ export function createScene(canvas: HTMLCanvasElement) {
   scene.add(cues);
   const aimGroup = new T.Group();
   cues.add(aimGroup);
-  for (let i = 0; i < 4; i++) {
-    const ch = new T.Mesh(
-      new T.ConeGeometry(0.22, 0.6, 3),
-      new T.MeshBasicMaterial({
-        color: white,
-        depthTest: false,
-        depthWrite: false,
-      }),
+  // All guide geometry lies on the turf and is depth tested by players and balls.
+  const path = (parent: T.Group, color: string) => {
+    const segments: T.Mesh[] = [];
+    for (let i = 0; i < 24; i++) {
+      const dash = new T.Group();
+      const border = new T.Mesh(
+        new T.PlaneGeometry(0.48, 0.73),
+        new T.MeshBasicMaterial({ color: ink }),
+      );
+      border.rotation.x = -Math.PI / 2;
+      border.position.y = 0.065;
+      const fill = new T.Mesh(
+        new T.PlaneGeometry(0.29, 0.56),
+        new T.MeshBasicMaterial({ color }),
+      );
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = 0.071;
+      dash.add(border, fill);
+      parent.add(dash);
+      segments.push(border);
+    }
+    return segments;
+  };
+  const aimDashes = path(aimGroup, white);
+  const tipShape = new T.Shape();
+  tipShape.moveTo(0, -0.72);
+  tipShape.lineTo(0.58, 0.3);
+  tipShape.lineTo(0.19, 0.15);
+  tipShape.lineTo(0.19, 0.6);
+  tipShape.lineTo(-0.19, 0.6);
+  tipShape.lineTo(-0.19, 0.15);
+  tipShape.lineTo(-0.58, 0.3);
+  tipShape.closePath();
+  const aimTip = new T.Group();
+  for (const [color, scale, y] of [
+    [ink, 1.2, 0.075],
+    [gold, 1, 0.082],
+  ] as const) {
+    const mesh = new T.Mesh(
+      new T.ShapeGeometry(tipShape),
+      new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
     );
-    ch.renderOrder = 4;
-    ch.rotation.x = -Math.PI / 2;
-    ch.position.set(0, 0.12, -0.9 - i * 0.95);
-    aimGroup.add(ch);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.scale.setScalar(scale);
+    mesh.position.y = y;
+    aimTip.add(mesh);
   }
-  const aimTip = disc(aimGroup, 0, -4, 0.18, gold, 1, 0.07);
+  aimGroup.add(aimTip);
   const retrieve = new T.Group();
   cues.add(retrieve);
-  const retrieveLabel = label("BALL", white, ink, 96);
-  retrieveLabel.scale.set(1.6, 0.6, 1);
-  retrieveLabel.position.y = 1.6;
-  retrieve.add(retrieveLabel);
-  const retrievering = ring(retrieve, 0.9, gold, 0.12);
-  const arrow = new T.Mesh(
-    new T.ConeGeometry(0.3, 0.7, 3),
-    new T.MeshBasicMaterial({ color: gold }),
-  );
-  arrow.rotation.x = -Math.PI / 2;
-  arrow.position.set(0, 0.1, -1.2);
-  retrieve.add(arrow);
+  const retrievering = ring(retrieve, 0.9, gold, 0.15);
+  const retrievePath = new T.Group();
+  cues.add(retrievePath);
+  const retrieveDashes = path(retrievePath, gold);
   const fx = new T.Group();
   scene.add(fx);
   type Particle = { mesh: T.Mesh; v: T.Vector3; life: number; ttl: number };
@@ -472,12 +549,61 @@ export function createScene(canvas: HTMLCanvasElement) {
     lastW = 0,
     lastH = 0;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let environment: { group: T.Group; dispose(): void } | null = null;
+  let environment: {
+    group: T.Group;
+    lots?: T.Group[];
+    dispose(): void;
+  } | null = null;
+  const knockouts: { age: number; puff: T.Mesh; burst: boolean }[] = [];
+  function resetKnockouts() {
+    knockouts.forEach((k) => {
+      scene.remove(k.puff);
+      k.puff.geometry.dispose();
+      (k.puff.material as T.Material).dispose();
+    });
+    knockouts.length = 0;
+    players.forEach((m) => {
+      m.root.scale.setScalar(1);
+      m.body.scale.setScalar(1);
+    });
+  }
+  // A ground segment is sufficient here: every solid lot is taller than this camera.
+  function blocksView(index: number, tx: number, tz: number) {
+    const b = blocks[index];
+    if (!b) return false;
+    let enter = 0,
+      exit = 1;
+    for (const [origin, delta, min, max] of [
+      [
+        camera.position.x,
+        tx - camera.position.x,
+        b.x - b.halfWidth - 0.65,
+        b.x + b.halfWidth + 0.65,
+      ],
+      [
+        camera.position.z,
+        tz - camera.position.z,
+        b.z - b.halfDepth - 0.65,
+        b.z + b.halfDepth + 0.65,
+      ],
+    ]) {
+      if (Math.abs(delta) < 1e-8) {
+        if (origin < min || origin > max) return false;
+      } else {
+        const a = (min - origin) / delta,
+          c = (max - origin) / delta;
+        enter = Math.max(enter, Math.min(a, c));
+        exit = Math.min(exit, Math.max(a, c));
+      }
+    }
+    return exit > enter && exit > 0 && enter < 0.98;
+  }
   function buildCity(index: number) {
     if (environment) {
       world.remove(environment.group);
       environment.dispose();
     }
+    resetKnockouts();
     environment = createEnvironment(index);
     const group = environment.group;
     world.add(group);
@@ -495,12 +621,12 @@ export function createScene(canvas: HTMLCanvasElement) {
     camera.fov = 55;
     camera.updateProjectionMatrix();
   }
-  function burst(x: number, z: number, color: string, n = 9) {
+  function burst(x: number, z: number, color: string, n = 9, height = 0.5) {
     if (reduce) n = 3;
     for (let i = 0; i < n; i++) {
       const mesh = new T.Mesh(dustGeo, mat(color));
       mesh.scale.setScalar(0.13 + Math.random() * 0.15);
-      mesh.position.set(x, 0.5, z);
+      mesh.position.set(x, height, z);
       if (particles.length >= 96) particles.shift();
       particles.push({
         mesh,
@@ -518,6 +644,12 @@ export function createScene(canvas: HTMLCanvasElement) {
     draw(game: Game, dt: number) {
       resize();
       elapsed += Math.min(dt, 0.06);
+      if (lastGame !== game) {
+        resetKnockouts();
+        particles.length = 0;
+        cameraReady = false;
+        lastGame = game;
+      }
       const cityIndex = game.route[game.round - 1]!;
       if (city !== cityIndex) {
         buildCity(cityIndex);
@@ -550,6 +682,12 @@ export function createScene(canvas: HTMLCanvasElement) {
         follow.z + forwardZ * 5,
       );
       camera.updateMatrixWorld();
+      const heldBall = hero.ball !== null ? game.balls[hero.ball] : undefined;
+      environment?.lots?.forEach((lot, i) => {
+        lot.visible =
+          !blocksView(i, hero.x, hero.z) &&
+          !(heldBall && blocksView(i, heldBall.x, heldBall.z));
+      });
       const radius = game.radius;
       boundary.scale.set(radius, 1, radius);
       const nearEdge = radius - Math.hypot(hero.x, hero.z) < 4;
@@ -578,19 +716,91 @@ export function createScene(canvas: HTMLCanvasElement) {
         }
         const m = players[i]!;
         m.root.visible = p.alive;
-        if (!p.alive) return;
+        if (!p.alive) {
+          let k = knockouts[i];
+          if (!k) {
+            const puff = ring(scene, 0.9, p.color, 0.17);
+            puff.position.set(p.x, 0.09, p.z);
+            const material = puff.material as T.MeshBasicMaterial;
+            material.transparent = true;
+            k = knockouts[i] = { age: 0, puff, burst: false };
+          }
+          k.age += Math.max(0, dt);
+          const progress = Math.min(1, k.age / 0.72);
+          m.root.visible = progress < 1;
+          m.root.position.set(
+            p.x,
+            reduce
+              ? Math.sin(progress * Math.PI) * 0.35
+              : Math.sin(progress * Math.PI) * 1.8,
+            p.z,
+          );
+          m.body.rotation.y =
+            Math.atan2(-p.dx, -p.dz) + (reduce ? 0 : progress * Math.PI * 3);
+          m.body.rotation.x = reduce ? 0 : -progress * 0.65;
+          m.body.position.y = 0;
+          const scale =
+            progress < 0.45
+              ? 1 + Math.sin((progress / 0.45) * Math.PI) * 0.18
+              : Math.max(0, (1 - progress) / 0.55);
+          m.body.scale.set(
+            scale,
+            scale * (1 + Math.sin(progress * Math.PI) * 0.15),
+            scale,
+          );
+          m.arms.forEach((arm, j) => {
+            arm.rotation.z = (j ? -1 : 1) * 1.6;
+            arm.rotation.x = -0.5;
+          });
+          m.legs.forEach((leg, j) => {
+            leg.rotation.x = (j ? 1 : -1) * 0.6;
+          });
+          m.ring.visible = false;
+          m.shield.visible = false;
+          k.puff.scale.setScalar(1 + progress * 2.8);
+          (k.puff.material as T.MeshBasicMaterial).opacity =
+            (1 - progress) * 0.85;
+          k.puff.visible = progress < 1;
+          if (progress > 0.45 && !k.burst) {
+            burst(p.x, p.z, p.color, 24, 2.1);
+            burst(p.x, p.z, white, 7, 1.8);
+            k.burst = true;
+          }
+          return;
+        }
+        m.body.scale.setScalar(1);
+        m.ring.visible = true;
+        const backwards =
+          p.id === 0 &&
+          p.moving &&
+          (p.x - m.root.position.x) * p.dx + (p.z - m.root.position.z) * p.dz <
+            -0.0001;
         m.root.position.set(p.x, 0, p.z);
         m.body.rotation.y = Math.atan2(-p.dx, -p.dz);
-        const run = p.moving && !reduce ? Math.sin(elapsed * 17 + i) * 0.7 : 0;
+        // Rotation maps local -Z to (dx,dz), also during chase and backpedal.
+        const phase = elapsed * 15 + i;
+        const run =
+          p.moving && !reduce ? Math.sin(phase) * (backwards ? -0.5 : 0.85) : 0;
+        if (game.events.some((e) => e.kind === "kick" && e.player === i))
+          m.kickTime = 0;
+        m.kickTime += Math.max(0, dt);
+        const kick =
+          m.kickTime < 0.36 ? Math.sin((m.kickTime / 0.36) * Math.PI) : 0;
+        m.body.rotation.x = p.moving ? (backwards ? 0.07 : -0.12) : -0.025;
         m.body.position.y =
-          p.moving && !reduce ? Math.abs(Math.sin(elapsed * 17 + i)) * 0.1 : 0;
-        m.arms.forEach((v, j) => (v.rotation.x = run * (j ? 1 : -1)));
-        m.legs.forEach((v, j) => (v.rotation.x = run * (j ? -1 : 1)));
+          p.moving && !reduce ? Math.abs(Math.sin(phase)) * 0.075 : 0;
+        m.arms.forEach((v, j) => {
+          v.rotation.x = run * (j ? 1 : -1) * 0.85 - kick * 0.35;
+          v.rotation.z = (j ? -1 : 1) * (0.13 + kick * 0.18);
+          m.elbows[j]!.rotation.x = 0.65 + Math.abs(run) * 0.35;
+        });
+        m.legs.forEach((v, j) => {
+          const stride = run * (j ? -1 : 1);
+          v.rotation.x = stride + (j ? kick * 1.5 : -kick * 0.2);
+          m.knees[j]!.rotation.x = -Math.max(0, -stride) * 0.9 * (1 - kick);
+        });
         m.shield.visible = p.shield;
         m.shield.rotation.y = elapsed;
-        m.ring.rotation.z = elapsed * 0.7;
-        m.marker.position.y =
-          3.15 + (reduce ? 0 : Math.sin(elapsed * 3) * 0.06);
       });
       game.balls.forEach((b, i) => {
         if (!balls[i]) {
@@ -624,7 +834,20 @@ export function createScene(canvas: HTMLCanvasElement) {
         }
         visual.holder = b.holder;
         m.visible = true;
-        ballDanger[i]!.visible = b.hot;
+        const owned = b.holder === 0 || (hero.ball === null && b.owner === 0);
+        const shell = (
+          m.getObjectByName("shell") as T.Mesh<
+            T.BufferGeometry,
+            T.MeshLambertMaterial
+          >
+        ).material;
+        shell.color.set(owned ? "#ff681f" : white);
+        shell.emissive.set(owned ? "#682000" : "#000000");
+        m.children.forEach((child) => {
+          if (child.name === "orange" || child.name === "rim")
+            child.visible = owned;
+        });
+        ballDanger[i]!.visible = b.hot && b.owner !== 0;
         ballDanger[i]!.position.set(b.x, 0.025, b.z);
         ballDanger[i]!.rotation.y = Math.atan2(-b.vx, -b.vz);
         if (b.holder === 0) {
@@ -632,10 +855,22 @@ export function createScene(canvas: HTMLCanvasElement) {
             hero.moving && !reduce
               ? Math.abs(Math.sin(elapsed * 13)) * 0.09
               : 0;
+          const dribble = slide(
+            hero.x,
+            hero.z,
+            hero.x - hero.dz * 1.02 + hero.dx * 0.85,
+            hero.z + hero.dx * 1.02 + hero.dz * 0.85,
+            0.43,
+          );
+          const radial = Math.hypot(dribble.x, dribble.z);
+          const keepInside = Math.min(
+            1,
+            (game.radius - 0.43) / Math.max(0.001, radial),
+          );
           m.position.set(
-            hero.x + Math.cos(game.yaw) * 1.02 + Math.sin(game.yaw) * 0.7,
+            dribble.x * keepInside,
             0.47 + dribbleBob,
-            hero.z + Math.sin(game.yaw) * 1.02 - Math.cos(game.yaw) * 0.7,
+            dribble.z * keepInside,
           );
           if (hero.moving && dt > 0) m.rotation.x += dt * 8;
         } else {
@@ -742,51 +977,68 @@ export function createScene(canvas: HTMLCanvasElement) {
       const you = game.players[0];
       aimGroup.visible = !!you?.alive && you.ball !== null;
       retrieve.visible = !!you?.alive && you.ball === null;
+      retrievePath.visible = retrieve.visible;
       if (you?.alive) {
         if (you.ball !== null) {
           const d = aim(game);
-          const held = balls[you.ball!];
-          aimGroup.position.set(
-            held?.position.x ?? you.x,
-            0.04,
-            held?.position.z ?? you.z,
-          );
           aimGroup.rotation.y = Math.atan2(-d.x, -d.z);
-          aimTip.scale.setScalar(0.85 + Math.sin(elapsed * 8) * 0.1);
-        } else {
-          let nearest = Infinity;
-          let target = game.balls[0];
-          for (const b of game.balls)
-            if (b.holder === null && !b.hot && Math.hypot(b.vx, b.vz) < 5) {
-              const d = (b.x - you.x) ** 2 + (b.z - you.z) ** 2;
-              if (d < nearest) {
-                nearest = d;
-                target = b;
-              }
-            }
-          if (target && nearest < Infinity) {
-            retrieve.position.set(target.x, 0.02, target.z);
-            retrievering.scale.setScalar(
-              1 + (reduce ? 0 : Math.sin(elapsed * 5) * 0.1),
-            );
-            const angle = Math.atan2(target.x - you.x, target.z - you.z);
-            arrow.position.set(
-              -Math.sin(angle) * 1.2,
-              0.12,
-              -Math.cos(angle) * 1.2,
-            );
-            arrow.quaternion.setFromUnitVectors(
-              new T.Vector3(0, 1, 0),
-              new T.Vector3(Math.sin(angle), 0, Math.cos(angle)),
-            );
-            retrieveLabel.position.y = 1.55;
-          } else retrieve.visible = false;
+          // Match the launch ray and hot-ball travel, stopping at an assisted rival or boundary.
+          aimGroup.position.set(you.x, 0, you.z);
+          const giant = you.armed === "thunder";
+          let length =
+            ((giant ? 19 : 23) / 0.48) *
+            (1 - Math.exp(-0.48 * (giant ? 3 : 1.6)));
+          for (const p of game.players) {
+            const along = (p.x - you.x) * d.x + (p.z - you.z) * d.z;
+            const across = Math.abs((p.x - you.x) * d.z - (p.z - you.z) * d.x);
+            if (p.id !== 0 && p.alive && along > 1.4 && across < 0.95)
+              length = Math.min(length, along);
+          }
+          const radial = you.x * d.x + you.z * d.z;
+          length = Math.min(
+            length,
+            -radial +
+              Math.sqrt(
+                Math.max(
+                  0,
+                  radial * radial +
+                    (game.radius - 0.43) ** 2 -
+                    you.x ** 2 -
+                    you.z ** 2,
+                ),
+              ),
+          );
+          length = Math.min(length, wallDistance(you.x, you.z, d.x, d.z, 0.43));
+          aimTip.visible = length > 1.8;
+          aimDashes.forEach((dash, j) => {
+            const distance = 1.85 + j * 1.05;
+            dash.parent!.visible = distance < length - 0.8;
+            dash.parent!.position.z = -distance;
+          });
+          aimTip.position.z = -Math.max(1.8, length - 0.4);
+        }
+        const target = you.ball === null ? freeBall(game, you) : undefined;
+        retrieve.visible = !!target;
+        retrievePath.visible = !!target;
+        if (target) {
+          retrieve.position.set(target.x, 0.02, target.z);
+          retrievering.scale.setScalar(
+            1 + (reduce ? 0 : Math.sin(elapsed * 5) * 0.06),
+          );
+          retrievePath.position.set(you.x, 0, you.z);
+          const next = waypoint(you.x, you.z, target.x, target.z, 0.7);
+          retrievePath.rotation.y = Math.atan2(you.x - next.x, you.z - next.z);
+          const length = Math.hypot(next.x - you.x, next.z - you.z);
+          retrieveDashes.forEach((dash, j) => {
+            const distance = 1.5 + j * 0.95;
+            dash.parent!.visible = distance < length - 0.85;
+            dash.parent!.position.z = -distance;
+          });
         }
       }
+
       for (const e of game.events) {
         if (e.kind === "kick") burst(e.x, e.z, gold, 10);
-        else if (e.kind === "out")
-          burst(e.x, e.z, game.players[e.player]?.color || "#ff681f", 18);
         else if (e.kind === "power") burst(e.x, e.z, "#75efff", 20);
         else if (e.kind === "pickup" || e.kind === "steal")
           burst(e.x, e.z, gold, 10);
@@ -823,34 +1075,14 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
       // Screen-edge beacons keep cars behind the child and safe retrieval targets trackable.
       edgeCues.forEach((s) => (s.visible = false));
-      const safeBall =
-        hero.ball === null
-          ? game.balls
-              .filter(
-                (b) =>
-                  b.holder === null && !b.hot && Math.hypot(b.vx, b.vz) < 5,
-              )
-              .sort(
-                (a, b) =>
-                  Math.hypot(a.x - hero.x, a.z - hero.z) -
-                  Math.hypot(b.x - hero.x, b.z - hero.z),
-              )[0]
-          : undefined;
-      const nearestRivals = game.players
-        .filter((p) => p.alive && p.id !== 0)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - hero.x, a.z - hero.z) -
-            Math.hypot(b.x - hero.x, b.z - hero.z),
-        );
-      // Pad sparse car lists so the two rival slots retain their labels.
+      const safeBall = hero.ball === null ? freeBall(game, hero) : undefined;
       const slots = [
         safeBall,
-        game.cars[0],
-        game.cars[1],
-        game.cars[2],
-        nearestRivals[0],
-        nearestRivals[1],
+        ...game.cars
+          .slice(0, 3)
+          .map((c) =>
+            Math.hypot(c.x - hero.x, c.z - hero.z) < 18 ? c : undefined,
+          ),
       ];
       const top = landscape ? 92 : Math.min(225, lastH * 0.38),
         bottom = lastH - (landscape ? 44 : Math.min(208, lastH * 0.285));
@@ -907,6 +1139,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       renderer.render(scene, camera);
     },
     dispose() {
+      resetKnockouts();
       if (environment) {
         world.remove(environment.group);
         environment.dispose();

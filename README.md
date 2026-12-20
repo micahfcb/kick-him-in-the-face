@@ -1,12 +1,12 @@
 # Block Kick
 
-A fast three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Each cup picks three distinct destinations from 18 cities worldwide. The city name, flag, and country appear in the HUD. Highest total score takes the trophy; exact ties share it.
+A fast three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Each cup picks three distinct destinations from 18 cities worldwide. Look for the city name and flag at the top of the screen. The highest total score takes the trophy. Players who tie share it.
 
-Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Tap **KICK** to shoot with aim assistance. After a kick, hold **CHASE** to steer toward a loose ball and retrieve it.
+Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Your ball matches your orange jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Use buildings for cover and watch for cars coming down the streets.
 
 Each knockout earns one point and one energy. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars and flying balls eliminate players. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
 
-Keyboard: arrows or WASD to move, Space to kick or chase, Escape to pause. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
+On a keyboard, use the arrows or WASD to move, Space to kick or chase, and Escape to pause. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
 
 ## Development
 
@@ -30,8 +30,9 @@ Built with React, TypeScript, Vite, and Three.js. Original cover art; locally bu
 | ------------------------------ | ---------------------------------------------------------------- |
 | `src/App.tsx`                  | Screens, input, fixed-step game loop, dialogs, local preferences |
 | `src/game.ts`                  | Rules, bot decisions, scoring, powers, physics                   |
+| `src/streets.ts`, `src/navigation.ts` | City blocks, collisions and routes around buildings |
 | `src/scene.ts`                 | Three.js city, players, cues, effects, rendering                 |
-| `src/cities.ts`, `src/environment.ts` | Destinations, architecture and field designs              |
+| `src/cities.ts`, `src/environment.ts` | Destinations, neighborhoods, landmarks and streets |
 | `src/audio.ts`                 | Short synthesized game sounds                                    |
 | `src/styles.css`               | Responsive arcade UI and locally bundled fonts                   |
 | `src/store.js`, `src/shell.js` | Safe storage and build label helpers                             |

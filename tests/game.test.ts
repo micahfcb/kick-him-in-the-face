@@ -1,3 +1,4 @@
+import { blocked, wallDistance, waypoint, slide } from "../src/navigation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, step, usePower, aim, powers } from "../src/game.ts";
@@ -407,4 +408,118 @@ test("the first visible rival is within reach of a normal opening kick", () => {
   assert.equal(g.players[1].alive, false);
   assert.equal(g.players[0].score, 1);
   assert.equal(g.players[0].energy, 1);
+});
+
+test("shared wall rays and waypoints route around real cover without crossing it", () => {
+  assert.ok(Math.abs(wallDistance(0, 11, 1, 0, 0.43) - 5.57) < 1e-6);
+  assert.equal(wallDistance(0, 0, 0, -1, 0.7), Infinity);
+  let p = { x: 0, z: 11 };
+  const target = { x: 22, z: 11 };
+  for (
+    let i = 0;
+    i < 1200 && Math.hypot(p.x - target.x, p.z - target.z) > 0.1;
+    i++
+  ) {
+    const next = waypoint(p.x, p.z, target.x, target.z, 0.7);
+    const d = Math.hypot(next.x - p.x, next.z - p.z),
+      speed = Math.min(d, 6 / 60);
+    p = slide(
+      p.x,
+      p.z,
+      p.x + ((next.x - p.x) / d) * speed,
+      p.z + ((next.z - p.z) / d) * speed,
+      0.7,
+    );
+    assert.equal(blocked(p.x, p.z, 0.7), false);
+  }
+  assert.ok(Math.hypot(p.x - target.x, p.z - target.z) < 0.11);
+});
+test("all spawns and pickups clear shared footprints, and human movement stops at cover", () => {
+  const g = createGame();
+  for (const p of [...g.players, ...g.pickups])
+    assert.equal(blocked(p.x, p.z, 0.7), false);
+  for (const b of g.balls) assert.equal(blocked(b.x, b.z, 0.43), false);
+  Object.assign(g.players[0], { x: 0, z: 11 });
+  g.yaw = Math.PI / 2;
+  g.players.slice(1).forEach((p) => (p.freeze = 100));
+  advance(g, 1, { ...idle, z: -1 });
+  assert.ok(g.players[0].x <= 5.3);
+  assert.equal(blocked(g.players[0].x, g.players[0].z, 0.7), false);
+});
+test("cover stops aim assistance, kicked balls bounce cool, and rivals behind walls survive", () => {
+  const g = createGame();
+  Object.assign(g.players[0], { x: 0, z: 11, dx: 1, dz: 0 });
+  g.yaw = Math.PI / 2;
+  Object.assign(g.players[1], { x: 22, z: 12, freeze: 100 });
+  g.players
+    .slice(2)
+    .forEach((p) => Object.assign(p, { x: -22, z: -22, freeze: 100 }));
+  assert.ok(Math.abs(aim(g).z) < 1e-6);
+  step(g, { ...idle, kick: true }, 0.01);
+  advance(g, 0.4);
+  assert.equal(g.balls[0].hot, false);
+  assert.ok(g.balls[0].vx < 0);
+  assert.equal(g.players[1].alive, true);
+  assert.equal(blocked(g.balls[0].x, g.balls[0].z, 0.43), false);
+});
+test("chase retrieves around a building instead of repeatedly running into its wall", () => {
+  const g = createGame();
+  clearBalls(g);
+  Object.assign(g.players[0], { x: 0, z: 11 });
+  g.players
+    .slice(1)
+    .forEach((p) => Object.assign(p, { x: -22, z: -22, freeze: 100 }));
+  Object.assign(g.balls[0], { x: 22, z: 11 });
+  // This checks a real multi-corner chase before shrink pressure reaches this street.
+  for (let i = 0; i < 600 && g.players[0].ball === null; i++) {
+    step(g, { ...idle, chase: true }, 1 / 60);
+    assert.equal(blocked(g.players[0].x, g.players[0].z, 0.7), false);
+  }
+  assert.equal(g.players[0].ball, 0);
+});
+test("cars route through avenues and every live object remains outside cover while the ring closes", () => {
+  for (let run = 0; run < 3; run++) {
+    const g = createGame(run + 1);
+    for (let n = 0; n < 9000 && g.winner === null; n++) {
+      step(g, idle, 1 / 60);
+      if (n % 15 === 0) {
+        for (const p of g.players.filter((p) => p.alive))
+          assert.equal(blocked(p.x, p.z, 0.7), false);
+        for (const c of g.cars) assert.equal(blocked(c.x, c.z, 1.25), false);
+        for (const b of g.balls) assert.equal(blocked(b.x, b.z, 0.43), false);
+        for (const p of g.pickups) assert.equal(blocked(p.x, p.z, 0.7), false);
+      }
+    }
+    assert.notEqual(g.winner, null);
+  }
+});
+
+test("shrinking cover pressure routes actors inward without teleporting through buildings", () => {
+  const g = createGame();
+  clearBalls(g);
+  Object.assign(g.players[0], { x: 17, z: 11 });
+  g.time = 20;
+  g.players.forEach((p) => (p.freeze = 100));
+  for (let i = 0; i < 7; i++)
+    g.cars.push({ x: 0, z: -44, dx: 0, dz: 1, target: 1, warning: 100 });
+  let previous = { x: 17, z: 11 };
+  for (let n = 0; n < 1200; n++) {
+    step(g, idle, 1 / 60);
+    const p = g.players[0];
+    assert.ok(Math.hypot(p.x - previous.x, p.z - previous.z) < 0.5);
+    const d = Math.hypot(p.x - previous.x, p.z - previous.z);
+    if (d > 0.0001)
+      assert.ok(
+        wallDistance(
+          previous.x,
+          previous.z,
+          (p.x - previous.x) / d,
+          (p.z - previous.z) / d,
+          0.7,
+        ) >=
+          d - 1e-5,
+      );
+    previous = { x: p.x, z: p.z };
+  }
+  assert.ok(Math.hypot(g.players[0].x, g.players[0].z) < 6.2);
 });

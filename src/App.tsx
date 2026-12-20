@@ -76,6 +76,27 @@ function Icon({ name }: { name: string }) {
     </svg>
   );
 }
+function BallIcon() {
+  return (
+    <svg className="ball-icon" viewBox="0 0 48 48" aria-hidden="true">
+      <circle
+        cx="24"
+        cy="24"
+        r="21"
+        fill="var(--orange)"
+        stroke="var(--ink)"
+        strokeWidth="3"
+      />
+      <path
+        d="m24 13 10 7-4 12H18l-4-12zM24 3v10M4 17l10 3M10 40l8-8m12 0 8 8m-4-20 10-3"
+        fill="white"
+        stroke="var(--ink)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 function Modal({
   children,
   title,
@@ -157,6 +178,7 @@ export function App() {
     let frame = 0,
       last = 0,
       accumulator = 0,
+      finishTime = 0,
       lastHud = 0,
       messageUntil = 0;
     try {
@@ -212,7 +234,10 @@ export function App() {
             }
           }
           if (now > messageUntil) setFeedback("");
-          if (game.current.winner !== null) {
+          // Let the last knockout finish on the field before showing the standings.
+          finishTime = game.current.winner === null ? 0 : finishTime + dt;
+          if (finishTime >= 0.85) {
+            accumulator = 0;
             running.current = false;
             setScreen("result");
             update((n) => n + 1);
@@ -375,6 +400,20 @@ export function App() {
     }
   };
   const city = cities[g.route[g.round - 1]];
+  const activePowers = [
+    ...(me.speed > 0 ? [`Speed ${Math.ceil(me.speed)}s`] : []),
+    ...(me.shield ? ["Shield on"] : []),
+    ...(me.armed
+      ? [me.armed === "triple" ? "Next kick ×3" : "Next kick: giant"]
+      : []),
+  ];
+  const powerReady = powers.some(
+    (p) =>
+      me.energy >= p.cost &&
+      !(p.id === "shield" && me.shield) &&
+      !(p.id === "speed" && me.speed > 0) &&
+      !((p.id === "triple" || p.id === "thunder") && me.armed !== null),
+  );
   const nextCity = g.round < 3 ? cities[g.route[g.round]] : null;
   const standings = [...g.players].sort(
     (a, b) => b.score - a.score || a.id - b.id,
@@ -417,9 +456,11 @@ export function App() {
               >
                 <Icon name={saved.muted ? "mute" : "sound"} />
               </button>
-              <span className="best rotate-tip">Turn sideways for a wider view</span>
+              <span className="best rotate-tip">
+                Turn sideways for a wider view
+              </span>
               <span className="best cup-label">
-                {saved.best > 0 ? `BEST ${saved.best}` : "18 CITIES · 1 CUP"}
+                {saved.best > 0 ? `Best ${saved.best}` : "3 cities · 1 cup"}
               </span>
               <button
                 className="icon-button"
@@ -440,11 +481,15 @@ export function App() {
           />
           <header className="hud">
             <div className="city">
-              <span className="eyebrow">CITY {g.round} / 3</span>
-              <strong>{city.name}</strong>
-              <span className="country">
-                {city.flag} {city.country}
-              </span>
+              <span className="eyebrow">City {g.round} of 3</span>
+              <strong>
+                {city.flag} {city.name}
+              </strong>
+              {activePowers.length > 0 && (
+                <span className="active-power city-power" role="status">
+                  {activePowers.join(" · ")}
+                </span>
+              )}
             </div>
             <button
               className="icon-button pause-button"
@@ -456,31 +501,28 @@ export function App() {
             <div className="score-strip">
               <span>
                 <b>{me.score}</b>{" "}
-                {Math.abs(me.score) === 1 ? "POINT" : "POINTS"}
+                {Math.abs(me.score) === 1 ? "point" : "points"}
               </span>
               <span>
-                <b>{g.players.filter((p) => p.alive).length}</b> IN PLAY
+                <b>{g.players.filter((p) => p.alive).length}</b> left
               </span>
             </div>
+            <div
+              className="game-message"
+              role="status"
+              hidden={screen === "result"}
+            >
+              {!me.alive ? (
+                <>
+                  <strong>YOU’RE OUT!</strong>
+                  <span>{g.cause || "A rival got you."}</span>
+                </>
+              ) : feedback ? (
+                <strong>{feedback}</strong>
+              ) : null}
+            </div>
           </header>
-          <div className="game-message" role="status">
-            {!me.alive && g.winner === null ? (
-              <>
-                <strong>YOU’RE OUT!</strong>
-                <span>
-                  {g.cause || "A rival got you."} Finishing the round…
-                </span>
-              </>
-            ) : feedback ? (
-              <strong>{feedback}</strong>
-            ) : g.time < 3.5 ? (
-              <>
-                <strong>LAST PLAYER WINS!</strong>
-                <span>Kick a rival. Dodge the cars.</span>
-              </>
-            ) : null}
-          </div>
-          {screen === "play" && (
+          {screen === "play" && g.winner === null && (
             <footer className={`controls ${!me.alive ? "spectating" : ""}`}>
               <div className="movement">
                 <div
@@ -508,20 +550,30 @@ export function App() {
                     }}
                   />
                 </div>
-                <span className="control-label">STEER + RUN</span>
+                <span className="control-label">Move</span>
               </div>
-              <button
-                className="power-button"
-                disabled={!me.alive}
-                onClick={() => openSheet("powers")}
-                aria-label={`Powers. ${me.energy} energy`}
-              >
-                <span>ϟ</span>
-                <b>{me.energy}</b>
-              </button>
+              <div className="power-wrap">
+                {activePowers.length > 0 && (
+                  <span className="active-power control-power" role="status">
+                    {activePowers.join(" · ")}
+                  </span>
+                )}
+                <button
+                  className={`power-button ${powerReady ? "is-ready" : "is-empty"}`}
+                  disabled={!me.alive}
+                  onClick={() => openSheet("powers")}
+                  aria-label={`Powers. ${me.energy} energy. ${powerReady ? "Power ready" : "Collect gifts or hit rivals to charge"}`}
+                >
+                  <span aria-hidden="true">ϟ</span>
+                  <b>{me.energy}</b>
+                </button>
+                <span className="control-label">
+                  {powerReady ? "Ready!" : "Powers"}
+                </span>
+              </div>
               <div className="kick-wrap">
                 <button
-                  className={`kick-button ${held ? "is-held" : ""}`}
+                  className={`kick-button ${me.ball === null ? "is-chasing" : ""} ${held ? "is-held" : ""}`}
                   aria-label={
                     me.ball === null
                       ? "Hold to chase the nearest free ball"
@@ -536,11 +588,25 @@ export function App() {
                       input.current.kick = true;
                   }}
                 >
-                  <span>{me.ball === null ? "➜" : "⚽"}</span>
-                  <b>{me.ball === null ? "CHASE" : "KICK"}</b>
+                  <span>
+                    {me.ball === null ? (
+                      <span className="chase-icon" aria-hidden="true">
+                        ➜
+                      </span>
+                    ) : (
+                      <BallIcon />
+                    )}
+                  </span>
+                  <b>{me.ball === null ? "Chase" : "Kick"}</b>
                 </button>
-                <span className="control-label">
-                  {me.ball === null ? "HOLD TO CHASE" : "TAP TO SHOOT"}
+                <span
+                  className={`control-label ${me.ball !== null && g.time > 5 ? "hint-learned" : ""}`}
+                >
+                  {me.ball === null
+                    ? held
+                      ? "Chasing…"
+                      : "Hold to get a ball"
+                    : "Tap to shoot"}
                 </span>
               </div>
             </footer>
@@ -551,10 +617,10 @@ export function App() {
                 <span className="eyebrow">
                   {g.round === 3
                     ? "THREE CITY CUP"
-                    : `${city.name} · ROUND COMPLETE`}
+                    : `${city.name}, ${city.country}`}
                 </span>
                 <div className="trophy" aria-hidden="true">
-                  {g.round === 3 ? "🏆" : "⚽"}
+                  {g.round === 3 ? "🏆" : <BallIcon />}
                 </div>
                 <h2>
                   {g.round === 3
@@ -563,14 +629,14 @@ export function App() {
                       : "GREAT CUP!"
                     : g.winner === 0
                       ? "YOU SURVIVED!"
-                      : `${g.players[g.winner ?? 0].name.toUpperCase()} WINS!`}
+                      : `${g.players[g.winner ?? 0].name.toUpperCase()} WINS THIS CITY!`}
                 </h2>
                 <p>
                   {g.round === 3
                     ? `${champions.map((p) => p.name).join(" & ")} ${champions.length > 1 ? "share the trophy" : champions[0].id === 0 ? "take the trophy" : "takes the trophy"}.`
                     : "Everyone returns in the next city."}{" "}
                   <strong>
-                    You: {me.score}{" "}
+                    Your cup total: {me.score}{" "}
                     {Math.abs(me.score) === 1 ? "point" : "points"}
                   </strong>
                 </p>
@@ -609,12 +675,12 @@ export function App() {
         <Modal
           title={
             sheet === "help"
-              ? "HOW TO PLAY"
+              ? "How to play"
               : sheet === "pause"
-                ? "HALF-TIME!"
+                ? "Paused"
                 : sheet === "targets"
-                  ? "PICK YOUR RIVALS"
-                  : "POWER UP!"
+                  ? "Pick up to 2 rivals"
+                  : "Powers"
           }
           onClose={() => setSheet(null)}
         >
@@ -624,31 +690,33 @@ export function App() {
                 <p>
                   <span>✥</span>
                   <span>
-                    <b>Run + turn</b>Pad: up runs, sides turn, down backs up.
+                    <b>Move</b>Push up to run. Sides turn. Down backs up.
                   </span>
                 </p>
                 <p>
-                  <span>⚽</span>
                   <span>
-                    <b>Kick</b>Tap KICK. Aim toward a rival.
+                    <BallIcon />
+                  </span>
+                  <span>
+                    <b>Kick</b>Face a rival, then tap the orange ball.
                   </span>
                 </p>
                 <p>
                   <span>➜</span>
                   <span>
-                    <b>Chase</b>Hold CHASE. It steers to a free ball.
+                    <b>Chase</b>Let go of Move. Hold Chase to get a ball.
                   </span>
                 </p>
                 <p>
                   <span>🚙</span>
                   <span>
-                    <b>Dodge</b>Cars and flying balls knock you out.
+                    <b>Dodge</b>Stay away from red danger marks.
                   </span>
                 </p>
                 <p>
                   <span>ϟ</span>
                   <span>
-                    <b>Power up</b>Hits earn points + energy. Tap ϟ.
+                    <b>Powers</b>Tap ϟ when it turns yellow.
                   </span>
                 </p>
                 <p>
@@ -667,20 +735,15 @@ export function App() {
                 stop at zero.
               </p>
               <button className="btn-primary" onClick={() => setSheet(null)}>
-                GOT IT
+                Got it
                 <Icon name="play" />
               </button>
               <p className="build-label">Build {buildId()}</p>
             </>
           ) : sheet === "pause" ? (
             <>
-              <p className="pause-copy">
-                Catch your breath.
-                <br />
-                The city can wait.
-              </p>
               <button className="btn-primary" onClick={() => setSheet(null)}>
-                KEEP PLAYING
+                Keep playing
                 <Icon name="play" />
               </button>
               <div className="pause-options">
@@ -706,7 +769,7 @@ export function App() {
                   setScreen("cover");
                 }}
               >
-                BACK TO TITLE
+                Back to title
               </button>
               <p className="build-label">
                 Best {saved.best} · Build {buildId()}
@@ -715,7 +778,10 @@ export function App() {
           ) : sheet === "powers" ? (
             <>
               <p className="small-copy">
-                Game paused. You have <strong>{me.energy} energy</strong>.
+                <strong>{me.energy} ϟ</strong> · Game paused.{" "}
+                {powerReady
+                  ? "Choose a power."
+                  : "Collect gifts or hit rivals to charge."}
               </p>
               <div className="power-list">
                 {powers.map((p) => (
@@ -726,7 +792,8 @@ export function App() {
                       !me.alive ||
                       (p.id === "shield" && me.shield) ||
                       (p.id === "speed" && me.speed > 0) ||
-                      me.armed === p.id
+                      ((p.id === "triple" || p.id === "thunder") &&
+                        me.armed !== null)
                     }
                     onClick={() => activate(p.id)}
                   >
@@ -737,8 +804,13 @@ export function App() {
                         {(p.id === "shield" && me.shield) ||
                         (p.id === "speed" && me.speed > 0) ||
                         me.armed === p.id
-                          ? "Already active"
-                          : descriptions[p.id]}
+                          ? "Active"
+                          : (p.id === "triple" || p.id === "thunder") &&
+                              me.armed
+                            ? "Use your powered kick first"
+                            : me.energy < p.cost
+                              ? `${p.cost - me.energy} more energy needed`
+                              : descriptions[p.id]}
                       </small>
                     </span>
                     <strong>{p.cost} ϟ</strong>
@@ -751,9 +823,7 @@ export function App() {
             </>
           ) : (
             <>
-              <p className="small-copy">
-                Tap up to two jerseys. Game stays paused.
-              </p>
+              <p className="small-copy">Tap jerseys, then Zap. Game paused.</p>
               <div className="target-grid">
                 {g.players
                   .filter((p) => p.id !== 0 && p.alive)
