@@ -417,7 +417,8 @@ export function App() {
               >
                 <Icon name={saved.muted ? "mute" : "sound"} />
               </button>
-              <span className="best">
+              <span className="best rotate-tip">Turn sideways for a wider view</span>
+              <span className="best cup-label">
                 {saved.best > 0 ? `BEST ${saved.best}` : "18 CITIES · 1 CUP"}
               </span>
               <button

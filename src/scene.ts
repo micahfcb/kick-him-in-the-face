@@ -538,10 +538,10 @@ export function createScene(canvas: HTMLCanvasElement) {
       const landscape = lastW > lastH,
         forwardX = Math.sin(cameraYaw),
         forwardZ = -Math.cos(cameraYaw),
-        behind = landscape ? 12 : 14.5;
+        behind = landscape ? 10.5 : 14.5;
       camera.position.set(
         follow.x - forwardX * behind,
-        landscape ? 4.8 : 5.5,
+        landscape ? 4.1 : 5.5,
         follow.z - forwardZ * behind,
       );
       camera.lookAt(
@@ -852,8 +852,8 @@ export function createScene(canvas: HTMLCanvasElement) {
         nearestRivals[0],
         nearestRivals[1],
       ];
-      const top = landscape ? 142 : Math.min(225, lastH * 0.38),
-        bottom = lastH - (landscape ? 125 : Math.min(208, lastH * 0.285));
+      const top = landscape ? 92 : Math.min(225, lastH * 0.38),
+        bottom = lastH - (landscape ? 44 : Math.min(208, lastH * 0.285));
       const occupied: { x: number; y: number }[] = [];
       slots.forEach((target, i) => {
         if (!target || !hero.alive) return;
@@ -885,7 +885,7 @@ export function createScene(canvas: HTMLCanvasElement) {
             if (Math.abs(previous.x - x) < 61) y -= 25;
           }
         if (landscape && y > lastH * 0.58)
-          x = Math.max(160, Math.min(lastW - 160, x));
+          x = Math.max(165, Math.min(lastW - 250, x));
         occupied.push({ x, y });
         sprite.position.copy(
           new T.Vector3(
