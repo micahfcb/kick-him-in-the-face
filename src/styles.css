@@ -2822,230 +2822,6 @@ html[data-input="keyboard"] button:focus {
   outline-offset: 3px;
 }
 
-/* Round rewards stay beside the cup table, with the next action always in view. */
-.result-overlay {
-  overflow: hidden;
-}
-.result-panel {
-  width: min(820px, 100%);
-  max-height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 12px 20px;
-  padding: 18px;
-}
-.result-summary {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: center;
-  min-width: 0;
-}
-.result-summary h2 {
-  margin: 10px 0;
-  font-size: clamp(22px, 4cqw, 32px);
-}
-.result-summary p {
-  margin: 8px 0;
-  font-size: 14px;
-  line-height: 1.3;
-}
-.result-summary .round-reward {
-  font-size: 18px;
-  color: var(--ink);
-}
-.round-reward strong {
-  display: block;
-  font-size: 44px;
-  line-height: 1.1;
-}
-.result-summary .round-breakdown {
-  font-size: 13px;
-}
-.cup-total b,
-.cup-total span {
-  display: block;
-}
-.cup-total b {
-  font-size: 20px;
-}
-.result-summary .round-reset {
-  font-size: 13px;
-}
-.result-panel > .standings {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  margin: 0;
-  min-height: 0;
-  max-height: calc(100 * var(--game-dvh) - 90px);
-  overflow-y: auto;
-  overflow-x: hidden;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  align-content: start;
-  border-block: 1px solid #bccdd9;
-}
-.result-panel .standings li {
-  min-height: 42px;
-  padding: 6px;
-  gap: 7px;
-}
-.result-panel .standings li > span {
-  flex-shrink: 0;
-  width: 23px;
-}
-.result-panel .standings i {
-  flex-shrink: 0;
-}
-.result-panel .standings b {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.result-panel > .btn-primary {
-  grid-column: 1;
-  grid-row: 2;
-  margin: 0;
-  min-height: 64px;
-}
-dialog:has(.target-grid) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  max-height: calc(100 * var(--game-dvh) - 24px);
-}
-dialog:has(.target-grid) .sheet-heading,
-.target-copy,
-.zap-action {
-  flex-shrink: 0;
-}
-.target-copy {
-  margin: 4px 0 10px;
-}
-.target-grid {
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  padding: 2px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.target-grid button {
-  min-height: 72px;
-  min-width: 0;
-  justify-content: start;
-}
-.target-grid span {
-  font-size: 15px;
-  text-shadow: none;
-  color: var(--ink);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.target-grid button > b {
-  margin-left: auto;
-}
-.zap-action {
-  margin-top: 12px;
-  min-height: 64px;
-}
-@container game (max-height: 380px) {
-  .result-panel {
-    padding: 12px;
-    gap: 8px 12px;
-  }
-  .result-summary h2 {
-    margin: 4px 0;
-    font-size: 22px;
-  }
-  .result-summary p {
-    margin: 4px 0;
-    font-size: 12px;
-  }
-  .round-reward strong {
-    display: inline;
-    font-size: 30px;
-  }
-  .cup-total b {
-    font-size: 18px;
-  }
-  .result-summary .cup-best {
-    display: none;
-  }
-  .target-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .target-grid button {
-    min-height: 64px;
-  }
-}
-.cup-trophy {
-  height: 48px;
-}
-.cup-trophy svg {
-  width: 48px;
-  height: 48px;
-}
-@container game (max-height: 460px) {
-  .cup-trophy {
-    float: left;
-    height: 36px;
-    width: 36px;
-    margin-right: 4px;
-  }
-  .cup-trophy svg {
-    width: 36px;
-    height: 36px;
-  }
-  .result-summary .result-cause {
-    font-size: 12px;
-  }
-}
-.result-summary .round-reward {
-  color: var(--gold);
-}
-@container game (max-height: 380px) {
-  .result-summary {
-    align-self: start;
-  }
-  .result-summary .result-cause {
-    padding: 3px 6px;
-    margin: 2px 0;
-  }
-  .result-summary .round-reward {
-    font-size: 15px;
-    margin: 2px 0;
-  }
-  .result-summary .round-breakdown,
-  .result-summary .round-reset {
-    font-size: 11px;
-    margin: 2px 0;
-  }
-  .result-summary .cup-total {
-    margin: 3px 0;
-  }
-  .result-summary .cup-total b {
-    font-size: 16px;
-  }
-  .result-summary .cup-total span {
-    font-size: 12px;
-  }
-  .result-summary .eyebrow {
-    font-size: 11px;
-  }
-  .result-summary .cup-winners {
-    font-size: 11px;
-  }
-}
-.result-summary {
-  min-height: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-}
-
 /* Shared SVG symbols keep energy counts and watch actions aligned. */
 .power-button {
   gap: 5px;
@@ -3131,4 +2907,305 @@ dialog:has(.target-grid) .sheet-heading,
     font-size: 12px;
     max-width: 190px;
   }
+}
+
+/* One clear decision per sheet. Powers keep a 64px target even on small phones. */
+dialog:has(.compact-powers) {
+  width: min(820px, calc(100 * var(--game-dvw) - 32px));
+  height: min(440px, calc(100 * var(--game-dvh) - 24px));
+  max-height: none;
+  padding: 12px;
+  display: grid;
+  grid-template-rows: 64px minmax(0, 1fr);
+  position: fixed;
+}
+dialog:has(.compact-powers) .sheet-heading {
+  height: 64px;
+  margin: 0;
+  align-items: start;
+}
+dialog:has(.compact-powers) .sheet-heading h2 {
+  margin: 3px 0 0;
+  font-size: 20px;
+  line-height: 1;
+}
+dialog:has(.compact-powers) .sheet-heading .icon-button {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  margin-top: -6px;
+}
+.power-summary {
+  position: absolute;
+  top: 41px;
+  left: 12px;
+  right: 80px;
+  height: 20px;
+  margin: 0;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1;
+}
+.power-summary > strong {
+  font-size: 16px;
+}
+.power-summary > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.power-list.compact-powers {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(64px, 1fr));
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+}
+.power-list.compact-powers button {
+  min-height: 64px;
+  padding: 2px;
+  gap: 1px;
+  border-width: 1px;
+  border-radius: 9px;
+}
+.power-list.compact-powers .power-icon {
+  width: 38px;
+  height: 38px;
+}
+.compact-powers button > b {
+  font-size: 12px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.compact-powers button > strong {
+  top: 7px;
+  right: 7px;
+  font-size: 12px;
+}
+.power-list.compact-powers button:last-child {
+  grid-column: span 2;
+}
+@container game (max-height: 384px) {
+  dialog:has(.compact-powers) {
+    width: min(820px, 100cqw);
+    height: 100cqh;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 0;
+  }
+  dialog:has(.compact-powers) .sheet-heading {
+    height: 64px;
+  }
+  dialog:has(.compact-powers) .sheet-heading h2 {
+    margin-top: 8px;
+  }
+  dialog:has(.compact-powers) .sheet-heading .icon-button {
+    margin: 0;
+  }
+  .power-summary {
+    left: 8px;
+    top: 36px;
+  }
+  .power-list.compact-powers {
+    gap: clamp(0px, (100cqh - 320px) / 5, 6px) 4px;
+  }
+  .power-list.compact-powers button {
+    border-radius: 8px;
+  }
+  .power-list.compact-powers .power-icon {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Reserve visible gutters inside the touch target on the shortest phones. */
+@container game (max-height: 337px) {
+  .power-list.compact-powers button,
+  dialog:has(.compact-powers) .sheet-heading .icon-button {
+    border-block: 2px solid #102b40;
+    outline-offset: -4px;
+  }
+  .power-list.compact-powers button.power-ready {
+    box-shadow: inset 0 0 0 1px var(--gold);
+    border-inline-color: #102b40;
+  }
+}
+
+/* Pin the next action and scroll the standings separately from the score. */
+.result-overlay {
+  overflow: hidden;
+}
+.result-panel {
+  width: min(820px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: clamp(14px, 4cqh, 24px);
+  gap: 12px clamp(16px, 3cqw, 28px);
+}
+.result-summary,
+.result-panel > .standings,
+.target-grid {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.result-summary {
+  grid-area: 1/1;
+  align-self: center;
+  max-height: 100%;
+  text-align: left;
+}
+.result-summary h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(22px, 3.5cqw, 32px);
+  margin: 0;
+}
+.result-summary h2 svg {
+  width: 1.25em;
+  height: 1.25em;
+  flex-shrink: 0;
+}
+.result-summary .result-cause,
+.result-summary .cup-winners {
+  margin: 6px 0 0;
+  padding: 0;
+  background: none;
+  color: #d4e3ed;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.result-summary .cup-total {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--gold);
+  margin: clamp(8px, 3cqh, 18px) 0;
+}
+.result-summary .cup-total b {
+  font-size: clamp(36px, 10cqh, 52px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.result-summary .cup-total small {
+  display: block;
+  font-size: 14px;
+  margin-top: 4px;
+  color: #d4e3ed;
+}
+.result-summary .gain-pill {
+  border: 1px solid #f5c94a66;
+  border-radius: 24px;
+  padding: 6px 12px;
+  font-size: 16px;
+  font-weight: 800;
+  background: #f5c94a12;
+}
+.result-panel > .standings {
+  grid-area: 1/2/3/3;
+  margin: 0;
+  max-height: min(420px, calc(100 * var(--game-dvh) - 90px));
+  align-content: start;
+  border-block: 1px solid #ffffff42;
+}
+.result-panel .standings li {
+  min-height: 40px;
+  padding: 8px;
+  gap: 8px;
+  font-size: 14px;
+  border-bottom: 1px solid #ffffff12;
+}
+.result-panel .standings li > span {
+  width: 20px;
+  flex-shrink: 0;
+  color: #c4d5e0;
+}
+.result-panel .standings b {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.result-panel .standings strong {
+  font-size: 16px;
+}
+.result-panel > .btn-primary {
+  grid-area: 2/1;
+  margin: 0;
+  min-height: 64px;
+  font-size: clamp(16px, 3cqw, 20px);
+  padding-inline: 12px;
+  gap: 8px;
+}
+
+/* Keep the selection and confirm button visible at the same time. */
+dialog:has(.target-grid) {
+  --zap-gap: clamp(6px, 1.5cqh, 10px);
+  width: min(820px, calc(100 * var(--game-dvw) - 32px));
+  max-height: calc(100 * var(--game-dvh) - 16px);
+  padding: clamp(6px, calc(100cqh - 316px), 16px) 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zap-gap);
+  overflow: hidden;
+}
+dialog:has(.target-grid) .sheet-heading {
+  min-height: 64px;
+  margin: 0;
+  align-items: center;
+  flex-shrink: 0;
+}
+dialog:has(.target-grid) .sheet-heading h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.target-grid {
+  display: grid;
+  padding: 0;
+  gap: var(--zap-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: clamp(64px, 15cqh, 72px);
+}
+.target-grid button {
+  min-width: 0;
+  min-height: 64px;
+  height: 100%;
+  border: 1px solid #ffffff40;
+  border-radius: 10px;
+  padding: 6px 8px;
+  gap: 6px;
+  justify-content: start;
+}
+.target-grid .compact-jersey {
+  flex-shrink: 0;
+}
+.target-grid button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 700;
+}
+.target-grid button > b {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+dialog:has(.target-grid) .zap-action {
+  flex-shrink: 0;
+  min-height: 64px;
+  margin: 0;
+  gap: 8px;
+  font-size: 20px;
+}
+.zap-action svg {
+  width: 20px;
+  height: 24px;
 }

@@ -57,18 +57,27 @@ export function sound(kind: string, reaction?: Reaction) {
     out: [300, 140, 80],
     win: [523, 659, 784, 1047],
     power: [320, 640, 960],
+    grow: [196, 294, 392, 588],
+    shrink: [988, 784, 587, 494],
+    mini: [740, 988, 831, 1109, 1245],
+    laser: [1220, 910, 710],
     trap: [220, 120],
     wreck: [140, 75, 48],
   };
   try {
     if (reaction) return tumble(context, reaction);
-    (tones[kind] ?? [500]).forEach((frequency, i) => {
+    (tones[kind] ?? tones.power).forEach((frequency, i) => {
       const osc = context!.createOscillator(),
         gain = context!.createGain(),
         at = context!.currentTime + i * 0.065;
       osc.type = kind === "kick" || kind === "wreck" ? "triangle" : "sine";
       osc.frequency.setValueAtTime(frequency, at);
-      gain.gain.setValueAtTime(0.12, at);
+      if (kind === "laser")
+        osc.frequency.exponentialRampToValueAtTime(165, at + 0.12);
+      gain.gain.setValueAtTime(
+        kind === "laser" || kind === "mini" ? 0.07 : 0.12,
+        at,
+      );
       gain.gain.exponentialRampToValueAtTime(0.001, at + 0.13);
       osc.connect(gain).connect(context!.destination);
       osc.start(at);

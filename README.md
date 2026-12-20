@@ -10,7 +10,7 @@ Swipe the globe or jersey to browse 60 teams from 33 football countries. The arr
 
 Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
 
-All 15 rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Lightning Strike, Stun Pulse and Slow Motion stay under your control.
+All 15 rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can grow, shrink, shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Only you can use Lightning Strike, Stun Pulse, Slow Motion, Hand Laser and Mini Balls.
 
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
@@ -30,7 +30,16 @@ The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous
 
 On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse. Touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
 
-The paused **Powers** menu shows all 15 powers together. Sweep removes traps and incoming trap shots. Force Field protects you for eight seconds. Warp moves you to a fresh goal. Gift Rush places two extra presents on the pitch. Slow Motion slows rivals and hazards for seven seconds.
+The paused **Powers** menu shows all 19 powers together. Sweep removes traps and incoming trap shots. Force Field protects you for eight seconds. Warp moves you to a fresh goal. Gift Rush places two extra presents on the pitch. Slow Motion slows rivals and hazards for seven seconds.
+
+Four powers change how you play.
+
+- **Giant** costs 4 energy. Reach farther to collect gifts and balls. One hit brings you back to normal size.
+- **Tiny** costs 2 energy. Run 25% faster and present a smaller target. Both size powers last up to eight seconds and replace each other.
+- **Hand Laser** costs 4 energy. It locks onto the nearest rival in clear range. A goal can break the lock before the beam hits.
+- **Mini Balls** costs 3 energy. Five shots spread out from your hands and can hit up to two rivals.
+
+Hand shots fire when you tap the power. You can fire with or without a football and keep any ball you have.
 
 ## Development
 
@@ -62,6 +71,7 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 | `src/Globe.tsx`, `src/world.json`         | Rotating globe, country outlines and close-up map                   |
 | `src/atlas.ts`                          | Team city coordinates, country groups and regions                |
 | `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
+| `src/hand-shots.ts`                     | Hand laser and mini football effects                             |
 | `src/visual-scale.ts`                   | Normal and giant ball dimensions                                  |
 | `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
 | `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |

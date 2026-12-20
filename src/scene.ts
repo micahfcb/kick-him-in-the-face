@@ -9,6 +9,7 @@ import { comicEffects } from "./effects.ts";
 import { drawSky } from "./sky.ts";
 import { advanceGait, gait } from "./motion.ts";
 import * as T from "three";
+import { handShots } from "./hand-shots.ts";
 import { makeAthlete } from "./athlete.ts";
 import { makeGift } from "./gift.ts";
 import { wreckVisuals } from "./wreck.ts";
@@ -18,6 +19,7 @@ import { framing, renderPixelRatio, renderBudget } from "./framing.ts";
 import { createEnvironment } from "./environment.ts";
 import {
   aim,
+  playerScale,
   kickRange,
   freeBall,
   inGoal,
@@ -32,6 +34,7 @@ type Mini = {
   root: T.Group;
   body: T.Group;
   arms: T.Bone[];
+  raiseHands: ReturnType<typeof makeAthlete>["raiseHands"];
   legs: T.Bone[];
   shield: T.Mesh;
   ring: T.Mesh;
@@ -140,7 +143,11 @@ function ring(g: T.Object3D, r: number, color: string, width = 0.08) {
 }
 function mini(id: number, color: string, accent: string): Mini {
   const root = new T.Group();
-  const { body, arms, legs, animate } = makeAthlete(id, color, accent);
+  const { body, arms, legs, animate, raiseHands } = makeAthlete(
+    id,
+    color,
+    accent,
+  );
   root.add(body);
   body.rotation.order = "YXZ";
   root.userData.kit = color + accent;
@@ -168,6 +175,7 @@ function mini(id: number, color: string, accent: string): Mini {
     root,
     body,
     arms,
+    raiseHands,
     legs,
     animate,
     shield,
@@ -282,6 +290,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const follow = new T.Vector3();
   let cameraYaw = 0;
   let cameraReady = false;
+  let followScale = 1;
   let watched = -1;
   const edgeCues = Array.from({ length: 4 }, (_, i) => {
     const sprite = label(
@@ -580,6 +589,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const fx = new T.Group();
   scene.add(fx);
   const comics = comicEffects(fx);
+  const drawHands = handShots(fx, football);
   let victoryStart = -1;
   type Particle = { mesh: T.Mesh; v: T.Vector3; life: number; ttl: number };
   const particles: Particle[] = [];
@@ -750,8 +760,15 @@ export function createScene(canvas: HTMLCanvasElement) {
       const hero = game.players[game.watch ?? 0] ?? game.players[0]!;
       if (watched !== hero.id) {
         cameraReady = false;
+        followScale = playerScale(hero);
         watched = hero.id;
       }
+      followScale = T.MathUtils.lerp(
+        followScale,
+        playerScale(hero),
+        reduce ? 1 : 1 - Math.exp(-Math.max(0, dt) * 8),
+      );
+      const framingScale = 0.6 + followScale * 0.4;
       const desired = new T.Vector3(hero.x, ground(hero.x, hero.z), hero.z),
         yaw = hero.id === 0 ? game.yaw : Math.atan2(hero.dx, -hero.dz);
       if (!cameraReady || reduce || follow.distanceToSquared(desired) > 144) {
@@ -777,15 +794,15 @@ export function createScene(canvas: HTMLCanvasElement) {
         forwardX = Math.sin(cameraYaw),
         forwardZ = -Math.cos(cameraYaw),
         view = framing(lastW, lastH),
-        behind = view.behind * 0.7;
+        behind = view.behind * 0.7 * framingScale;
       camera.position.set(
         follow.x - forwardX * behind - forwardZ * 1.65,
-        follow.y + view.eye * 0.8,
+        follow.y + view.eye * 0.8 * framingScale,
         follow.z - forwardZ * behind + forwardX * 1.65,
       );
       camera.lookAt(
         follow.x + forwardX * view.ahead - forwardZ * 1.65,
-        follow.y + view.target,
+        follow.y + view.target * followScale,
         follow.z + forwardZ * view.ahead + forwardX * 1.65,
       );
       camera.updateMatrixWorld();
@@ -1005,7 +1022,12 @@ export function createScene(canvas: HTMLCanvasElement) {
           }
           return;
         }
-        m.body.scale.setScalar(1);
+        const scale = T.MathUtils.lerp(
+          m.body.scale.x,
+          playerScale(p),
+          reduce ? 1 : 1 - Math.exp(-Math.max(0, dt) * 10),
+        );
+        m.body.scale.setScalar(scale);
         m.body.position.set(0, 0, 0);
         m.body.rotation.x = m.body.rotation.z = 0;
         m.ring.visible = true;
@@ -1049,6 +1071,8 @@ export function createScene(canvas: HTMLCanvasElement) {
             arm.rotation.z = (j ? 1 : -1) * (2.5 + Math.sin(age * 14) * 0.18);
           });
         }
+        m.shield.position.y = 1.12 * scale;
+        m.shield.scale.setScalar(scale);
         m.shield.visible =
           p.shield ||
           p.armor > 0 ||
@@ -1133,15 +1157,17 @@ export function createScene(canvas: HTMLCanvasElement) {
         ballDanger[i]!.visible = b.hot && b.owner !== hero.id;
         ballDanger[i]!.position.set(b.x, ground(b.x, b.z) + 0.025, b.z);
         ballDanger[i]!.rotation.y = Math.atan2(-b.vx, -b.vz);
-        if (b.holder === hero.id) {
-          const pose = players[hero.id].pose;
+        if (b.holder !== null) {
+          const holder = game.players[b.holder];
+          const pose = players[holder.id].pose;
+          const holderScale = players[holder.id].body.scale.x;
           const rolling = reduce ? 0 : pose.strength;
           const tap = 0.5 - 0.5 * Math.cos(pose.phase * 2);
           const dribbleBob = tap * rolling * 0.038;
-          const reach = 0.56 + tap * 0.27 * rolling;
+          const reach = (0.65 + tap * 0.27 * rolling) * holderScale;
           const dribble = {
-            x: hero.x - hero.dz * 0.46 + hero.dx * reach,
-            z: hero.z + hero.dx * 0.46 + hero.dz * reach,
+            x: holder.x - holder.dz * 0.46 * holderScale + holder.dx * reach,
+            z: holder.z + holder.dx * 0.46 * holderScale + holder.dz * reach,
           };
           const radial = Math.hypot(dribble.x, dribble.z);
           const keepInside = Math.min(
@@ -1157,7 +1183,10 @@ export function createScene(canvas: HTMLCanvasElement) {
           );
           if (rolling > 0) {
             const rotation = (pose.reverse ? -1 : 1) * dt * rolling * 20;
-            m.rotateOnWorldAxis(rollAxis.set(hero.dz, 0, -hero.dx), rotation);
+            m.rotateOnWorldAxis(
+              rollAxis.set(holder.dz, 0, -holder.dx),
+              rotation,
+            );
           }
         } else {
           visual.release = Math.min(1, visual.release + Math.max(0, dt) / 0.13);
@@ -1181,6 +1210,7 @@ export function createScene(canvas: HTMLCanvasElement) {
         balls[i]!.visible = false;
         ballDanger[i]!.visible = false;
       }
+      drawHands(game, players, camera, reduce);
       aerial.draw(game, elapsed, reduce);
       preserveVehicleSlots(previousCars, game.cars, cars, carWarnings);
       game.cars.forEach((c, i) => {
@@ -1504,8 +1534,10 @@ export function createScene(canvas: HTMLCanvasElement) {
           const x = e.x + p.dx * 0.52 - p.dz * 0.36;
           const z = e.z + p.dz * 0.52 + p.dx * 0.36;
           comics.spawn("kick", x, ground(x, z) + 0.42, z);
-        } else if (e.kind === "power") burst(e.x, e.z, "#75efff", 20);
-        else if (e.kind === "pickup" || e.kind === "steal") {
+        } else if (e.kind === "power") {
+          if (e.power !== "laser" && e.power !== "mini")
+            burst(e.x, e.z, e.power === "grow" ? gold : "#75efff", 20);
+        } else if (e.kind === "pickup" || e.kind === "steal") {
           burst(e.x, e.z, gold, 6);
           comics.spawn("pickup", e.x, ground(e.x, e.z) + 1, e.z);
         } else if (e.kind === "trap") burst(e.x, e.z, "#ff5533", 14);
@@ -1620,7 +1652,11 @@ export function createScene(canvas: HTMLCanvasElement) {
           elapsed < powerBadgeUntil[i]! &&
           Math.hypot(rival.x - hero.x, rival.z - hero.z) < 38;
         if (badge.visible) {
-          badge.position.set(rival.x, ground(rival.x, rival.z) + 3.1, rival.z);
+          badge.position.set(
+            rival.x,
+            ground(rival.x, rival.z) + 2.3 * players[i].body.scale.x + 0.8,
+            rival.z,
+          );
           badge.scale.set(badgeSize, badgeSize, 1);
         }
       }

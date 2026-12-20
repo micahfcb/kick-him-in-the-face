@@ -20,8 +20,16 @@ export type Power =
   | "armor"
   | "warp"
   | "refill"
-  | "slow";
+  | "slow"
+  | "grow"
+  | "shrink"
+  | "laser"
+  | "mini";
 export const powers: { id: Power; cost: number; name: string }[] = [
+  { id: "grow", cost: 4, name: "Giant" },
+  { id: "shrink", cost: 2, name: "Tiny" },
+  { id: "laser", cost: 4, name: "Hand Laser" },
+  { id: "mini", cost: 3, name: "Mini Balls" },
   { id: "recall", cost: 1, name: "Ball Recall" },
   { id: "magnet", cost: 2, name: "Gift Magnet" },
   { id: "ice", cost: 3, name: "Freeze Cars" },
@@ -45,6 +53,8 @@ export type Player = {
   magnet: number;
   ghost: number;
   armor: number;
+  grow: number;
+  shrink: number;
   lifted?: boolean;
   outBy?: "ball" | "trap" | "car" | "plane";
   color: string;
@@ -125,7 +135,28 @@ export type Shot = {
   duration: number;
 };
 export type Goal = { x: number; z: number; remaining: number };
+export const MINI_LIFETIME = 1.2;
+export type HandBeam = {
+  source: number;
+  target: number;
+  remaining: number;
+  duration: number;
+};
+export type MiniBall = {
+  source: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  remaining: number;
+};
+/** Size affects reach and collision radius, never the field or safe goals. */
+export function playerScale(p: Player): number {
+  return p.grow > 0 ? 1.65 : p.shrink > 0 ? 0.65 : 1;
+}
 export type Game = {
+  beams: HandBeam[];
+  minis: MiniBall[];
   difficulty: Difficulty;
   goal: Goal | null;
   goals: Goal[];
@@ -391,6 +422,8 @@ export function createGame(
     magnet: 0,
     ghost: 0,
     armor: 0,
+    grow: 0,
+    shrink: 0,
     x,
     z,
     dx: 0,
@@ -422,6 +455,8 @@ export function createGame(
     goals: [],
     flights: [],
     shots: [],
+    beams: [],
+    minis: [],
     slow: 0,
     round,
     watch: 0,
@@ -575,6 +610,12 @@ function hit(
     emit(g, "power", p, "Shield saved you!");
     return false;
   }
+  if (p.grow > 0) {
+    p.grow = 0;
+    state(g).immunity[p.id] = 1.2;
+    emit(g, "power", p, "Giant saved you!");
+    return false;
+  }
   p.place = g.players.filter((q) => q.alive).length;
   p.score += placementBonus(p.place);
   p.alive = false;
@@ -683,17 +724,51 @@ function kick(
   emit(g, "kick", p, giant ? "Thunder kick!" : triple ? "Triple kick!" : "");
 }
 
+// A clear path must exist before energy is spent. Cover can still break
+// the lock if either player moves behind a goal during the charge.
+function clearShot(g: Game, source: Player, target: Player, range: number) {
+  return (
+    target.alive &&
+    target !== source &&
+    distance(source, target) <= range &&
+    !shelters(g).some(
+      (goal) => contact(source, target, goal, GOAL_RADIUS) !== undefined,
+    )
+  );
+}
+function nearestHandTarget(g: Game, source: Player, range: number) {
+  let nearest: Player | undefined;
+  for (const q of g.players) {
+    if (
+      clearShot(g, source, q, range) &&
+      (!nearest || distance(source, q) < distance(source, nearest))
+    )
+      nearest = q;
+  }
+  return nearest;
+}
+
 /** Shared by button readiness and purchase validation. Empty means ready. */
 export function powerBlock(g: Game, id: Power, actor = 0): string {
   const p = g.players[actor],
     spec = powers.find((v) => v.id === id);
   if (!spec) return "Unknown power";
-  if (actor !== 0 && (id === "lightning" || id === "pulse" || id === "slow"))
+  if (
+    actor !== 0 &&
+    (id === "lightning" ||
+      id === "pulse" ||
+      id === "slow" ||
+      id === "laser" ||
+      id === "mini")
+  )
     return "Player-only power";
   if (!p?.alive) return "You are out";
   if (g.winner !== null) return "Round finished";
   if (p.energy < spec.cost) return `Need ${spec.cost} energy`;
-  if ((id === "lightning" || id === "pulse") && inGoal(g, p))
+  if (
+    (id === "lightning" || id === "pulse" || id === "laser" || id === "mini") &&
+    inGoal(g, p)
+  )
     return "Leave the goal to attack";
   if (
     id === "lightning" &&
@@ -705,6 +780,16 @@ export function powerBlock(g: Game, id: Power, actor = 0): string {
     return "Get a ball first";
   if ((id === "triple" || id === "thunder") && p.armed !== null)
     return "Kick your powered ball first";
+  if (
+    (id === "laser" || id === "mini") &&
+    (g.beams.some((beam) => beam.source === actor) ||
+      g.minis.some((mini) => mini.source === actor))
+  )
+    return "Hand power is active";
+  if (id === "laser" && !nearestHandTarget(g, p, 32))
+    return "Get closer to a rival in the open";
+  if (id === "grow" && p.grow > 0) return "Giant is active";
+  if (id === "shrink" && p.shrink > 0) return "Tiny is active";
   if (id === "shield" && p.shield) return "Shield is active";
   if (id === "speed" && p.speed > 0) return "Speed is active";
   if (id === "magnet" && p.magnet > 0) return "Magnet is active";
@@ -784,7 +869,47 @@ export function usePowerFor(
   }
   p.energy -= spec.cost;
   let message = "Next kick powered!";
-  if (power === "clear") {
+  if (power === "grow") {
+    p.grow = 8;
+    p.shrink = 0;
+    message = "Giant · Blocks one hit";
+  } else if (power === "shrink") {
+    p.shrink = 8;
+    p.grow = 0;
+    message = "Tiny · Speed boost";
+  } else if (power === "laser") {
+    const target = nearestHandTarget(g, p, 32)!;
+    faceHandTarget(g, p, target);
+    g.beams.push({
+      source: p.id,
+      target: target.id,
+      remaining: 0.55,
+      duration: 0.55,
+    });
+    message = "Hand laser locked!";
+  } else if (power === "mini") {
+    const target = nearestHandTarget(g, p, 24);
+    const v = target
+      ? direction(target.x - p.x, target.z - p.z)
+      : { x: p.dx, z: p.dz };
+    if (target) faceHandTarget(g, p, target);
+    const touched = new Set<number>();
+    for (const angle of [-0.36, -0.18, 0, 0.18, 0.36]) {
+      const dx = v.x * Math.cos(angle) - v.z * Math.sin(angle),
+        dz = v.x * Math.sin(angle) + v.z * Math.cos(angle);
+      const mini: MiniBall = {
+        source: p.id,
+        x: p.x + dx * 1.05,
+        z: p.z + dz * 1.05,
+        vx: dx * 18,
+        vz: dz * 18,
+        remaining: MINI_LIFETIME,
+      };
+      miniBursts.set(mini, touched);
+      g.minis.push(mini);
+    }
+    message = "Five mini balls!";
+  } else if (power === "clear") {
     g.pickups = g.pickups.filter((item) => item.kind !== "trap");
     g.shots = g.shots.filter((shot) => shot.kind !== "trap");
     message = "Traps swept away!";
@@ -894,8 +1019,9 @@ function move(p: Player, dx: number, dz: number, dt: number, speed: number) {
   const scale = 1 / Math.max(1, length);
   p.dx = dx / length;
   p.dz = dz / length;
-  p.x += dx * scale * dt * speed;
-  p.z += dz * scale * dt * speed;
+  const pace = p.shrink > 0 ? 1.25 : 1;
+  p.x += dx * scale * dt * speed * pace;
+  p.z += dz * scale * dt * speed * pace;
 }
 
 // Decisions are sampled, rather than giving rivals perfect per-frame awareness.
@@ -1050,7 +1176,21 @@ function bot(g: Game, p: Player, dt: number) {
       s.spend[p.id] = profile.spend * (0.8 + random(g) * 0.4);
       let power: Power | undefined;
       if (danger && !p.shield && p.armor <= 0)
-        power = p.energy >= 4 && p.id % 3 === 0 ? "armor" : "shield";
+        power =
+          p.energy >= 4 && p.id % 4 === 1 && p.grow <= 0
+            ? "grow"
+            : p.energy >= 4 && p.id % 3 === 0
+              ? "armor"
+              : "shield";
+      else if (
+        canRush &&
+        p.shrink <= 0 &&
+        p.grow <= 0 &&
+        p.energy >= 2 &&
+        p.id % 4 === 2 &&
+        routeDistance > 10
+      )
+        power = "shrink";
       else if (carDanger && p.ghost <= 0) power = "ghost";
       else if (canRecall) power = "recall";
       else if (gift && p.magnet <= 0 && p.id % 3 !== 0) power = "magnet";
@@ -1220,10 +1360,14 @@ function cars(g: Game, dt: number) {
       trapDrops.set(c, g.time + 4 + random(g) * 2);
     }
     for (const q of g.players)
-      if (q.alive && q.ghost <= 0 && distance(c, q) < 1.23) {
-        const shield = q.shield;
+      if (
+        q.alive &&
+        q.ghost <= 0 &&
+        distance(c, q) < 0.58 + 0.65 * playerScale(q)
+      ) {
+        const guarded = q.shield || q.grow > 0;
         hit(g, q, null, "Caught by a chasing car", "car");
-        if (shield) {
+        if (guarded) {
           c.warning = 1.3;
           const away = direction(c.x - q.x, c.z - q.z);
           c.x += away.x * 2;
@@ -1391,6 +1535,73 @@ function projectiles(g: Game, dt: number) {
   g.shots = g.shots.filter((shot) => shot.remaining > 0);
 }
 
+function faceHandTarget(g: Game, p: Player, target: Player) {
+  const v = direction(target.x - p.x, target.z - p.z);
+  p.dx = v.x;
+  p.dz = v.z;
+  if (p.id === 0) g.yaw = Math.atan2(v.x, -v.z);
+}
+
+// A fan can contact at most two distinct rivals; overlapping pellets never strip defenses twice.
+const miniBursts = new WeakMap<MiniBall, Set<number>>();
+function handPowers(g: Game, dt: number) {
+  if (!g.beams.length && !g.minis.length) return;
+  for (const beam of g.beams) {
+    const source = g.players[beam.source],
+      target = g.players[beam.target];
+    if (!source?.alive || !target || !clearShot(g, source, target, 32)) {
+      beam.remaining = 0;
+      continue;
+    }
+    beam.remaining = Math.max(0, beam.remaining - dt);
+    if (beam.remaining === 0)
+      hit(g, target, source.id, `${source.name} hit you with a hand laser`);
+  }
+  g.beams = g.beams.filter((beam) => beam.remaining > 0);
+  for (const mini of g.minis) {
+    const source = g.players[mini.source];
+    const touched = miniBursts.get(mini) ?? new Set<number>();
+    miniBursts.set(mini, touched);
+    if (!source?.alive || inGoal(g, source) || touched.size >= 2) {
+      mini.remaining = 0;
+      continue;
+    }
+    const start = { x: mini.x, z: mini.z };
+    mini.x += mini.vx * dt;
+    mini.z += mini.vz * dt;
+    mini.remaining -= dt;
+    const contacts: { t: number; player?: Player }[] = [];
+    for (const goal of shelters(g)) {
+      const t = contact(start, mini, goal, GOAL_RADIUS);
+      if (t !== undefined) contacts.push({ t });
+    }
+    for (const target of g.players) {
+      if (!target.alive || target.id === mini.source || touched.has(target.id))
+        continue;
+      const t = contact(start, mini, target, 0.18 + 0.65 * playerScale(target));
+      if (t !== undefined) contacts.push({ t, player: target });
+    }
+    contacts.sort((a, b) => a.t - b.t);
+    const collision = contacts[0];
+    if (collision) {
+      mini.remaining = 0;
+      if (collision.player) {
+        touched.add(collision.player.id);
+        hit(
+          g,
+          collision.player,
+          source.id,
+          `${source.name} hit you with a mini ball`,
+        );
+      }
+    }
+    if (Math.hypot(mini.x, mini.z) > g.radius) mini.remaining = 0;
+  }
+  g.minis = g.minis.filter(
+    (mini) => mini.remaining > 0 && (miniBursts.get(mini)?.size ?? 0) < 2,
+  );
+}
+
 /** First contact along a ball's movement, including contacts already overlapping. */
 function contact(
   start: { x: number; z: number },
@@ -1442,8 +1653,8 @@ function balls(g: Game, dt: number, hazardDt = dt) {
     s.ages[index] = (s.ages[index] ?? 0) + ballDt;
     if (b.holder !== null) {
       const p = g.players[b.holder];
-      b.x = p.x + p.dx * 0.9;
-      b.z = p.z + p.dz * 0.9;
+      b.x = p.x + p.dx * 0.9 * playerScale(p);
+      b.z = p.z + p.dz * 0.9 * playerScale(p);
 
       const radial = Math.hypot(b.x, b.z);
       if (radial > g.radius - 0.43) {
@@ -1485,7 +1696,12 @@ function balls(g: Game, dt: number, hazardDt = dt) {
       }
       for (const p of g.players) {
         if (!p.alive || b.owner === p.id) continue;
-        const t = contact(start, b, p, b.giant ? 1.5 : 0.99);
+        const t = contact(
+          start,
+          b,
+          p,
+          (b.giant ? 0.85 : 0.34) + 0.65 * playerScale(p),
+        );
         if (t !== undefined) contacts.push({ t, player: p });
       }
       // A nearer player or vehicle always receives the hit first.
@@ -1496,7 +1712,7 @@ function balls(g: Game, dt: number, hazardDt = dt) {
         if (collision.car) wreck(g, collision.car, b);
         else if (collision.player) {
           const p = collision.player;
-          stopped ||= p.shield;
+          stopped ||= p.shield || p.grow > 0 || p.armor > 0 || inGoal(g, p);
           hit(
             g,
             p,
@@ -1522,7 +1738,7 @@ function balls(g: Game, dt: number, hazardDt = dt) {
         !b.hot &&
         p.ball === null &&
         p.freeze <= 0 &&
-        d < (p.id === 0 ? 1.42 : 1.04) &&
+        d < (p.id === 0 ? 1.42 : 1.04) * Math.max(1, playerScale(p)) &&
         Math.hypot(b.vx, b.vz) < 5
       ) {
         if (b.owner !== null && b.owner !== p.id) {
@@ -1571,6 +1787,8 @@ function tick(g: Game, input: Input, dt: number) {
   const hazardDt = dt * (g.slow > 0 ? 0.4 : 1);
   for (const p of g.players) {
     p.armor = Math.max(0, p.armor - dt);
+    p.grow = Math.max(0, p.grow - dt);
+    p.shrink = Math.max(0, p.shrink - dt);
     p.magnet = Math.max(0, p.magnet - dt);
     p.ghost = Math.max(0, p.ghost - dt);
     p.speed = Math.max(0, p.speed - dt);
@@ -1644,6 +1862,7 @@ function tick(g: Game, input: Input, dt: number) {
   cars(g, hazardDt);
   aircraft(g, hazardDt);
   projectiles(g, hazardDt);
+  handPowers(g, dt);
   if (g.winner !== null) return;
   for (let i = g.pickups.length - 1; i >= 0; i--) {
     const item = g.pickups[i];
@@ -1651,7 +1870,11 @@ function tick(g: Game, input: Input, dt: number) {
       if (
         p.alive &&
         distance(p, item) <
-          (item.kind === "gift" ? (p.magnet > 0 ? 12 : 1.6) : 1.1) &&
+          (item.kind === "gift"
+            ? p.magnet > 0
+              ? 12
+              : 1.6 * Math.max(1, playerScale(p))
+            : 0.45 + 0.65 * playerScale(p)) &&
         (item.kind !== "trap" || ((item.arm ?? 0) <= 0 && !inGoal(g, p)))
       ) {
         if (item.kind === "gift") {

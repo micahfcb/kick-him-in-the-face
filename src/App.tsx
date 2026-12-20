@@ -58,6 +58,10 @@ const store = createStore(
   },
 );
 const descriptions: Record<string, string> = {
+  grow: "Grow big · block one hit · 8s",
+  shrink: "Small and speedy · 8s",
+  laser: "Hands zap the nearest rival",
+  mini: "Hands shoot five mini balls",
   speed: "Run faster · 7s",
   shield: "Block one ball or car hit",
   triple: "Next kick: three balls",
@@ -133,6 +137,13 @@ function Icon({ name }: { name: string }) {
     </svg>
   );
 }
+function placeLabel(place: number) {
+  if (place === 1) return "1st";
+  if (place === 2) return "2nd";
+  if (place === 3) return "3rd";
+  return place + "th";
+}
+
 function BallIcon() {
   return (
     <svg
@@ -360,7 +371,7 @@ export function App() {
                 sound(
                   event.kind === "out" && event.source === 0
                     ? "hit"
-                    : event.kind,
+                    : (event.power ?? event.kind),
                   event.kind === "out" && event.player === 0
                     ? live.players[0].outBy
                     : undefined,
@@ -690,13 +701,15 @@ export function App() {
   const safe = !!safeGoal;
   const city = cities[g.route[g.round - 1]];
   const activePowers = [
-    ...(me.armor > 0 ? [`Force field ${Math.ceil(me.armor)}s`] : []),
-    ...(g.slow > 0 ? [`Slow motion ${Math.ceil(g.slow)}s`] : []),
+    ...(me.grow > 0 ? [`Giant ${Math.ceil(me.grow)}s`] : []),
+    ...(me.shrink > 0 ? [`Tiny ${Math.ceil(me.shrink)}s`] : []),
+    ...(me.armor > 0 ? [`Field ${Math.ceil(me.armor)}s`] : []),
+    ...(g.slow > 0 ? [`Slow ${Math.ceil(g.slow)}s`] : []),
     ...(me.magnet > 0 ? [`Magnet ${Math.ceil(me.magnet)}s`] : []),
     ...(me.ghost > 0 ? [`Ghost ${Math.ceil(me.ghost)}s`] : []),
-    ...(g.ice > 0 ? [`Cars frozen ${Math.ceil(g.ice)}s`] : []),
+    ...(g.ice > 0 ? [`Freeze ${Math.ceil(g.ice)}s`] : []),
     ...(me.speed > 0 ? [`Speed ${Math.ceil(me.speed)}s`] : []),
-    ...(me.shield ? ["Shield on"] : []),
+    ...(me.shield ? ["Shield"] : []),
     ...(me.armed
       ? [me.armed === "triple" ? "Next kick ×3" : "Next kick: giant"]
       : []),
@@ -730,7 +743,7 @@ export function App() {
         <main className="cover screen">
           <img
             className="cover-art"
-            src={`${import.meta.env.BASE_URL}cover.webp?v=match2`}
+            src={`${import.meta.env.BASE_URL}cover.webp?v=match3`}
             width="1536"
             height="864"
             alt="Houston number 7 lines up a kick on the pitch, with rivals and a blue sports car ahead."
@@ -1050,68 +1063,39 @@ export function App() {
             <section className="result-overlay" aria-live="polite">
               <div className="result-panel">
                 <div className="result-summary">
-                  {g.round === 3 && (
-                    <div className="cup-trophy" aria-hidden="true">
-                      <SportsIcon name="trophy" />
-                    </div>
-                  )}
-                  <span className="eyebrow">
-                    {g.round === 3
-                      ? "THREE CITY CUP"
-                      : `${city.name}, ${city.country}`}
-                  </span>
                   <h2>
+                    {g.round === 3 && <SportsIcon name="trophy" />}
                     {g.round === 3
-                      ? champions.some((p) => p.id === 0)
-                        ? "YOU WON!"
-                        : "GREAT CUP!"
+                      ? cupPlace === 1
+                        ? champions.length === 1
+                          ? "You won the cup!"
+                          : "Shared cup!"
+                        : placeLabel(cupPlace) + " in the cup"
                       : g.winner === 0
-                        ? "YOU SURVIVED!"
-                        : `FINISHED #${me.place ?? "–"}`}
+                        ? "Round won!"
+                        : placeLabel(me.place ?? g.players.length) + " place"}
                   </h2>
-                  {g.round === 3 && (
-                    <p className="final-finish">
-                      Round 3 finish: #{me.place ?? "–"}
-                    </p>
-                  )}
                   {!me.alive && g.cause && (
                     <p className="result-cause">{g.cause}</p>
                   )}
-                  <p className="round-reward">
-                    <strong>+{roundGain}</strong>{" "}
-                    {roundGain === 1 ? "point" : "points"} this round
-                  </p>
-                  <p className="round-breakdown">
-                    {roundGain - finishBonus} from attacks
-                    {finishBonus > 0 ? ` + ${finishBonus} finish bonus` : ""}
-                  </p>
-                  <p className="cup-total">
+                  <p
+                    className="cup-total"
+                    aria-label={`${me.score} cup points. ${tiedPlace ? "Tied " : ""}Rank ${cupPlace} of ${g.players.length}. Gained ${roundGain} this round: ${roundGain - finishBonus} from hits, ${finishBonus} finish bonus.`}
+                  >
                     <b>
-                      {me.score} cup {me.score === 1 ? "point" : "points"}
+                      {me.score}
+                      <small>cup {me.score === 1 ? "point" : "points"}</small>
                     </b>
-                    <span>
-                      {tiedPlace ? "Tied " : ""}#{cupPlace} of{" "}
-                      {g.players.length} in the cup
+                    <span className="gain-pill" aria-hidden="true">
+                      +{roundGain}
                     </span>
                   </p>
-                  {g.round === 3 ? (
+                  {g.round === 3 && cupPlace !== 1 && (
                     <p className="cup-winners">
-                      {champions
-                        .map((p) => (p.id === 0 ? "You" : p.name))
-                        .join(" & ")}{" "}
-                      {champions.length > 1
-                        ? "share the trophy!"
-                        : champions[0].id === 0
-                          ? "take the trophy!"
-                          : "takes the trophy!"}
+                      {champions.length === 1
+                        ? champions[0].name + " wins the cup"
+                        : champions.length + " teams share the cup"}
                     </p>
-                  ) : (
-                    <p className="round-reset">
-                      Energy resets to 0. You keep your points.
-                    </p>
-                  )}
-                  {g.round === 3 && (
-                    <p className="cup-best">YOUR BEST: {saved.best}</p>
                   )}
                 </div>
                 <ol
@@ -1120,16 +1104,17 @@ export function App() {
                   tabIndex={0}
                 >
                   {standings.map((p) => (
-                    <li key={p.id} className={p.id === 0 ? "you-row" : ""}>
+                    <li
+                      key={p.id}
+                      className={p.id === 0 ? "you-row" : ""}
+                      aria-label={`${p.id === 0 ? "You, " : ""}${p.name}, ${teams[p.team].country}, ${p.score} points`}
+                    >
                       <span>
                         {standings.filter((other) => other.score > p.score)
                           .length + 1}
                       </span>
-                      <i style={{ background: p.color }} />
                       <b>
-                        {p.id === 0 ? "You · " : ""}
                         {teams[p.team].flag} {p.name}
-                        <small>{teams[p.team].country}</small>
                       </b>
                       <strong>{p.score}</strong>
                     </li>
@@ -1137,17 +1122,22 @@ export function App() {
                 </ol>
                 <button
                   className="btn-primary"
+                  aria-label={
+                    nextCity
+                      ? "Next round in " +
+                        nextCity.name +
+                        ", " +
+                        nextCity.country
+                      : "Play again"
+                  }
                   onClick={() =>
                     g.round < 3 ? start(true) : setScreen("team")
                   }
                 >
                   <span>
                     {g.round < 3
-                      ? `NEXT: ${nextCity!.name.toUpperCase()}`
-                      : "PLAY AGAIN"}
-                    {nextCity && (
-                      <small className="next-country">{nextCity.country}</small>
-                    )}
+                      ? `${nextCity!.flag} ${nextCity!.name}`
+                      : "Play again"}
                   </span>
                   <Icon name="play" />
                 </button>
@@ -1164,7 +1154,7 @@ export function App() {
               : sheet === "pause"
                 ? "Paused"
                 : sheet === "targets"
-                  ? "Pick up to 2 rivals"
+                  ? "Zap up to 2 rivals"
                   : "Powers"
           }
           onClose={() => setSheet(null)}
@@ -1175,46 +1165,40 @@ export function App() {
                 <p>
                   <SportsIcon name="move" />
                   <span>
-                    <b>Move</b>Drag, Tilt, or Wheel: hold to go, turn to steer.
-                    Upside down reverses.
+                    <b>Move</b>Drag to run and turn. Try Tilt or Wheel in Pause.
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="ball" />
                   <span>
-                    <b>Kick</b>Face a rival or vehicle. Tap Kick. Hold Chase to
-                    get a ball.
+                    <b>Kick</b>Face a rival. Tap Kick. Hold Chase to get a ball.
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="gift" />
                   <span>
-                    <b>Powers</b>Gifts give +2 energy. Hits give +1 point and +1
-                    energy. Use energy this round!
+                    <b>Powers</b>Gifts give 2 energy. Hits give 1 point and 1
+                    energy. Spend before the next round.
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="goal" />
                   <span>
-                    <b>Stay in to score</b>Top three earn +3, +2, +1 cup points.
-                    Cup points stay!
-                    <br />
-                    <b>Three safe goals</b>Rest inside for 11 seconds. Leave to
-                    kick. Goals move!
+                    <b>Safe goals</b>Rest for 11 seconds. Leave to kick. Goals
+                    move!
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="warning" />
                   <span>
-                    <b>Watch out</b>Vehicles fire traps. Planes drop traps and
-                    beam up players. Dodge red laser rings!
+                    <b>Watch out</b>Dodge cars, traps, and red plane rings.
                   </span>
                 </p>
                 <p>
                   <SportsIcon name="trophy" />
                   <span>
-                    <b>Win the cup</b>Last player wins +3. Most points after 3
-                    rounds wins.
+                    <b>Win the cup</b>Top three earn 3, 2 or 1 extra points.
+                    Most points after 3 rounds wins.
                   </span>
                 </p>
               </div>
@@ -1272,20 +1256,22 @@ export function App() {
             <>
               <p className="power-summary" role="status">
                 <strong>
-                  {me.energy}
                   <Icon name="bolt" />
+                  {me.energy}
                 </strong>
                 <span>
                   {powerPreview ||
-                    (me.energy
-                      ? "Use your energy now. It resets next round."
-                      : "Get energy from gifts and hits. It resets each round.")}
+                    (me.energy ? "Use it this round" : "Gifts +2 · hits +1")}
                 </span>
               </p>
               <div className="power-list compact-powers">
                 {powerMenu.map((p) => {
                   const block = powerBlock(g, p.id);
                   const label: Record<string, string> = {
+                    grow: "Giant",
+                    shrink: "Tiny",
+                    laser: "Hand laser",
+                    mini: "Mini balls",
                     recall: "Recall",
                     magnet: "Magnet",
                     ice: "Freeze",
@@ -1346,9 +1332,6 @@ export function App() {
             </>
           ) : (
             <>
-              <p className="small-copy target-copy">
-                Choose up to 2 rivals · {targets.length}/2 selected · Paused
-              </p>
               <div
                 className="target-grid"
                 tabIndex={0}
@@ -1371,10 +1354,7 @@ export function App() {
                       }
                     >
                       <CompactJersey team={p.team} player={p.id} />
-                      <span>
-                        {teams[p.team].flag} {p.name}
-                        <small>{teams[p.team].country}</small>
-                      </span>
+                      <span>{p.name}</span>
                       {targets.includes(p.id) && <b>✓</b>}
                     </button>
                   ))}
@@ -1389,8 +1369,10 @@ export function App() {
                   }
                 }}
               >
-                ZAP {targets.length || ""}{" "}
-                {targets.length === 1 ? "RIVAL" : "RIVALS"} ϟ
+                <Icon name="bolt" />
+                {targets.length
+                  ? `Zap ${targets.length === 1 ? "rival" : "both rivals"}`
+                  : "Pick a rival"}
               </button>
             </>
           )}

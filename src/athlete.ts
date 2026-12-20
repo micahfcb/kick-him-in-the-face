@@ -643,5 +643,22 @@ export function makeAthlete(id: number, color: string, accent: string) {
     }
   }
   animate(0, false, 0, false);
-  return { body, legs, arms, animate };
+  // Blend over the running pose, leaving the feet and torso in the stride.
+  // Endpoints are relative to the bent forearms so beams stay on the palms.
+  function raiseHands(amount: number, tips: T.Vector3[]) {
+    for (let j = 0; j < 2; j++) {
+      const side = j ? 1 : -1;
+      const arm = arms[j].rotation,
+        elbow = elbows[j].rotation;
+      arm.set(
+        T.MathUtils.lerp(arm.x, 1.42, amount),
+        T.MathUtils.lerp(arm.y, -side * 0.3, amount),
+        T.MathUtils.lerp(arm.z, side * 0.11, amount),
+        "YXZ",
+      );
+      elbow.set(T.MathUtils.lerp(elbow.x, 0.3, amount), 0, -side * 0.04);
+      elbows[j].localToWorld(tips[j].set(side * 0.074, -0.39, -0.02));
+    }
+  }
+  return { body, legs, arms, animate, raiseHands };
 }

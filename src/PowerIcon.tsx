@@ -3,6 +3,36 @@ import type { ReactNode } from "react";
 /** Original, shape-distinct power badges. */
 export function PowerIcon({ name }: { name: string }) {
   const drawings: Record<string, ReactNode> = {
+    grow: (
+      <>
+        <path d="M24 55V34H14L32 7l18 27H40v21Z" fill="#ffdb34" />
+        <path d="M6 17V7h10m32 0h10v10" stroke="#72b8f0" strokeWidth="4" />
+      </>
+    ),
+    shrink: (
+      <>
+        <path d="M25 12v19H15l17 24 17-24H39V12Z" fill="#a5f3d9" />
+        <path d="M7 45v12h11m28 0h11V45" stroke="#72b8f0" strokeWidth="4" />
+      </>
+    ),
+    laser: (
+      <>
+        <path d="m7 49 11-24 8 4 4 14-9 12Z" fill="#ffaf71" />
+        <path d="M29 35 57 9M32 41 60 15" stroke="#f05582" strokeWidth="5" />
+        <path d="m48 6 2 7 8 2m-6 10 7 1" stroke="#ffdb34" strokeWidth="3" />
+      </>
+    ),
+    mini: (
+      <>
+        <path d="m9 52 19-16-7-9L5 42Z" fill="#ffaf71" />
+        <path d="m24 30 18-10m-15 15 19-1m-22-9 8-15" stroke="#72b8f0" />
+        <circle cx="35" cy="8" r="5" fill="#ffdb34" />
+        <circle cx="48" cy="17" r="5" fill="#ffdb34" />
+        <circle cx="54" cy="31" r="5" fill="#ffdb34" />
+        <circle cx="48" cy="45" r="5" fill="#ffdb34" />
+        <circle cx="36" cy="55" r="5" fill="#ffdb34" />
+      </>
+    ),
     speed: (
       <>
         <path
