@@ -5,6 +5,7 @@ import { blocks, streets } from "./streets.ts";
 export function createEnvironment(city: number): {
   group: THREE.Group;
   lots: THREE.Group[];
+  scenery: THREE.InstancedMesh;
   dispose(): void;
 } {
   const id = ((Math.floor(city) % 18) + 18) % 18;
@@ -1315,14 +1316,16 @@ export function createEnvironment(city: number): {
     mesh.computeBoundingSphere();
     parent.add(mesh);
     meshes.push(mesh);
+    return mesh;
   };
-  batch(voxels, group, "Landmarks, streets, city skyline");
+  const scenery = batch(voxels, group, "Landmarks, streets, city skyline");
   lotVoxels.forEach((data, i) =>
     batch(data, lots[i]!, `Occludable building ${i}`),
   );
   return {
     group,
     lots,
+    scenery,
     dispose() {
       for (const mesh of meshes) mesh.dispose();
       geometry.dispose();

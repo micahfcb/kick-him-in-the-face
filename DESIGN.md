@@ -2,6 +2,12 @@
 
 2026-12-20. Open and start a three-city soccer survival cup in one tap and finish in about two minutes. One child plays seven bots on a phone or tablet. Everyone returns each round. No accounts, network play, ads or remote assets.
 
+## Screens and controls
+
+Design first for a child holding an 8-inch tablet sideways. Keep the two main actions near the thumbs and the street ahead clear. Allow for browser bars and safe areas. The installed app requests landscape. In a browser, portrait stays playable and rotation keeps the current round.
+
+Use the available viewport to frame more of the street as the screen grows. Keep number 7, the orange ball and the next turn legible. Check a common opening scene on a wide phone, a small tablet, a large tablet and a computer. Keep the touch controls usable when a keyboard is connected.
+
 ## Flow and art direction
 
 1. Full-bleed original cover.webp (1024 × 1536). Keep the central player, ball, and blue car visible. Use open sky for a tightly stacked, slightly tilted, enormous extruded BLOCK KICK wordmark, white then gold with thick midnight edges and blue depth. One tactile yellow Play button with triangle near bottom, quiet icon buttons for sound and how to play. Landscape is primary on phones and tablets. Split the cover between wordmark and artwork, keep controls by the thumbs and leave the view ahead clear. Suggest turning sideways on portrait touchscreens. No marketing copy. Teach in place with short illustrated tips, including kicking and chasing.

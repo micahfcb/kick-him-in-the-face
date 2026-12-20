@@ -1,4 +1,5 @@
 import * as T from "three";
+import { framing, renderPixelRatio, sceneryCutaway } from "./framing.ts";
 import { createEnvironment } from "./environment.ts";
 import { aim, freeBall, type Game } from "./game.ts";
 import { blocks } from "./streets.ts";
@@ -369,7 +370,6 @@ export function createScene(canvas: HTMLCanvasElement) {
     alpha: false,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
   renderer.setClearColor("#91d8ff");
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -406,6 +406,9 @@ export function createScene(canvas: HTMLCanvasElement) {
   sun.shadow.normalBias = 0.06;
   sun.shadow.bias = -0.00035;
   scene.add(sun);
+  renderer.localClippingEnabled = true;
+  const sceneryPlanes = Array.from({ length: 5 }, () => new T.Plane());
+  let sceneryMaterial: T.MeshStandardMaterial | undefined;
   const camera = new T.PerspectiveCamera(55, 1, 0.1, 240);
   const follow = new T.Vector3();
   let cameraYaw = 0;
@@ -549,11 +552,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     lastW = 0,
     lastH = 0;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let environment: {
-    group: T.Group;
-    lots?: T.Group[];
-    dispose(): void;
-  } | null = null;
+  let environment: ReturnType<typeof createEnvironment> | null = null;
   const knockouts: { age: number; puff: T.Mesh; burst: boolean }[] = [];
   function resetKnockouts() {
     knockouts.forEach((k) => {
@@ -567,7 +566,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       m.body.scale.setScalar(1);
     });
   }
-  // A ground segment is sufficient here: every solid lot is taller than this camera.
+  // Conservatively cut any intersecting lot at every camera height, including corners.
   function blocksView(index: number, tx: number, tz: number) {
     const b = blocks[index];
     if (!b) return false;
@@ -604,7 +603,15 @@ export function createScene(canvas: HTMLCanvasElement) {
       environment.dispose();
     }
     resetKnockouts();
+    sceneryMaterial?.dispose();
     environment = createEnvironment(index);
+    // Perimeter trees and landmarks share a batch with street paint. Cut only a
+    // small above-ground sight corridor, preserving the pavement and far skyline.
+    const scenery = environment.scenery;
+    sceneryMaterial = (scenery.material as T.MeshStandardMaterial).clone();
+    sceneryMaterial.clippingPlanes = sceneryPlanes;
+    sceneryMaterial.clipIntersection = true;
+    scenery.material = sceneryMaterial;
     const group = environment.group;
     world.add(group);
     city = index;
@@ -615,10 +622,11 @@ export function createScene(canvas: HTMLCanvasElement) {
     if (w === lastW && h === lastH) return;
     lastW = w;
     lastH = h;
+    renderer.setPixelRatio(renderPixelRatio(w, h, devicePixelRatio));
     renderer.setSize(w, h, false);
     const aspect = w / Math.max(1, h);
     camera.aspect = aspect;
-    camera.fov = 55;
+    camera.fov = framing(w, h).fov;
     camera.updateProjectionMatrix();
   }
   function burst(x: number, z: number, color: string, n = 9, height = 0.5) {
@@ -670,18 +678,27 @@ export function createScene(canvas: HTMLCanvasElement) {
       const landscape = lastW > lastH,
         forwardX = Math.sin(cameraYaw),
         forwardZ = -Math.cos(cameraYaw),
-        behind = landscape ? 10.5 : 14.5;
+        view = framing(lastW, lastH),
+        behind = view.behind;
       camera.position.set(
         follow.x - forwardX * behind,
-        landscape ? 4.1 : 5.5,
+        view.eye,
         follow.z - forwardZ * behind,
       );
       camera.lookAt(
-        follow.x + forwardX * 5,
-        landscape ? 1.5 : 1.75,
-        follow.z + forwardZ * 5,
+        follow.x + forwardX * view.ahead,
+        view.target,
+        follow.z + forwardZ * view.ahead,
       );
       camera.updateMatrixWorld();
+      sceneryCutaway(
+        camera.position.x,
+        camera.position.z,
+        hero.x,
+        hero.z,
+      ).forEach((p, i) =>
+        sceneryPlanes[i]!.setComponents(p[0]!, p[1]!, p[2]!, p[3]!),
+      );
       const heldBall = hero.ball !== null ? game.balls[hero.ball] : undefined;
       environment?.lots?.forEach((lot, i) => {
         lot.visible =
@@ -1139,6 +1156,7 @@ export function createScene(canvas: HTMLCanvasElement) {
       renderer.render(scene, camera);
     },
     dispose() {
+      sceneryMaterial?.dispose();
       resetKnockouts();
       if (environment) {
         world.remove(environment.group);

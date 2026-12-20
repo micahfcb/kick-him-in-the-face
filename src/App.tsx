@@ -112,6 +112,13 @@ function Modal({
     el.showModal();
     return () => el.close();
   }, []);
+  useEffect(() => {
+    const el = ref.current!;
+    el.querySelector<HTMLButtonElement>(".sheet-heading button")?.focus({
+      preventScroll: true,
+    });
+    el.scrollTop = 0;
+  }, [title]);
   return (
     <dialog
       ref={ref}
@@ -141,6 +148,9 @@ export function App() {
   const [tick, update] = useState(0);
   const [stick, setStick] = useState({ x: 0, z: 0 });
   const [held, setHeld] = useState(false);
+  const [keyboardHints, setKeyboardHints] = useState(
+    () => window.matchMedia("(any-pointer: fine)").matches,
+  );
   const [feedback, setFeedback] = useState("");
   const [initialGame] = useState(() => createGame());
   const game = useRef<Game>(initialGame);
@@ -148,6 +158,7 @@ export function App() {
   dirty.current = true;
   const input = useRef({ x: 0, z: 0, kick: false, chase: false });
   const keys = useRef(new Set<string>());
+  const pointerMove = useRef({ x: 0, z: 0 });
   const running = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof createScene> | null>(null);
@@ -163,6 +174,7 @@ export function App() {
   const resetInput = () => {
     input.current = { x: 0, z: 0, kick: false, chase: false };
     keys.current.clear();
+    pointerMove.current = { x: 0, z: 0 };
     stickPointer.current = null;
     kickPointer.current = null;
     setStick({ x: 0, z: 0 });
@@ -204,14 +216,17 @@ export function App() {
       try {
         if (running.current) {
           const key = keys.current;
-          if (key.size) {
-            input.current.x =
-              Number(key.has("arrowright") || key.has("d")) -
-              Number(key.has("arrowleft") || key.has("a"));
-            input.current.z =
-              Number(key.has("arrowdown") || key.has("s")) -
-              Number(key.has("arrowup") || key.has("w"));
-          }
+          const x =
+            Number(key.has("arrowright") || key.has("d")) -
+            Number(key.has("arrowleft") || key.has("a"));
+          const z =
+            Number(key.has("arrowdown") || key.has("s")) -
+            Number(key.has("arrowup") || key.has("w"));
+          const length = Math.max(1, Math.hypot(x, z));
+          const steering = [...key].some((k) => k !== " ");
+          input.current.x = steering ? x / length : pointerMove.current.x;
+          input.current.z = steering ? z / length : pointerMove.current.z;
+          input.current.chase = key.has(" ") || kickPointer.current !== null;
           const speed = game.current.players[0].alive ? 1 : 4;
           accumulator += dt * speed;
           let loops = 0;
@@ -270,10 +285,32 @@ export function App() {
     };
     const blur = () => {
       if (running.current) openSheet("pause");
+      else resetInput();
+    };
+    const pointer = (event: globalThis.PointerEvent) => {
+      setKeyboardHints(event.pointerType === "mouse");
     };
     const down = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && screen === "play") {
-        openSheet(sheet ? null : "pause");
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      setKeyboardHints(true);
+      // Native dialog focus, Tab, Enter, Space and Escape stay with the dialog.
+      if (sheet || error) {
+        if (event.key === "Escape" && event.repeat) event.preventDefault();
+        return;
+      }
+      if (event.key === "Escape" && screen === "play" && !event.repeat) {
+        event.preventDefault();
+        openSheet("pause");
+        return;
+      }
+      if (
+        event.key.toLowerCase() === "e" &&
+        running.current &&
+        !event.repeat &&
+        game.current.players[0].alive
+      ) {
+        event.preventDefault();
+        openSheet("powers");
         return;
       }
       if (!running.current) return;
@@ -292,6 +329,7 @@ export function App() {
         ].includes(k)
       ) {
         event.preventDefault();
+        if (event.repeat && !keys.current.has(k)) return;
         keys.current.add(k);
         if (k === " ") {
           input.current.chase = true;
@@ -303,24 +341,33 @@ export function App() {
     const up = (event: KeyboardEvent) => {
       keys.current.delete(event.key.toLowerCase());
       if (event.key === " ") {
-        input.current.chase = false;
-        setHeld(false);
-      }
-      if (!keys.current.size) {
-        input.current.x = 0;
-        input.current.z = 0;
+        if (running.current) event.preventDefault();
+        input.current.chase = kickPointer.current !== null;
+        setHeld(kickPointer.current !== null);
       }
     };
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("blur", blur);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("pointerdown", pointer);
     return () => {
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("blur", blur);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("pointerdown", pointer);
     };
+  }, [screen, sheet, error]);
+  useEffect(() => {
+    if (sheet) return;
+    if (screen === "play") canvas.current?.focus({ preventScroll: true });
+    else
+      document
+        .querySelector<HTMLButtonElement>(
+          screen === "cover" ? "#start" : ".result-panel .btn-primary",
+        )
+        ?.focus({ preventScroll: true });
   }, [screen, sheet]);
   useEffect(() => {
     if (screen !== "play" || sheet || error) return;
@@ -360,19 +407,22 @@ export function App() {
       x = (event.clientX - r.left - r.width / 2) / (r.width * 0.32),
       z = (event.clientY - r.top - r.height / 2) / (r.height * 0.32),
       len = Math.max(1, Math.hypot(x, z));
-    input.current.x = x / len;
-    input.current.z = z / len;
+    pointerMove.current = { x: x / len, z: z / len };
     setStick({ x: x / len, z: z / len });
   };
   const releaseStick = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== stickPointer.current) return;
     stickPointer.current = null;
-    input.current.x = 0;
-    input.current.z = 0;
+    pointerMove.current = { x: 0, z: 0 };
     setStick({ x: 0, z: 0 });
   };
   const kick = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!running.current) return;
+    if (
+      !running.current ||
+      !game.current.players[0].alive ||
+      kickPointer.current !== null
+    )
+      return;
     event.preventDefault();
     unlockAudio();
     kickPointer.current = event.pointerId;
@@ -383,9 +433,9 @@ export function App() {
   };
   const releaseKick = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.pointerId !== kickPointer.current) return;
-    input.current.chase = false;
+    input.current.chase = keys.current.has(" ");
     kickPointer.current = null;
-    setHeld(false);
+    setHeld(keys.current.has(" "));
   };
   const activate = (power: Power) => {
     if (power === "lightning") {
@@ -470,6 +520,11 @@ export function App() {
                 <Icon name="help" />
               </button>
             </div>
+            {keyboardHints && (
+              <p className="keyboard-intro">
+                Enter to play · WASD / arrows to move
+              </p>
+            )}
           </div>
         </main>
       ) : (
@@ -477,6 +532,7 @@ export function App() {
           <h1 className="sr-only">Block Kick</h1>
           <canvas
             ref={canvas}
+            tabIndex={-1}
             aria-label="Football survival arena. Drag up to run, sideways to turn, down to back up. Kick with the ball button."
           />
           <header className="hud">
@@ -497,6 +553,7 @@ export function App() {
               onClick={() => openSheet("pause")}
             >
               <Icon name="pause" />
+              {keyboardHints && <small className="pause-key">Esc</small>}
             </button>
             <div className="score-strip">
               <span>
@@ -530,7 +587,13 @@ export function App() {
                   role="group"
                   aria-label="Steer. Up runs, sideways turns, down backs up."
                   onPointerDown={(e) => {
-                    if (!me.alive || stickPointer.current !== null) return;
+                    if (
+                      !running.current ||
+                      !me.alive ||
+                      stickPointer.current !== null
+                    )
+                      return;
+                    e.preventDefault();
                     stickPointer.current = e.pointerId;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     move(e);
@@ -538,6 +601,7 @@ export function App() {
                   onPointerMove={move}
                   onPointerUp={releaseStick}
                   onPointerCancel={releaseStick}
+                  onLostPointerCapture={releaseStick}
                 >
                   <span className="pad-arrow north">▲</span>
                   <span className="pad-arrow east">▶</span>
@@ -546,11 +610,13 @@ export function App() {
                   <span
                     className="stick"
                     style={{
-                      transform: `translate(${stick.x * 30}px,${stick.z * 30}px)`,
+                      transform: `translate(calc(-50% + ${stick.x * 28}px), calc(-50% + ${stick.z * 28}px))`,
                     }}
                   />
                 </div>
-                <span className="control-label">Move</span>
+                <span className="control-label">
+                  {keyboardHints ? "WASD / arrows" : "Move"}
+                </span>
               </div>
               <div className="power-wrap">
                 {activePowers.length > 0 && (
@@ -568,7 +634,11 @@ export function App() {
                   <b>{me.energy}</b>
                 </button>
                 <span className="control-label">
-                  {powerReady ? "Ready!" : "Powers"}
+                  {keyboardHints
+                    ? "E: powers"
+                    : powerReady
+                      ? "Ready!"
+                      : "Powers"}
                 </span>
               </div>
               <div className="kick-wrap">
@@ -583,6 +653,7 @@ export function App() {
                   onPointerDown={kick}
                   onPointerUp={releaseKick}
                   onPointerCancel={releaseKick}
+                  onLostPointerCapture={releaseKick}
                   onClick={(e) => {
                     if (e.detail === 0 && running.current)
                       input.current.kick = true;
@@ -600,13 +671,17 @@ export function App() {
                   <b>{me.ball === null ? "Chase" : "Kick"}</b>
                 </button>
                 <span
-                  className={`control-label ${me.ball !== null && g.time > 5 ? "hint-learned" : ""}`}
+                  className={`control-label ${!keyboardHints && me.ball !== null && g.time > 5 ? "hint-learned" : ""}`}
                 >
-                  {me.ball === null
-                    ? held
-                      ? "Chasing…"
-                      : "Hold to get a ball"
-                    : "Tap to shoot"}
+                  {keyboardHints
+                    ? me.ball === null
+                      ? "Hold Space"
+                      : "Space"
+                    : me.ball === null
+                      ? held
+                        ? "Chasing…"
+                        : "Hold to get a ball"
+                      : "Tap to shoot"}
                 </span>
               </div>
             </footer>
@@ -684,6 +759,13 @@ export function App() {
           }
           onClose={() => setSheet(null)}
         >
+          {keyboardHints && (sheet === "help" || sheet === "pause") && (
+            <p className="keyboard-guide">
+              <b>Keyboard</b> WASD / arrows move. Space kicks. Hold it to chase.
+              E opens powers. Escape pauses or closes a menu. Tab and Enter
+              choose buttons.
+            </p>
+          )}
           {sheet === "help" ? (
             <>
               <div className="instructions">

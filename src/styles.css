@@ -1366,7 +1366,7 @@ dialog .btn-primary {
 .city-power {
   display: none;
 }
-@media (orientation: landscape) and (max-width: 760px) {
+@media (orientation: landscape) and (max-width: 960px) {
   .control-power {
     display: none;
   }
@@ -1470,5 +1470,162 @@ dialog .btn-primary {
   .kick-wrap .control-label {
     max-width: 112px;
     white-space: normal;
+  }
+}
+
+/* Thumb reach follows usable height, including browser bars, without a tablet jump. */
+.controls {
+  --pad-size: clamp(108px, 25dvh, 164px);
+  --kick-size: clamp(106px, 23dvh, 148px);
+  --control-edge: clamp(18px, 3vw, 44px);
+  --control-bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 0 max(var(--control-edge), env(safe-area-inset-right))
+    var(--control-bottom) max(var(--control-edge), env(safe-area-inset-left));
+}
+.controls .movement {
+  width: var(--pad-size);
+  flex-shrink: 0;
+}
+.controls .joystick {
+  width: var(--pad-size);
+  height: var(--pad-size);
+}
+.controls .stick {
+  width: 55%;
+  height: 55%;
+  min-width: 64px;
+  min-height: 64px;
+  left: 50%;
+  top: 50%;
+}
+.controls .north,
+.controls .south {
+  left: calc(50% - 7px);
+}
+.controls .east,
+.controls .west {
+  top: calc(50% - 7px);
+}
+.controls .kick-wrap {
+  width: var(--kick-size);
+}
+.controls .kick-button {
+  width: var(--kick-size);
+  height: var(--kick-size);
+}
+.controls .control-label {
+  height: 20px;
+  line-height: 20px;
+  font-size: 14px;
+}
+.controls .kick-wrap .control-label {
+  max-width: none;
+}
+.controls .power-wrap {
+  width: 64px;
+  margin-right: 0;
+}
+.controls .power-button {
+  width: 64px;
+  height: 64px;
+}
+.controls .movement,
+.controls .kick-wrap,
+.controls .power-wrap {
+  gap: 10px;
+}
+.keyboard-intro {
+  color: white;
+  text-align: center;
+  font-size: 14px;
+  text-shadow: 0 2px 2px var(--ink);
+}
+.keyboard-guide {
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.keyboard-guide b {
+  display: block;
+}
+.pause-button {
+  flex-direction: column;
+}
+.pause-key {
+  font-size: 12px;
+  line-height: 1;
+}
+canvas:focus {
+  outline: none;
+}
+dialog button:focus-visible,
+.result-panel button:focus-visible {
+  outline-color: var(--blue);
+  outline-offset: 2px;
+}
+dialog {
+  max-height: calc(
+    100dvh - max(16px, env(safe-area-inset-top)) -
+      max(16px, env(safe-area-inset-bottom))
+  );
+  scroll-padding: 16px;
+}
+dialog .sheet-heading {
+  position: sticky;
+  top: -1px;
+  z-index: 3;
+  background: #f4fbff;
+}
+@media (orientation: landscape) {
+  .controls {
+    gap: 16px;
+  }
+  .controls .power-wrap {
+    margin-left: auto;
+    margin-right: 0;
+    margin-bottom: 26px;
+  }
+  .controls .active-power {
+    right: 0;
+    max-width: min(210px, 28vw);
+  }
+  .result-overlay {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+@media (orientation: landscape) and (min-height: 700px) {
+  .controls .power-wrap {
+    width: 72px;
+  }
+  .controls .power-button {
+    width: 72px;
+    height: 72px;
+  }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .controls {
+    --pad-size: 108px;
+    --kick-size: 104px;
+    --control-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .keyboard-intro {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  .controls {
+    --pad-size: 108px;
+    --kick-size: 106px;
+    --control-edge: 12px;
+    gap: 6px;
+  }
+  .controls .control-label {
+    height: 32px;
+    line-height: 16px;
+    white-space: normal;
+  }
+  .controls .kick-wrap .control-label {
+    max-width: 112px;
   }
 }

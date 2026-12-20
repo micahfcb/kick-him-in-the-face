@@ -6,7 +6,7 @@ Drag the blue pad up to run, sideways to turn, or down to back up. The camera fo
 
 Each knockout earns one point and one energy. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars and flying balls eliminate players. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
 
-On a keyboard, use the arrows or WASD to move, Space to kick or chase, and Escape to pause. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
+On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse; touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
 
 ## Development
 

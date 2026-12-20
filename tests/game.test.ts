@@ -317,20 +317,38 @@ test("completed rounds stop and invalid dt cannot jump a round", () => {
   assert.ok(fresh.time < 0.251);
 });
 test("all three rounds converge physically and preserve the cup route", () => {
+  const savedRandom = Math.random;
   for (let run = 0; run < 8; run++) {
     let previous: Game | undefined;
     for (let round = 1; round <= 3; round++) {
-      const g = createGame(round, previous);
+      const seed = Math.imul(run * 3 + round, 2654435761) >>> 0;
+      let g: Game;
+      try {
+        // Only game creation reads Math.random; simulation uses its own seeded RNG.
+        Math.random = () => (seed + 0.1) / 0xffffffff;
+        g = createGame(round, previous);
+      } finally {
+        Math.random = savedRandom;
+      }
       advance(g, 150);
-      assert.notEqual(
-        g.winner,
-        null,
-        `run ${run}, round ${round} stalled at ${g.time}`,
+      const context = `seed ${seed}, round ${round}, time ${g.time}`;
+      assert.notEqual(g.winner, null, `${context}: stalled`);
+      assert.equal(g.players.filter((p) => p.alive).length, 1, context);
+      const outs = g.events.filter((event) => event.kind === "out");
+      assert.equal(outs.length, 7, context);
+      assert.equal(new Set(outs.map((event) => event.player)).size, 7, context);
+      assert.ok(!outs.some((event) => event.player === g.winner), context);
+      assert.deepEqual(
+        g.events
+          .filter((event) => event.kind === "win")
+          .map((event) => event.player),
+        [g.winner],
+        context,
       );
-      assert.equal(g.players.filter((p) => p.alive).length, 1);
-      assert.ok(g.time > 8);
-      assert.ok(g.radius < 40);
-      if (previous) assert.deepEqual(g.route, previous.route);
+      assert.ok(g.time > 8, context);
+      assert.ok(g.radius < 40, context);
+      assert.ok(g.players[g.winner!].score >= 3, context);
+      if (previous) assert.deepEqual(g.route, previous.route, context);
       previous = g;
     }
   }
