@@ -17,6 +17,14 @@ Use the available viewport to frame more of the pitch as the screen grows. Keep 
 
 Use a sports broadcast style across the game. Keep the cover wordmark. Use system type, dark navy panels, fine borders, white text and amber actions during play. Keep touch targets at least 64px and respond to presses within 100ms. Short synthesized kick, steal, pickup, knockout, victory sounds, mute toggle. Respect reduced motion. Keep browser text selection, tap highlights and long-press callouts off across the game, including menus. Preserve normal touch scrolling on the city list. No copied assets.
 
+## Rival difficulty and powers
+
+Choose Easy, Medium or Hard on the team screen before kickoff. Keep the level through all three cities. Remember it with the saved team and default to Easy for older saves. Keep eight players so the opening still has room for exploration.
+
+Rivals collect energy through gifts and knockouts. Use the same purchase rules and costs for every player. Spending energy preserves the cup score. Rivals can defend, boost, recover the ball and power up shots. Keep instant targeted lightning, stun and time control with the human player. Show a brief gold bolt above a nearby rival on purchase. Keep existing shield and trail effects.
+
+Change reaction time, shot timing, aim, movement, hazard avoidance and gift detours by level. Leave room for missed shots at every level. Players, gifts, shelters, scores and power costs follow the same rules on all three levels.
+
 ## Movement and presentation
 
 Use the same steering curve for touch, tilt, wheel and keyboard. Ease into a run, brake promptly and keep turns continuous as the thumb passes sideways. Within 3.8 units of the boundary, guide runners pushing outward along the edge. Respect their chosen turn and leave chase, idle aim, safe goals and inward movement alone.
@@ -29,7 +37,7 @@ Tier 2, Vite React TS, Three.js. src/game.ts exports the following TypeScript AP
 
 The canonical types for players, goals, vehicles, flights, projectiles, input and power costs live in [game.ts](src/game.ts). The renderer consumes the same types. Active rounds stay in memory.
 
-Example createGame(1) has time 0, player 0 representing Houston in orange #ff681f at (0,66), facing up (0,-1), score 0, energy 0, ball 0. Each new cup samples three distinct zero-based indices into src/cities.ts. For example, [0,1,2] visits Houston, Barcelona and London. Each entry includes name, country and flag. src/environment.ts creates a disposable Three.js group for each city. createGame(2,prev) carries points and energy. Use elapsed frame time with physics steps no longer than 1/90 second. Normalize x and z input. Trigger a kick for one step and chase while held. UI owns clearing events after renderer has seen them once per frame. Event player is affected player ID, text short feedback for player 0, empty for no message. cause explains user elimination. winner is survivor ID. Timers seconds remaining, aim is unit direction for user's next kick. The 15 power costs and purchase checks live in src/game.ts. Trap Sweep, Force Field, Safe Warp, Gift Rush and Slow Motion join the original ten powers. Lightning chooser can use jersey colors and names. No score cost.
+Example createGame(1) has time 0, player 0 representing Houston in orange #ff681f at (0,66), facing up (0,-1), score 0, energy 0, ball 0. Each new cup samples three distinct zero-based indices into src/cities.ts. For example, [0,1,2] visits Houston, Barcelona and London. Each entry includes name, country and flag. src/environment.ts creates a disposable Three.js group for each city. createGame(1, undefined, team, difficulty) starts a cup. createGame(2,prev) carries points, energy and difficulty. Use elapsed frame time with physics steps no longer than 1/90 second. Normalize x and z input. Trigger a kick for one step and chase while held. UI owns clearing events after renderer has seen them once per frame. Event player is affected player ID, text short feedback for player 0, empty for no message. cause explains user elimination. winner is survivor ID. Timers seconds remaining, aim is unit direction for user's next kick. The 15 power costs and purchase checks live in src/game.ts. Trap Sweep, Force Field, Safe Warp, Gift Rush and Slow Motion join the original ten powers. Lightning chooser can use jersey colors and names. No score cost.
 
 src/scene.ts exports createScene(canvas:HTMLCanvasElement) returning {draw(game:Game,dt:number):void,dispose():void}. Scene handles resize, rendering, cues and visual effects. UI owns animation loop, scene lifetime, audio, overlays, and controls. UI calls draw with real seconds and dt 0 for paused redraws.
 

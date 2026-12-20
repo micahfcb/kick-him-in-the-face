@@ -8,6 +8,10 @@ Hold your phone or tablet sideways. If the phone switches to portrait, the game 
 
 Swipe the globe or use its arrows to explore 33 football countries. Gold marks the country and a dot marks your city. Use the arrows below your jersey to change cities within a country. **Find a city** lets you search by city or country. On a keyboard, use left and right for countries and up and down for cities.
 
+Before kickoff, choose **Easy**, **Medium** or **Hard** under **Difficulty**. Easy gives you more time to dodge. Medium rivals aim ahead of moving players and avoid traps. Hard rivals react sooner, shoot more often and spot danger farther away. The level stays the same for the whole cup. The game remembers it next time.
+
+All seven rivals can collect gold presents and spend their own energy. A gold bolt appears above a nearby rival when they use a power. They can shield themselves, sprint, attract presents, recall balls and kick powered shots. Their powers cost the same as yours and leave their scores intact. Lightning Strike, Stun Pulse and Slow Motion stay under your control.
+
 Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. When you run into the edge, the game helps you turn along it. Your ball matches your team jersey. Follow the white line and tap **Kick** to shoot. Release the joystick and hold **Chase** to follow the gold path to a loose ball. Choose **Tilt** before playing or while paused to run automatically. Hold the device steady while it centers, then lower one side to turn. Tap **Center** to reset your grip. The pad still works. If the device has no usable motion sensor or permission is denied, use **Touch**.
 
 Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it with your thumb to steer, and turn the yellow marker to the bottom to back up. Let go to stop.
@@ -72,4 +76,4 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 
 ## Saved data
 
-Where the browser shares storage with the old URL, the game imports the previous save on first use. The new key `kick-him-in-the-face:v1` stores `{ muted, best, team }`. Best is the player's highest completed cup score. Active rounds restart after a reload. If browser storage is blocked, play and preferences work for the current session. Clearing site data resets the best score, selected team and sound preference.
+Where the browser shares storage with the old URL, the game imports the previous save on first use. The new key `kick-him-in-the-face:v1` stores `{ muted, best, team, difficulty }`. Older saves default to Easy and keep the selected city, sound setting and best score. Best is the player's highest completed cup score. Active rounds restart after a reload. If browser storage is blocked, play and preferences work for the current session. Clearing site data resets the best score, selected team, difficulty and sound preference.

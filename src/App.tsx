@@ -13,6 +13,7 @@ import {
   goalAt,
   LASER_RADIUS,
 } from "./game.ts";
+import type { Difficulty } from "./game.ts";
 import { createSteering } from "./steering.ts";
 import type { SteerMode } from "./steering.ts";
 import { createScene } from "./scene.ts";
@@ -29,9 +30,18 @@ type Power = Parameters<typeof usePower>[1];
 type Screen = "cover" | "team" | "play" | "result";
 type Sheet = null | "help" | "pause" | "powers" | "targets";
 const store = createStore(
-  { muted: false, best: 0, team: 0 },
+  { muted: false, best: 0, team: 0, difficulty: "easy" as Difficulty },
   {
-    validate: (value: { muted?: unknown; best?: unknown; team?: unknown }) => ({
+    validate: (value: {
+      muted?: unknown;
+      best?: unknown;
+      team?: unknown;
+      difficulty?: unknown;
+    }) => ({
+      difficulty:
+        value.difficulty === "medium" || value.difficulty === "hard"
+          ? value.difficulty
+          : ("easy" as Difficulty),
       muted: value.muted === true,
       team:
         typeof value.team === "number" && teams[value.team] ? value.team : 0,
@@ -527,6 +537,7 @@ export function App() {
       next ? g.round + 1 : 1,
       next ? g : undefined,
       saved.team,
+      saved.difficulty,
     );
     setFastWatch(false);
     setFeedback("");
@@ -736,6 +747,8 @@ export function App() {
       ) : screen === "team" ? (
         <TeamPicker
           team={saved.team}
+          difficulty={saved.difficulty}
+          onDifficulty={(difficulty) => setSaved({ ...saved, difficulty })}
           onTeam={(team) => setSaved({ ...saved, team })}
           onBack={() => setScreen("cover")}
           onPlay={() => start()}
@@ -1099,8 +1112,8 @@ export function App() {
                 <p>
                   <span>🎁</span>
                   <span>
-                    <b>Powers</b>Collect gifts or smash vehicles for energy. Tap
-                    ϟ for powers.
+                    <b>Powers</b>Grab gifts for energy. Tap ϟ for powers. Rivals
+                    use them too!
                   </span>
                 </p>
                 <p>
@@ -1170,7 +1183,9 @@ export function App() {
                 Back to title
               </button>
               <p className="build-label">
-                Best {saved.best} · Build {buildId()}
+                Difficulty{" "}
+                {g.difficulty[0].toUpperCase() + g.difficulty.slice(1)} · Best{" "}
+                {saved.best} · Build {buildId()}
               </p>
             </>
           ) : sheet === "powers" ? (

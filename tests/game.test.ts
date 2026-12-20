@@ -1053,13 +1053,18 @@ test("the denser gifts and varied vehicles remain plentiful and do not alter spe
     b = make();
   assert.ok(a.pickups.length >= 65 && a.pickups.length <= 100);
   b.watch = 5;
-  advance(a, 36);
-  advance(b, 36);
+  const spawned = new Set<(typeof a.cars)[number]>();
+  for (let n = 0; n < 36 * 60; n++) {
+    step(a, idle, 1 / 60);
+    step(b, idle, 1 / 60);
+    for (const car of a.cars) spawned.add(car);
+  }
   assert.deepEqual(a.players, b.players);
   assert.deepEqual(a.flights, b.flights);
   assert.deepEqual(a.shots, b.shots);
+  assert.deepEqual(a.cars, b.cars);
   assert.deepEqual(
-    a.cars.map((car) => car.variant),
+    [...spawned].map((car) => car.variant),
     ["sport", "truck", "van"],
   );
 });

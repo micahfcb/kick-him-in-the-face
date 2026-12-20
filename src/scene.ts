@@ -283,6 +283,36 @@ export function createScene(canvas: HTMLCanvasElement) {
     scene.add(sprite);
     return sprite;
   });
+  // A shared badge briefly marks actual rival purchases, without adding HUD text.
+  const powerCanvas = document.createElement("canvas");
+  powerCanvas.width = powerCanvas.height = 96;
+  const powerContext = powerCanvas.getContext("2d")!;
+  powerContext.fillStyle = "#071a2d";
+  powerContext.beginPath();
+  powerContext.arc(48, 48, 44, 0, Math.PI * 2);
+  powerContext.fill();
+  powerContext.strokeStyle = "#ffc76a";
+  powerContext.lineWidth = 3;
+  powerContext.stroke();
+  powerContext.fillStyle = "#ffc76a";
+  powerContext.beginPath();
+  powerContext.moveTo(54, 15);
+  powerContext.lineTo(28, 53);
+  powerContext.lineTo(45, 53);
+  powerContext.lineTo(39, 81);
+  powerContext.lineTo(69, 41);
+  powerContext.lineTo(51, 41);
+  powerContext.closePath();
+  powerContext.fill();
+  const powerTexture = new T.CanvasTexture(powerCanvas);
+  powerTexture.colorSpace = T.SRGBColorSpace;
+  const powerMaterial = new T.SpriteMaterial({
+    map: powerTexture,
+    sizeAttenuation: false,
+    depthWrite: false,
+  });
+  const powerBadges: T.Sprite[] = [];
+  const powerBadgeUntil: number[] = [];
   const world = new T.Group();
   scene.add(world);
   let city = -1;
@@ -639,6 +669,17 @@ export function createScene(canvas: HTMLCanvasElement) {
       elapsed += Math.min(dt, 0.06);
       if (lastGame !== game) {
         resetKnockouts();
+        while (powerBadges.length < game.players.length) {
+          const sprite = new T.Sprite(powerMaterial);
+          sprite.visible = false;
+          scene.add(sprite);
+          powerBadges.push(sprite);
+          powerBadgeUntil.push(0);
+        }
+        powerBadgeUntil.fill(0);
+        powerBadges.forEach((badge) => {
+          badge.visible = false;
+        });
         // New cups can assign new kits even when the same city and player IDs recur.
         players.forEach((m) => {
           scene.remove(m.root);
@@ -1384,6 +1425,13 @@ export function createScene(canvas: HTMLCanvasElement) {
       }
 
       for (const e of game.events) {
+        if (
+          e.kind === "power" &&
+          e.power &&
+          e.player > 0 &&
+          e.player < game.players.length
+        )
+          powerBadgeUntil[e.player] = elapsed + 1.4;
         if (e.kind === "kick") burst(e.x, e.z, gold, 10);
         else if (e.kind === "power") burst(e.x, e.z, "#75efff", 20);
         else if (e.kind === "pickup" || e.kind === "steal")
@@ -1489,6 +1537,20 @@ export function createScene(canvas: HTMLCanvasElement) {
           1,
         );
       });
+      const badgeSize =
+        (40 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / lastH;
+      for (let i = 1; i < powerBadges.length; i++) {
+        const badge = powerBadges[i]!;
+        const rival = game.players[i];
+        badge.visible =
+          !!rival?.alive &&
+          elapsed < powerBadgeUntil[i]! &&
+          Math.hypot(rival.x - hero.x, rival.z - hero.z) < 38;
+        if (badge.visible) {
+          badge.position.set(rival.x, ground(rival.x, rival.z) + 3.1, rival.z);
+          badge.scale.set(badgeSize, badgeSize, 1);
+        }
+      }
       renderer.render(scene, camera);
     },
     dispose() {

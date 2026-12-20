@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import type { Difficulty } from "./game.ts";
 import { teams } from "./cities.ts";
 import { places, countryGroups } from "./atlas.ts";
 import { Globe } from "./Globe.tsx";
@@ -82,12 +83,16 @@ function Jersey({ team }: { team: number }) {
 }
 export function TeamPicker({
   team,
+  difficulty,
+  onDifficulty,
   onTeam,
   onBack,
   onPlay,
   steering,
 }: {
   team: number;
+  difficulty: Difficulty;
+  onDifficulty: (difficulty: Difficulty) => void;
   onTeam: (index: number) => void;
   onBack: () => void;
   onPlay: () => void;
@@ -124,7 +129,8 @@ export function TeamPicker({
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.target instanceof HTMLInputElement
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLSelectElement
       )
         return;
       let action: (() => void) | undefined;
@@ -167,6 +173,18 @@ export function TeamPicker({
           <Chevron direction={-1} />
         </button>
         <h1>Choose your city</h1>
+        <label className="atlas-difficulty">
+          <span>Difficulty</span>
+          <select
+            id="difficulty"
+            value={difficulty}
+            onChange={(event) => onDifficulty(event.target.value as Difficulty)}
+          >
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
         <button
           aria-label="Find a city"
           className="atlas-search-toggle"
