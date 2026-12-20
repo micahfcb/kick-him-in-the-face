@@ -1,0 +1,21 @@
+/** Stable indices link each city to its skyline. Each cup draws three different cities. */
+export const cities = [
+  { name: "Houston", country: "USA", flag: "🇺🇸" },
+  { name: "Barcelona", country: "Spain", flag: "🇪🇸" },
+  { name: "London", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
+  { name: "Rio", country: "Brazil", flag: "🇧🇷" },
+  { name: "Buenos Aires", country: "Argentina", flag: "🇦🇷" },
+  { name: "Mexico City", country: "Mexico", flag: "🇲🇽" },
+  { name: "Paris", country: "France", flag: "🇫🇷" },
+  { name: "Rome", country: "Italy", flag: "🇮🇹" },
+  { name: "Madrid", country: "Spain", flag: "🇪🇸" },
+  { name: "Munich", country: "Germany", flag: "🇩🇪" },
+  { name: "Amsterdam", country: "Netherlands", flag: "🇳🇱" },
+  { name: "Lisbon", country: "Portugal", flag: "🇵🇹" },
+  { name: "Istanbul", country: "Türkiye", flag: "🇹🇷" },
+  { name: "Cairo", country: "Egypt", flag: "🇪🇬" },
+  { name: "Cape Town", country: "South Africa", flag: "🇿🇦" },
+  { name: "Tokyo", country: "Japan", flag: "🇯🇵" },
+  { name: "Seoul", country: "South Korea", flag: "🇰🇷" },
+  { name: "Manchester", country: "England", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
+];

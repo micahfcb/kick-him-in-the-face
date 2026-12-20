@@ -1,0 +1,44 @@
+# Block Kick
+
+A fast three-city football survival cup for phones and tablets. One player, seven bots, and a city full of trouble. Each cup picks three distinct destinations from 18 cities worldwide. The city name, flag, and country appear in the HUD. Highest total score takes the trophy; exact ties share it.
+
+Drag the blue pad up to run, sideways to turn, or down to back up. The camera follows behind your player. Tap **KICK** to shoot with aim assistance. After a kick, hold **CHASE** to steer toward a loose ball and retrieve it.
+
+Each knockout earns one point and one energy. If someone steals your ball, you lose one point and one energy. Both stop at zero. Tap the lightning button to pause and choose a power. Cars and flying balls eliminate players. A shrinking magic circle pulls everyone toward the action. The last player earns three bonus points. Everyone returns in the next city.
+
+Keyboard: arrows or WASD to move, Space to kick or chase, Escape to pause. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
+
+## Development
+
+Use the Node version in `.tool-versions`.
+
+```sh
+npm install
+npm run dev
+npm test
+npm run build
+npm run icons
+```
+
+`npm run build` type-checks and writes `docs/`, the static site output. All paths support a repository subdirectory. No service worker is installed. The build label is in the help and pause dialogs.
+
+Built with React, TypeScript, Vite, and Three.js. Original cover art; locally bundled Black Ops One and Nunito fonts, with licenses included in their packages. See `DESIGN.md` for the rules and module contract.
+
+## Project files
+
+| File                           | Purpose                                                          |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `src/App.tsx`                  | Screens, input, fixed-step game loop, dialogs, local preferences |
+| `src/game.ts`                  | Rules, bot decisions, scoring, powers, physics                   |
+| `src/scene.ts`                 | Three.js city, players, cues, effects, rendering                 |
+| `src/cities.ts`, `src/environment.ts` | Destinations, architecture and field designs              |
+| `src/audio.ts`                 | Short synthesized game sounds                                    |
+| `src/styles.css`               | Responsive arcade UI and locally bundled fonts                   |
+| `src/store.js`, `src/shell.js` | Safe storage and build label helpers                             |
+| `public/`                      | Original cover, icons, manifest, and font licenses               |
+| `tests/`                       | Rules and storage tests                                          |
+| `docs/`                        | Production build ready for static hosting                        |
+
+## Saved data
+
+One local storage key, `block-kick:v1`, stores `{ muted, best }`. Best is the player's highest completed cup score. Active rounds restart after a reload. If browser storage is blocked, play and preferences work for the current session. Clearing site data resets the best score and sound preference.
