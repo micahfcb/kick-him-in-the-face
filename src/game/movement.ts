@@ -24,6 +24,22 @@ export function move(p: Player, dx: number, dz: number, dt: number, speed: numbe
   p.z += dz * scale * dt * speed * pace;
 }
 
+/** How far the thumb must move, and how hard it must push, to end a chase. */
+const TAKE_OVER = 0.5;
+/** Holding Chase outranks a thumb that rests on the pad or still pushes as it
+ * did when the chase began. A fresh, firm push takes the steering back. */
+function chasing(g: Game, p: Player, input: Input, x: number, z: number) {
+  const s = state(g);
+  if (!input.chase || p.ball !== null) {
+    s.chaseFrom = null;
+    return false;
+  }
+  const firm = Math.hypot(x, z) >= TAKE_OVER;
+  // Once the thumb lets go, any new firm push counts as fresh.
+  if (!s.chaseFrom || !firm) s.chaseFrom = firm ? { x, z } : { x: 0, z: 0 };
+  return !firm || Math.hypot(x - s.chaseFrom.x, z - s.chaseFrom.z) < TAKE_OVER;
+}
+
 /** Turn the player's thumb, wheel, tilt or keys into steering, running and kicks. */
 export function controlPlayer(g: Game, p: Player, input: Input, dt: number) {
   const s = state(g);
@@ -34,28 +50,23 @@ export function controlPlayer(g: Game, p: Player, input: Input, dt: number) {
     : -clamp(Number.isFinite(input.z) ? input.z : 0, -1, 1);
   let drive = automaticStop ? 0 : runDemand(steer, throttle);
   let spin = 0;
+  const chase = chasing(g, p, input, steer, throttle);
   if (p.freeze <= 0) {
-    const assist = inGoal(g, p)
-      ? 0
-      : edgeAssist(p.x, p.z, g.radius - 0.85, g.yaw, drive, steer);
-    g.yaw += (turnRate(steer) + assist) * dt;
-    if (
-      input.chase &&
-      p.ball === null &&
-      Math.hypot(steer, throttle) < 0.15
-    ) {
-      const b = freeBall(g, p);
-      if (b && distance(b, p) > 0.65) {
-        const route = b;
-        const desired = Math.atan2(route.x - p.x, -(route.z - p.z));
-        const delta = Math.atan2(
-          Math.sin(desired - g.yaw),
-          Math.cos(desired - g.yaw),
-        );
-        spin = chaseSpin(s.spin, delta, dt);
-        g.yaw += spin * dt;
-        drive = 0.2 + 0.8 * Math.max(0, Math.cos(delta));
-      }
+    const b = chase ? freeBall(g, p) : undefined;
+    if (b && distance(b, p) > 0.65) {
+      const desired = Math.atan2(b.x - p.x, -(b.z - p.z));
+      const delta = Math.atan2(
+        Math.sin(desired - g.yaw),
+        Math.cos(desired - g.yaw),
+      );
+      spin = chaseSpin(s.spin, delta, dt);
+      g.yaw += spin * dt;
+      drive = 0.2 + 0.8 * Math.max(0, Math.cos(delta));
+    } else {
+      const assist = inGoal(g, p)
+        ? 0
+        : edgeAssist(p.x, p.z, g.radius - 0.85, g.yaw, drive, steer);
+      g.yaw += (turnRate(steer) + assist) * dt;
     }
   }
   s.spin = spin;

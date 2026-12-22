@@ -158,12 +158,45 @@ test("chase smoothly turns toward and physically retrieves a free ball", () => {
   advance(g, 2, { ...idle, chase: true });
   assert.equal(g.players[0].ball, 0);
 });
-test("manual input overrides chase", () => {
+/** A ball ahead and to the right, so a chase turns right and a thumb can pull left. */
+function chaseRight() {
   const g = createGame();
   clearBalls(g);
   Object.assign(g.balls[0], { x: 5, z: 66 });
-  step(g, { ...idle, x: -1, chase: true }, 0.1);
-  assert.ok(g.yaw < 0);
+  return g;
+}
+test("a thumb resting on the pad does not stop or bend a chase", () => {
+  const free = chaseRight();
+  const resting = chaseRight();
+  for (let i = 0; i < 20; i++) {
+    step(free, { ...idle, chase: true }, 1 / 60);
+    step(resting, { ...idle, x: -0.3, z: -0.3, chase: true }, 1 / 60);
+  }
+  assert.ok(free.yaw > 0);
+  assert.equal(resting.yaw, free.yaw);
+});
+test("Chase takes over from a thumb that is already running", () => {
+  const g = chaseRight();
+  const run = { ...idle, x: -0.6, z: -0.8 };
+  step(g, run, 1 / 60);
+  const yaw = g.yaw;
+  for (let i = 0; i < 20; i++) step(g, { ...run, chase: true }, 1 / 60);
+  assert.ok(g.yaw > yaw);
+});
+test("a fresh firm push overrides chase until the button is held again", () => {
+  const g = chaseRight();
+  const push = { ...idle, x: -1, chase: true };
+  for (let i = 0; i < 5; i++) step(g, { ...idle, chase: true }, 1 / 60);
+  let yaw = g.yaw;
+  for (let i = 0; i < 10; i++) {
+    step(g, push, 1 / 60);
+    assert.ok(g.yaw < yaw);
+    yaw = g.yaw;
+  }
+  step(g, { ...push, chase: false }, 1 / 60);
+  yaw = g.yaw;
+  for (let i = 0; i < 20; i++) step(g, push, 1 / 60);
+  assert.ok(g.yaw > yaw);
 });
 test("aim assists only within a visible forward cone", () => {
   const g = duel();

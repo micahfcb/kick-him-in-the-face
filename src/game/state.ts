@@ -19,6 +19,8 @@ type State = {
   drive: number;
   /** Current turning speed of a chase. */
   spin: number;
+  /** Where the thumb was when the chase began, or null between chases. */
+  chaseFrom: { x: number; z: number } | null;
   /** Extra seconds on the closing clock once player 0 is out. */
   rush: number;
   /** Player 0 in this city: time of the knockout, and rivals knocked out. */
@@ -50,6 +52,7 @@ export function state(g: Game): State {
       ringDelayed: false,
       drive: 0,
       spin: 0,
+      chaseFrom: null,
       rush: 0,
       outAt: null,
       knockouts: 0,
