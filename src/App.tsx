@@ -49,6 +49,9 @@ export function App() {
           onPlay={() => {
             setVisited(true);
             setScreen("team");
+            // Opening the sound device can block for half a second. Do it while
+            // the child picks a team, not in the tap that starts the match.
+            setTimeout(unlockAudio, 400);
           }}
           onMute={toggleMute}
           onHelp={() => setHelp(true)}
