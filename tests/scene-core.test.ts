@@ -5,6 +5,7 @@ import { cities } from "../src/cities.ts";
 import { ground } from "../src/field.ts";
 import { Batch } from "../src/scene/batch.ts";
 import { moodFor } from "../src/scene/mood.ts";
+import { pitchLook } from "../src/scene/pitch.ts";
 import { GROUND_GLSL } from "../src/scene/on-turf.ts";
 import { firstStep, qualityLadder, STEPS } from "../src/scene/quality.ts";
 import { release } from "../src/scene/release.ts";
@@ -136,6 +137,28 @@ test("lower steps drop decoration and resolution only", () => {
     assert.ok(b.scale <= a.scale && b.density < a.density && b.tier <= a.tier);
   }
   assert.ok(STEPS.every((s) => s.scale >= 0.7));
+});
+
+test("pitch lines stand out in every weather, and stay neutral in evening shade", () => {
+  const look = pitchLook();
+  const luma = (c: T.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  for (let city = 0; city < cities.length; city++) {
+    const mood = moodFor(city), { linePaint, lineShade, turfLight } = look.colors;
+    look.paint(mood);
+    const line = luma(linePaint.value) + 0.05, grass = luma(turfLight.value) + 0.05;
+    assert.ok(line > grass);
+    // On snow the grass beside a line is swept dark, which this does not see.
+    if (mood.weather !== "snow") assert.ok(line / grass > 2);
+    assert.equal(lineShade.value, mood.weather === "sunset" ? 1 : 0);
+  }
+  look.dispose();
+});
+
+test("evening air covers the players less than in other weather", () => {
+  const evening = moodFor(4), day = moodFor(0);
+  assert.equal(evening.weather, "sunset");
+  assert.ok(evening.figures.haze < day.figures.haze && evening.figures.edge < day.figures.edge);
+  assert.ok(evening.figures.line > day.figures.line);
 });
 
 test("every host city has one steady, readable light", () => {

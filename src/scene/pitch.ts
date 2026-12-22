@@ -49,7 +49,8 @@ export function turfGeometry() {
 /** What is painted on the grass, for the turf itself and for each blade.
  * `w` is the size of a pixel on the ground along x and z. */
 export const PITCH_GLSL = /* glsl */ `
-uniform vec3 turfLight, turfDark, turfTip;
+uniform vec3 turfLight, turfDark, turfTip, linePaint;
+uniform float lineShade;
 float cover(float far, float w) {
   return clamp((0.19 - far) / w + 0.5, 0.0, 1.0) * min(1.0, 0.62 / w);
 }
@@ -195,6 +196,9 @@ export function pitchLook() {
     turfLight: { value: new T.Color() },
     turfDark: { value: new T.Color() },
     turfTip: { value: new T.Color() },
+    linePaint: { value: new T.Color() },
+    /** How far a line in shade keeps its own color, against the color of the sky. */
+    lineShade: { value: 0 },
   };
   const material = toon({
     gloss: 0,
@@ -226,11 +230,15 @@ export function pitchLook() {
           albedo = mix(albedo, vec3(0.86, 0.94, 1.0), (1.0 - swept) * clamp(0.1 + 0.5 * (noise.y - 0.45) + stroke * 0.5, 0.0, 0.3));
           albedo *= 1.0 - 0.42 * swept;
         }
-        albedo = mix(albedo, vec3(0.93, 0.96, 0.95), line * (0.95 + 0.5 * min(stroke, 0.0)));
-        albedo = turfSnow(albedo, p, weathered);
+        albedo = mix(albedo, linePaint, line * (0.95 + 0.5 * min(stroke, 0.0)));
+        albedo = turfSnow(albedo, p, weathered * (1.0 - line));
+        weathered *= 1.0 - line * lineShade;
         // The turf has its own water and snow.
         coat = 0.0;`,
-      lit: "c = turfWater(c, normal, view, p, sun);",
+      lit: /* glsl */ `
+        // Paint in shade is a calm, darker grey.
+        c *= 1.0 - vec3(0.34, 0.26, 0.36) * line * lineShade * (1.0 - sun);
+        c = turfWater(c, normal, view, p, sun);`,
     },
   });
   return {
@@ -240,6 +248,11 @@ export function pitchLook() {
       colors.turfLight.value.copy(turf.light);
       colors.turfDark.value.copy(turf.dark);
       colors.turfTip.value.copy(turf.tip);
+      colors.linePaint.value.setRGB(0.93, 0.96, 0.95);
+      // Less golden air over the grass, so that lines and players stay clear.
+      material.toon.uHaze.value = weather === "sunset" ? 0.65 : 1;
+      // A violet evening sky would paint a shaded white line violet.
+      colors.lineShade.value = weather === "sunset" ? 1 : 0;
       // The low sun is strong enough: greener paint keeps the grass from
       // turning to mustard.
       if (weather === "sunset") {

@@ -99,9 +99,9 @@ export function grassView(scene: T.Object3D, look: ReturnType<typeof pitchLook>)
         // Wet blades: dark at the root, with a pale gleam on the tip.
         paint *= 1.0 - wet * (0.22 + 0.2 * pool) * (1.0 - blade.y);
         paint = mix(paint, uFogColor, wet * blade.y * (0.08 + 0.22 * noise.y * noise.y));
-        paint = mix(paint, vec3(0.92, 0.95, 0.93), line * (0.55 + 0.4 * blade.y));
+        paint = mix(paint, linePaint - vec3(0.01, 0.01, 0.02), line * (0.55 + 0.4 * blade.y));
         albedo = paint;
-        weathered = 0.6 * (1.0 - swept);`,
+        weathered = 0.6 * (1.0 - swept) * (1.0 - line * lineShade);`,
     },
   });
   const levels = LEVELS.map(({ share, from }, i) => {

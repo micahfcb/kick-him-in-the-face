@@ -19,7 +19,7 @@ import type { Particles } from "./particles.ts";
 import { gold, ringGeometry, ringMaterial, swatch, white } from "./parts.ts";
 import { release } from "./release.ts";
 import type { ShadowMaterials } from "./shadows.ts";
-import { inkMaterial, toon } from "./toon.ts";
+import { inkMaterial, toon, type ToonMaterial } from "./toon.ts";
 
 /** Beyond this distance from the camera an athlete is under 150 pixels tall. */
 const FINE_DISTANCE = 17;
@@ -279,7 +279,10 @@ export function playersView(
       });
     },
     draw(frame: Frame) {
-      const { game, hero, camera } = frame;
+      const { game, hero, camera, mood } = frame;
+      const { haze, edge, line, rim } = mood.figures;
+      outline.line.value.z = line;
+      outline.line.value.w = edge;
       for (const b of batches) b.begin();
       const leader = frame.show ? null : cupLeader(game);
       for (const p of game.players) {
@@ -297,6 +300,9 @@ export function playersView(
         } else fall(m, p, frame);
         if (!m.root.visible) continue;
         const far = camera.position.distanceTo(m.root.position) / Math.max(1, m.body.scale.x);
+        const { uHaze, uRimPower } = (m.mesh.material as ToonMaterial).toon;
+        uHaze.value = haze;
+        uRimPower.value = far < INK_DISTANCE ? 1 : rim;
         athleteDetail(m.mesh, far < FINE_DISTANCE);
         m.hull.visible = far < INK_DISTANCE;
         if (p.alive && p.id === leader) crown(m, camera);

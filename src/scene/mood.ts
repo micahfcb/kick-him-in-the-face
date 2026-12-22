@@ -60,6 +60,10 @@ export type Mood = {
   };
   /** Strength of the soft glow around bright things. */
   glow: number;
+  /** How players stand out from the place: their share of the haze, that of
+   * their outline, the least width of the outline far away, and the edge light
+   * of those too far for an outline. Below 0 it darkens their edges instead. */
+  figures: { haze: number; edge: number; line: number; rim: number };
 };
 
 type Recipe = {
@@ -93,6 +97,7 @@ type Recipe = {
     vignette: number,
   ];
   glow: number;
+  figures?: [haze: number, edge: number, line: number, rim: number];
 };
 
 const RECIPES: Record<Weather, Recipe> = {
@@ -127,6 +132,8 @@ const RECIPES: Record<Weather, Recipe> = {
     wind: 0.4,
     grade: [1.04, 1.06, 1.05, "#2a1038", 0.16],
     glow: 0.85,
+    // The veil of evening light would wash out everybody far away.
+    figures: [0.1, 0.1, 1.35, -1.5],
   },
   rain: {
     sun: [60, 55],
@@ -181,6 +188,7 @@ export function moodFor(city: number): Mood {
     -Math.cos(turn) * Math.cos(height),
   );
   const shift = (hex: string) => new T.Color(hex).offsetHSL(a * 0.012, b * 0.03, 0);
+  const [haze, edge, line, rim] = r.figures ?? [0.5, 1, 0.55, 1];
   const [zenith, middle, horizon, halo, cloudLit, cloudBody, cloudShade] = r.sky;
   return {
     weather: kind,
@@ -224,5 +232,6 @@ export function moodFor(city: number): Mood {
       vignette: r.grade[4],
     },
     glow: r.glow,
+    figures: { haze, edge, line, rim },
   };
 }

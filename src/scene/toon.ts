@@ -349,34 +349,41 @@ export function unlit(options: UnlitOptions = {}): T.MeshBasicMaterial {
   return material;
 }
 
+export type InkMaterial = T.MeshBasicMaterial & {
+  /** Width, reach, least width far away, share of the haze. Change them freely. */
+  line: { value: T.Vector4 };
+};
+
 /** Silhouette line: the back faces, pushed out along the normals. The line has
  * the same width on the screen at any distance up to `reach`, then gets thinner. */
-export function inkMaterial(options: { width?: number; reach?: number; hooks?: Hooks } = {}) {
+export function inkMaterial(options: { width?: number; reach?: number; hooks?: Hooks } = {}): InkMaterial {
   const { width = 1.7, reach = 16, hooks = {} } = options;
   const material = new T.MeshBasicMaterial({
     side: T.BackSide,
     depthWrite: false,
     fog: false,
     toneMapped: false,
-  });
+  }) as InkMaterial;
+  material.line = { value: new T.Vector4(width, reach, 0.55, 1) };
   program(
     material,
-    "ink-v2",
-    { uLine: { value: new T.Vector2(width, reach) } },
+    "ink-v3",
+    { uLine: material.line },
     { ...hooks, surface: undefined, surfaceHead: undefined },
     (shader) => {
       shader.vertexShader = /* glsl */ `${VERTEX_START}
-        uniform vec2 uLine, uScreen;
+        uniform vec4 uLine;
         ${hooks.vertexHead ?? ""}
         void main() {
           ${vertexMain(hooks, false)}
           ${WORLD_NORMAL}
           vAir = airAt(world.xyz);
+          vAir.a *= uLine.w;
           vec4 eye = viewMatrix * world;
           float far = max(0.1, -eye.z);
           // Width in pixels of a picture 1000 high, so every resolution agrees.
           float line = uLine.x * min(1.0, uLine.y / far);
-          line = clamp(line, 0.55, uLine.x) * 0.002 * far / projectionMatrix[1][1];
+          line = clamp(line, uLine.z, uLine.x) * 0.002 * far / projectionMatrix[1][1];
           eye.xyz += normalize(mat3(viewMatrix) * worldNormal) * line;
           gl_Position = projectionMatrix * eye;
         }`;

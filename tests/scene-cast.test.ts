@@ -10,6 +10,7 @@ import { ballsView, footballParts } from "../src/scene/balls.ts";
 import { ballLook } from "../src/scene/cast-ball.ts";
 import { ACTS, AT, KEYS } from "../src/scene/cast-poses.ts";
 import type { Frame } from "../src/scene/frame.ts";
+import { moodFor } from "../src/scene/mood.ts";
 import type { Particles } from "../src/scene/particles.ts";
 import { playersView } from "../src/scene/players.ts";
 import { shadowMaterials } from "../src/scene/shadows.ts";
@@ -30,7 +31,7 @@ function troupe(game: Game = createGame()) {
   camera.updateMatrixWorld();
   const frustum = new T.Frustum().setFromProjectionMatrix(
     new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const frame = { game, dt: 1 / 60, elapsed: 0, reduce: false, hero, camera, frustum, show: null } as unknown as Frame;
+  const frame = { game, dt: 1 / 60, elapsed: 0, reduce: false, hero, camera, frustum, mood: moodFor(0), show: null } as unknown as Frame;
   const draw = (change: Partial<Frame> = {}) => {
     Object.assign(frame, change);
     frame.elapsed += frame.dt;
