@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ground } from "../field.ts";
-import { cupLeader, freeBall, LASER_RADIUS, type Ball } from "../game.ts";
+import { cupLeader, freeBall, kickLines, kickThreat, LASER_RADIUS, type Ball } from "../game.ts";
 import { actionKit, cell } from "./action-kit.ts";
 import { clearOfControls, findEdge, newSpot, onScreen } from "./edge.ts";
 import type { Frame } from "./frame.ts";
@@ -68,11 +68,8 @@ export function beaconsView(scene: T.Scene) {
   function threats(frame: Frame) {
     const { game, hero, elapsed } = frame;
     for (const p of game.players) {
-      if (p.id === hero.id || !p.alive || p.windup <= 0 || !p.windupDir) continue;
-      const d = p.windupDir,
-        along = (hero.x - p.x) * d.x + (hero.z - p.z) * d.z,
-        across = Math.abs((hero.x - p.x) * d.z - (hero.z - p.z) * d.x);
-      if (along < 0 || along > 30 || across > 2.6) continue;
+      if (p.id === hero.id || !p.alive || p.windup <= 0) continue;
+      if (!kickLines(p).some((d) => kickThreat(p, hero, d))) continue;
       let s = swings.get(p.id);
       if (!s) swings.set(p.id, (s = { x: 0, z: 0, until: 0 }));
       s.x = p.x;

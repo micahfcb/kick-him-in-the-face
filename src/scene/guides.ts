@@ -9,6 +9,8 @@ import {
   type AimGuide,
   type Game,
   type Player,
+  kickLines,
+  kickThreat,
 } from "../game.ts";
 import { actionKit, cell } from "./action-kit.ts";
 import type { Frame } from "./frame.ts";
@@ -129,11 +131,12 @@ export function guidesView(scene: T.Scene) {
 
   /** A rival swings the leg back and the kick may reach the player. */
   function showThreat(p: Player, hero: Player) {
-    const d = p.windupDir;
-    if (!d || p.windup <= 0) return;
-    const along = (hero.x - p.x) * d.x + (hero.z - p.z) * d.z,
-      across = Math.abs((hero.x - p.x) * d.z - (hero.z - p.z) * d.x);
-    if (along < 0 || along > 30 || across > 2.4) return;
+    for (const d of kickLines(p)) {
+      const along = kickThreat(p, hero, d);
+      if (along) showLane(p, d, along);
+    }
+  }
+  function showLane(p: Player, d: { x: number; z: number }, along: number) {
     const share = 1 - p.windup / WINDUP,
       turn = Math.atan2(-d.x, -d.z),
       reach = along + 2.5;

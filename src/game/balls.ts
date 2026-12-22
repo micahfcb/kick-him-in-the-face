@@ -4,6 +4,7 @@ import {
   hotTime,
   kickSpeed,
   launchOffset,
+  sideShots,
 } from "./flight.ts";
 import { contact, contain, distance } from "./geometry.ts";
 import { hit } from "./knockouts.ts";
@@ -59,11 +60,7 @@ export function kick(
   launch(b, dir, index);
   if (boomerang) boomerangs.set(b, { owner: p.id, elapsed: 0, returning: false });
   if (triple)
-    for (const angle of [-0.24, 0.24]) {
-      const d = {
-        x: dir.x * Math.cos(angle) - dir.z * Math.sin(angle),
-        z: dir.x * Math.sin(angle) + dir.z * Math.cos(angle),
-      };
+    for (const d of sideShots(dir)) {
       const extra: Ball = {
         ...b,
       };

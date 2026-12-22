@@ -3,7 +3,7 @@
  * import from here. Rules live in ./game/, one module per concern.
  */
 export * from "./game/types.ts";
-export { aim, aimGuide } from "./game/aiming.ts";
+export { aim, aimGuide, kickLines, kickThreat } from "./game/aiming.ts";
 export { freeBall } from "./game/chase.ts";
 export { kickRange } from "./game/flight.ts";
 export { placementBonus } from "./game/knockouts.ts";

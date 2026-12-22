@@ -1,4 +1,4 @@
-import { hotDrag, kickRange, kickSpeed, launchOffset } from "./flight.ts";
+import { hotDrag, kickRange, kickSpeed, launchOffset, sideShots } from "./flight.ts";
 import { distance } from "./geometry.ts";
 import { inGoal } from "./shelters.ts";
 import { cupLeader } from "./standings.ts";
@@ -99,6 +99,44 @@ function missBy(p: Player, dir: Spot, body: Spot, giant: boolean): number {
     if (i === 4) return Math.abs(x * dir.z - z * dir.x);
     along = x * dir.x + z * dir.z;
   }
+}
+
+/** A swing this close to a body, now or when the ball arrives, is a warning. */
+const LANE = 2.4;
+const LANE_LENGTH = 30;
+
+/** Every line the ball of a swinging rival is about to take. */
+export function kickLines(p: Player): Spot[] {
+  const dir = p.windupDir;
+  if (!dir || p.windup <= 0) return [];
+  return p.armed === "triple" ? [dir, ...sideShots(dir)] : [dir];
+}
+
+/**
+ * How far the red lane along one of these lines must reach to warn this body, or 0
+ * for no danger. Rivals aim ahead of a runner, so the way the body will run
+ * until the ball arrives counts as much as the place where it stands now.
+ */
+export function kickThreat(p: Player, body: Spot, dir: Spot): number {
+  const { vx, vz } = motions.get(body) ?? still;
+  const giant = p.armed === "thunder";
+  const place = (t: number) => {
+    const x = body.x + vx * t - p.x,
+      z = body.z + vz * t - p.z;
+    return { along: x * dir.x + z * dir.z, across: x * dir.z - z * dir.x };
+  };
+  const now = place(0);
+  let then = now;
+  for (let i = 0; i < 4; i++)
+    then = place(
+      p.windup + (flightTime(Math.max(0, then.along - 0.65), giant) ?? 0),
+    );
+  const reaches = (at: typeof now) => at.along > 0 && at.along <= LANE_LENGTH;
+  const near = (at: typeof now) => reaches(at) && Math.abs(at.across) <= LANE;
+  // The line may also cut the way between the two places.
+  const crossed = now.across * then.across < 0 && reaches(now) && reaches(then);
+  if (!near(now) && !near(then) && !crossed) return 0;
+  return Math.max(reaches(now) ? now.along : 0, reaches(then) ? then.along : 0);
 }
 
 type Choice = Spot & { target: Player | null; ahead: Spot | null };
