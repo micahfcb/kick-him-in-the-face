@@ -22,13 +22,23 @@ Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it 
 
 **Energy** buys powers for the current city. Collect a gold present for two energy. A knockout or wreck gives you one energy too. Tap the lightning button to pause and choose a power. Spending energy keeps your score intact. Everyone starts the next city with zero energy and no active powers.
 
-Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
+Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. A rival pulls the leg back for half a second before a kick, so step aside. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
 
 The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Clouds drift across the stadium unless you enable reduced motion. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
 Watch for a flash at your boot when you kick. The cel-shaded players cartwheel after a ball hit, slip on traps and pedal their feet in midair after a car hit. Your device’s reduced motion setting turns off the big spins and jumps.
 
-The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous cars and blue nets are safe goals. Tap the map or press M to hide or show it. If you get knocked out, watch another team, switch players or fast-forward to the finish.
+**Aim ahead.** A marker on the grass shows where a running rival will meet your ball. Turn toward it and kick when the aim turns gold.
+
+**Watch the sky.** A parachute brings three presents early in every city, and more follow. The map shows where it will land.
+
+**Save up.** Tap a power that costs too much to mark it with a star. The energy button fills up and lights when you can afford it.
+
+The first time you need a control, a hand shows how to use it. If your device has an English voice installed, the game also says short hints and warnings.
+
+From the second city, the cup leader wears a crown, and rivals chase them. Rivals also become a little gentler or sharper to match you, within the level you chose.
+
+The yellow map arrow points forward. Dots are rivals, red diamonds are dangerous cars and blue nets are safe goals. Tap the map or press M to hide or show it. If you get knocked out, watch another team, switch players or press the big arrows to play eight times faster. A picture shows what knocked you out.
 
 On a keyboard, use the arrows or WASD to move, Space to kick or chase, E to open the paused power chooser, and Escape to pause or close a menu. Hold Space to chase a loose ball. Tab and Enter choose menu buttons. Keyboard hints appear when you use a keyboard or mouse. Touching the screen hides them. Touch controls remain available with a keyboard connected. The game also pauses in the background. Sound and best score save locally when storage is available. No accounts, remote assets, ads, or network play.
 
@@ -52,6 +62,7 @@ npm run dev
 npm test
 npm run build
 npm run icons
+npm run power-icons
 ```
 
 `npm run build` type-checks and writes `docs/`, the static site output. All paths support a repository subdirectory. No service worker is installed. The build label is in the help and pause dialogs.
@@ -66,37 +77,29 @@ The game bundles simplified [Natural Earth map units](https://github.com/nvkelso
 
 ## Project files
 
-| File                                    | Purpose                                                          |
-| --------------------------------------- | ---------------------------------------------------------------- |
-| `src/App.tsx`                           | Screens, input, fixed-step game loop, dialogs, local preferences |
-| `src/buttonInput.ts`                     | Press feedback for touch, mouse and keyboard                   |
-| `src/TeamPicker.tsx`, `src/atlas.css`    | Team carousel, swipe gestures and city search                    |
-| `src/Globe.tsx`, `src/world.json`         | Rotating globe, country outlines and close-up map                   |
-| `src/atlas.ts`                          | Team city coordinates, country groups and regions                |
-| `src/game.ts`                           | Rules, bot decisions, scoring, powers, physics                   |
-| `src/hand-shots.ts`                     | Hand laser and mini football effects                             |
-| `src/visual-scale.ts`                   | Normal and giant ball dimensions                                  |
-| `src/field.ts`, `src/navigation.ts`     | Pitch elevation, weather and boundary                            |
-| `src/motion.ts`                         | Steering, edge assistance and distance-based strides             |
-| `src/sky.ts`, `src/cel.ts`              | Drifting clouds, cel shading and player outlines               |
-| `src/comedy.ts`, `src/effects.ts`       | Knockout poses, stars and kick arcs                               |
-| `src/scene.ts`                          | Three.js city, players, cues, effects, rendering                 |
-| `src/cities.ts`, `src/environment.ts`   | Teams, host cities and pitch scenery                             |
-| `src/MiniMap.tsx`, `src/minimap.css`    | Rotating field map and visibility toggle                         |
-| `src/orientation.ts`                    | Landscape lock, fallback rotation and input axes                 |
-| `src/athlete.ts`, `src/kit.ts`          | Player skeleton, mesh, uniforms and animation                    |
-| `src/Jersey.tsx`                         | Team shirt preview with matching colors and lettering           |
-| `src/cover.css`                          | Title layout, cover crop and controls                            |
-| `src/vehicles.ts`, `src/aerial.ts`      | Vehicles, aircraft, incoming shots and laser warnings            |
-| `src/wheel.ts`, `src/SteeringWheel.tsx` | Wheel input and touch controls                                   |
-| `src/steering.ts`                       | Optional motion controls and calibration                         |
-| `src/PowerIcon.tsx`, `src/SportsIcon.tsx` | Power, help and trophy illustrations                             |
-| `src/audio.ts`, `src/music.ts`          | Synthesized effects, shared sound controls and match music        |
-| `src/styles.css`                        | Responsive sports UI and locally bundled fonts                   |
-| `src/store.js`, `src/shell.js`          | Safe storage and build label helpers                             |
-| `public/`                               | Original cover, icons, manifest, and font licenses               |
-| `tests/`                                | Rules, movement, rendering, input and storage tests              |
-| `docs/`                                 | Production build ready for static hosting                        |
+| Path | Purpose |
+| --- | --- |
+| `src/App.tsx`, `src/main.tsx` | Chooses the screen and keeps settings and steering |
+| `src/game.ts` | Public entry to the simulation |
+| `src/game/` | Rules without rendering or DOM: one module per concern, such as `aiming`, `rivals`, `skill`, `crates`, `powers`, `shelters`, `cars` and `tick`. Types and power costs are in `types.ts` |
+| `src/loop/` | Animation loop, match state, input, coach hints, voice lines and event feedback, without React |
+| `src/ui/` | Cover, HUD, controls, power sheet, results, dialogs, loading of parts and preferences |
+| `src/scene.ts` | Public entry to the 3D match |
+| `src/scene/` core | `mood`, `light`, `toon`, `glsl`, `pipeline`, `quality`, `shadows`, `batch` and `warm-up`: one light, one material family, quality steps |
+| `src/scene/venue*`, `pitch`, `weather`, `src/environment.ts`, `src/sky.ts` | Turf, stadium, crowd, landmarks, sky and weather |
+| `src/scene/cast*`, `players`, `balls`, `src/athlete.ts`, `src/kit.ts`, `src/comedy.ts`, `src/gait.ts` | Footballers, kits, balls, strides and knockout poses |
+| `src/scene/action*`, `cars`, `goals`, `guides`, `beacons`, `moments`, `camera` | Vehicles, effects, cues, camera and the trophy show |
+| `src/vehicles.ts`, `src/aerial.ts`, `src/gift.ts`, `src/wreck.ts`, `src/hand-shots.ts`, `src/effects.ts` | Models and effects for vehicles, aircraft, presents and hand powers |
+| `src/motion.ts`, `src/navigation.ts`, `src/field.ts` | Steering, edge assistance, boundary, terrain and weather by city |
+| `src/TeamPicker.tsx`, `src/Globe.tsx`, `src/atlas.ts`, `src/world.json` | Team carousel, globe, city coordinates and country outlines |
+| `src/PowerIcon.tsx`, `src/SportsIcon.tsx`, `src/Jersey.tsx`, `src/MiniMap.tsx`, `src/SteeringWheel.tsx` | Illustrations, shirt preview, field map and wheel |
+| `src/voice.ts`, `src/audio.ts`, `src/music.ts` | Spoken lines, synthesized effects, sound controls and match music |
+| `src/orientation.ts`, `src/steering.ts`, `src/wheel.ts`, `src/buttonInput.ts` | Landscape lock, tilt, wheel and press feedback |
+| `src/store.js`, `src/shell.js` | Safe storage and build label helpers |
+| `scripts/` | Icon sizes, power pictures for the pitch and the music generator |
+| `public/` | Cover, icons, manifest, music and font licenses |
+| `tests/` | Rules, movement, input, interface, rendering and storage tests |
+| `docs/` | Production build for static hosting |
 
 ## Saved data
 

@@ -29,6 +29,9 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <!-- The cover needs its picture and title font at once. Keep the picture's URL equal to the one in Cover.tsx. -->
+    <link rel="preload" as="image" href="./cover.webp?v=match4" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/black-ops-one/files/black-ops-one-latin-400-normal.woff2" />
     <!-- Vite writes the build id here (vite.config.ts). The publish script waits for it on the live page. -->
     <meta name="build" content="dev">
   </head>

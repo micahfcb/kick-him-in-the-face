@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, step } from "../src/game.ts";
-import { advanceGait, gait, runDemand } from "../src/motion.ts";
+import { advanceGait, gait } from "../src/gait.ts";
+import { runDemand } from "../src/motion.ts";
 
 function run(x: number, z: number, hz: number, edge = false) {
   const game = createGame(),

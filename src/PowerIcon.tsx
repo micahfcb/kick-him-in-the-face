@@ -1,213 +1,295 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 
-/** Original, shape-distinct power badges. */
+/** Light, middle and shade of one color. The hard steps match the 3D art. */
+const tones = {
+  gold: ["#fff3a6", "#ffd533", "#f29d12"],
+  orange: ["#ffd3a3", "#ff9d45", "#e2661c"],
+  pink: ["#ff9fbd", "#f4497f", "#bd2160"],
+  red: ["#ff9a86", "#f04f3f", "#b52a35"],
+  blue: ["#b4e2ff", "#459ff0", "#1f66bd"],
+  cyan: ["#e4fdff", "#79dff5", "#2ba7d1"],
+  teal: ["#93f3e4", "#1fc2bd", "#0c858f"],
+  mint: ["#dcffef", "#8cf0cb", "#3fbf98"],
+  purple: ["#dccfff", "#a182f7", "#6a48c9"],
+  white: ["#ffffff", "#f3f8fb", "#b9cfdd"],
+} as const;
+type Tone = keyof typeof tones;
+
+const football = (x: number, y: number, r: number, fill: string) => (
+  <g key={`${x}-${y}`}>
+    <circle cx={x} cy={y} r={r} fill={fill} />
+    <path
+      d="m0-4.6 4.4 3.2-1.7 5.2h-5.4l-1.7-5.2Z"
+      transform={`translate(${x} ${y}) scale(${r / 11})`}
+      fill="#09244c"
+      stroke="none"
+    />
+  </g>
+);
+
+/** A bare hand that reaches in from the lower left. */
+const palm = (fill: string) => (
+  <path
+    d="M5 59 3 45q0-6 5-9l9-10q4-3 6 0l1 5 7-2q5 0 5 4 3 1 2 5 2 2 0 5 1 3-2 5l-9 6q-5 3-10 4l-4 2Z"
+    fill={fill}
+  />
+);
+
+const drawings: Record<string, (c: (tone: Tone) => string) => ReactNode> = {
+  // A big arrow up with a big child in it, and corners that push outward.
+  grow: (c) => (
+    <>
+      <path d="M5 19V6h13M46 6h13v13" className="wide" stroke={c("blue")} />
+      <path d="M32 4 57 32H45v28H19V32H7Z" fill={c("gold")} />
+      <circle cx="32" cy="25" r="6" fill={c("white")} />
+      <path d="M22 37q10-7 20 0l-2 9h-3v9H27v-9h-3Z" fill={c("white")} />
+    </>
+  ),
+  shrink: (c) => (
+    <>
+      <path d="M5 46v13h13M46 59h13V46" className="wide" stroke={c("blue")} />
+      <path d="M32 60 9 34h12V5h22v29h12Z" fill={c("mint")} />
+      <circle cx="32" cy="34" r="3.8" fill={c("white")} />
+      <path d="M26.5 41q5.5-4 11 0l-1.5 5h-1v5h-6v-5h-1Z" fill={c("white")} />
+    </>
+  ),
+  laser: (c) => (
+    <>
+      <path d="m27 31 30-22" className="beam" stroke={c("pink")} />
+      <path d="m27 31 30-22" className="core" stroke="#fff" />
+      <path d="m30 45 28-10" className="beam" stroke={c("pink")} />
+      <path d="m30 45 28-10" className="core" stroke="#fff" />
+      <path d="m52 3 2.5 6 6 1-4.5 4 1 6-5-3-6 2 2-6-4-4 6-.5Z" fill={c("gold")} />
+      {palm(c("orange"))}
+      <path d="m24 31-6 6" />
+    </>
+  ),
+  mini: (c) => (
+    <>
+      <path
+        d="M26 27v-9m8 11 6-7m-2 15 9-3m-10 9 7 3"
+        className="wide"
+        stroke={c("blue")}
+      />
+      {(
+        [
+          [27, 8],
+          [46, 13],
+          [56, 31],
+          [52, 50],
+        ] as const
+      ).map(([x, y]) => football(x, y, 9, c("gold")))}
+      {palm(c("orange"))}
+      <path d="m24 31-6 6" />
+    </>
+  ),
+  speed: (c) => (
+    <>
+      <path d="M3 15h16M1 32h12M3 49h16" className="wide" stroke={c("blue")} />
+      <path d="M13 8h15l17 24-17 24H13l15-24Z" fill={c("gold")} />
+      <path d="M30 8h15l17 24-17 24H30l15-24Z" fill={c("orange")} />
+    </>
+  ),
+  shield: (c) => (
+    <>
+      <path
+        d="M32 4q10 7 23 7v19c0 16-10 25-23 31C19 55 9 46 9 30V11q13 0 23-7Z"
+        fill={c("white")}
+      />
+      <path
+        d="M32 11q8 5 17 6v13c0 12-7 18-17 24-10-6-17-12-17-24V17q9-1 17-6Z"
+        fill={c("blue")}
+      />
+      <path d="m22 32 8 8 14-17" className="wide" stroke="#fff" />
+    </>
+  ),
+  triple: (c) => (
+    <>
+      <path
+        d="M32 59 15 26m17 33V26m0 33 17-33"
+        className="wide"
+        stroke={c("blue")}
+      />
+      {football(12, 21, 10.5, c("orange"))}
+      {football(52, 21, 10.5, c("orange"))}
+      {football(32, 15, 12, c("gold"))}
+    </>
+  ),
+  thunder: (c) => (
+    <>
+      <path
+        d="M36 9 11 13l6 6L1 24l10 7-8 9 13 1-5 10 27 4Z"
+        fill={c("orange")}
+      />
+      {football(40, 32, 22, c("gold"))}
+    </>
+  ),
+  lightning: (c) => (
+    <>
+      <path
+        d="m9 12 7 6m39 27 6 6M5 48l8-5m39-26 8-5"
+        className="wide"
+        stroke={c("purple")}
+      />
+      <path d="M41 2 12 36h15l-6 26 31-37H35Z" fill={c("gold")} />
+    </>
+  ),
+  boomerang: (c) => (
+    <>
+      <path
+        d="M14 47A24 24 0 1 0 15 17"
+        className="beam"
+        stroke={c("gold")}
+      />
+      <path d="M3 3v26l25-4Z" fill={c("orange")} />
+      {football(33, 33, 12, c("white"))}
+    </>
+  ),
+  recall: (c) => (
+    <>
+      <path
+        d="M47 13A23 23 0 1 0 55 36"
+        className="beam"
+        stroke={c("blue")}
+      />
+      <path d="m40 1 21 13-22 11Z" fill={c("blue")} />
+      {football(32, 34, 13, c("orange"))}
+    </>
+  ),
+  magnet: (c) => (
+    <>
+      <path d="m3 10 6 7m52-7-6 7M32 3v11" className="wide" stroke={c("gold")} />
+      <path
+        d="M9 20h16v17a7 7 0 0 0 14 0V20h16v18a23 23 0 0 1-46 0Z"
+        fill={c("pink")}
+      />
+      <path d="M9 20h16v10H9Zm30 0h16v10H39Z" fill={c("white")} />
+    </>
+  ),
+  ice: (c) => (
+    <>
+      <path
+        d="M32 5v54M9 18.5l46 27M9 45.5l46-27M24 8l8 8 8-8M24 56l8-8 8 8M7 28l11-3-3-11m42 14-11-3 3-11M7 36l11 3-3 11m42-14-11 3 3 11"
+        className="wide"
+        stroke={c("cyan")}
+      />
+      <path d="m32 22 9 5v10l-9 5-9-5V27Z" fill={c("white")} />
+    </>
+  ),
+  pulse: (c) => (
+    <>
+      <circle cx="32" cy="32" r="29" fill={c("purple")} />
+      <circle cx="32" cy="32" r="20" fill="#e6dcff" />
+      <circle cx="32" cy="32" r="12" fill={c("purple")} />
+      <path
+        d="m32 12 5 12 13-3-7 11 8 10-13-1-6 12-5-12-13 2 8-11-8-11 13 3Z"
+        fill={c("gold")}
+      />
+    </>
+  ),
+  clear: (c) => (
+    <>
+      <path d="m58 5-24 28" className="wide" stroke={c("orange")} />
+      <path d="m26 24 16 14-6 9-19-17Z" fill={c("orange")} />
+      <path d="M17 30 36 47q-6 12-20 13Q5 60 3 50q9-6 14-20Z" fill={c("teal")} />
+      <path d="M22 38q-3 9-10 14m17-8q-4 9-10 13" />
+      <path d="m48 45 6 3m-3 7 8 2m-2-20 5-2" className="wide" stroke={c("gold")} />
+    </>
+  ),
+  armor: (c) => (
+    <>
+      <path d="M32 2 58 17v30L32 62 6 47V17Z" fill={c("purple")} />
+      <path d="M32 11 50 21.5v21L32 53 14 42.5v-21Z" fill="#d9faff" />
+      <path d="M36 14 20 35h10l-3 16 17-22H34Z" fill={c("gold")} />
+    </>
+  ),
+  warp: (c) => (
+    <>
+      <ellipse cx="40" cy="32" rx="21" ry="29" fill={c("purple")} />
+      <ellipse cx="41" cy="32" rx="13" ry="21" fill={c("cyan")} />
+      <path d="M3 25h21V14l20 18-20 18V39H3Z" fill={c("orange")} />
+    </>
+  ),
+  refill: (c) => (
+    <>
+      <path d="m3 9 6 5m52-5-6 5M32 1v4" className="wide" stroke={c("purple")} />
+      <path d="M9 31h46v29H9Z" fill={c("orange")} />
+      <path d="M5 21h54v13H5Z" fill={c("gold")} />
+      <path d="M27 21h10v39H27Z" fill={c("white")} />
+      <path
+        d="M32 21C8 23 11 1 24 7q6 3 8 14Zm0 0C56 23 53 1 40 7q-6 3-8 14Z"
+        fill={c("pink")}
+      />
+    </>
+  ),
+  slow: (c) => (
+    <>
+      <path d="M26 4h12v8H26Z" fill={c("orange")} />
+      <circle cx="32" cy="36" r="24" fill={c("blue")} />
+      <circle cx="32" cy="36" r="17" fill={c("white")} />
+      <path d="M32 24v13l9 5" className="hand" />
+      <path d="m49 11 6 6" className="wide" stroke={c("orange")} />
+    </>
+  ),
+  ghost: (c) => (
+    <>
+      <path
+        d="M10 58V28a22 22 0 0 1 44 0v30l-8-6-7 7-7-6-7 6-7-7Z"
+        fill={c("mint")}
+      />
+      <ellipse cx="24" cy="28" rx="4" ry="6" fill="#09244c" />
+      <ellipse cx="40" cy="28" rx="4" ry="6" fill="#09244c" />
+      <path d="M26 40q6 6 12 0" />
+      <path d="m22.5 26 0-1m16 1 0-1" stroke="#fff" />
+    </>
+  ),
+};
+
+/** Sticker pictures: a white edge, a navy line and one main color each. */
 export function PowerIcon({ name }: { name: string }) {
-  const drawings: Record<string, ReactNode> = {
-    grow: (
-      <>
-        <path d="M24 55V34H14L32 7l18 27H40v21Z" fill="#ffdb34" />
-        <path d="M6 17V7h10m32 0h10v10" stroke="#72b8f0" strokeWidth="4" />
-      </>
-    ),
-    shrink: (
-      <>
-        <path d="M25 12v19H15l17 24 17-24H39V12Z" fill="#a5f3d9" />
-        <path d="M7 45v12h11m28 0h11V45" stroke="#72b8f0" strokeWidth="4" />
-      </>
-    ),
-    laser: (
-      <>
-        <path d="m7 49 11-24 8 4 4 14-9 12Z" fill="#ffaf71" />
-        <path d="M29 35 57 9M32 41 60 15" stroke="#f05582" strokeWidth="5" />
-        <path d="m48 6 2 7 8 2m-6 10 7 1" stroke="#ffdb34" strokeWidth="3" />
-      </>
-    ),
-    mini: (
-      <>
-        <path d="m9 52 19-16-7-9L5 42Z" fill="#ffaf71" />
-        <path d="m24 30 18-10m-15 15 19-1m-22-9 8-15" stroke="#72b8f0" />
-        <circle cx="35" cy="8" r="5" fill="#ffdb34" />
-        <circle cx="48" cy="17" r="5" fill="#ffdb34" />
-        <circle cx="54" cy="31" r="5" fill="#ffdb34" />
-        <circle cx="48" cy="45" r="5" fill="#ffdb34" />
-        <circle cx="36" cy="55" r="5" fill="#ffdb34" />
-      </>
-    ),
-    speed: (
-      <>
-        <path
-          d="m15 20 16 12-16 12M31 20l16 12-16 12"
-          stroke="#ffaf71"
-          strokeWidth="7"
-        />
-        <path d="M9 13h14M6 51h17" stroke="#72b8f0" />
-      </>
-    ),
-    shield: (
-      <>
-        <path
-          d="m32 9 20 8v15c0 12-20 23-20 23S12 44 12 32V17Z"
-          fill="#72b8f0"
-        />
-        <path d="m22 31 7 7 14-15" stroke="white" strokeWidth="5" />
-      </>
-    ),
-    triple: (
-      <>
-        <path d="m32 49-19-27m19 27V16m0 33 19-27" stroke="#72b8f0" />
-        <circle cx="12" cy="18" r="8" fill="#ffaf71" />
-        <circle cx="32" cy="12" r="8" fill="#ffdb34" />
-        <circle cx="52" cy="18" r="8" fill="#ffaf71" />
-      </>
-    ),
-    thunder: (
-      <>
-        <path d="M8 20h16M5 32h16M8 44h16" stroke="#ffaf71" />
-        <circle cx="40" cy="32" r="19" fill="#ffdb34" />
-        <path d="m40 20 10 8-4 12H34l-4-12Z" fill="white" />
-      </>
-    ),
-    lightning: (
-      <>
-        <path d="m36 6-23 30h17l-3 22 24-32H34Z" fill="#ffdb34" />
-        <path d="m8 12 5 5m40 30 5 5M7 48l6-5m39-27 6-5" stroke="#c5adff" />
-      </>
-    ),
-    boomerang: (
-      <>
-        <path d="M13 22a22 22 0 1 1 1 26" stroke="#ffdb34" strokeWidth="8" />
-        <path d="m4 8 1 23 23-3Z" fill="#ffaf71" />
-        <circle cx="34" cy="34" r="11" fill="white" />
-        <path d="m34 27 7 5-3 8h-8l-3-8Z" fill="#102b40" />
-      </>
-    ),
-    recall: (
-      <>
-        <path
-          d="M15 28a19 19 0 1 1 6 23M15 12v16H3"
-          stroke="#72b8f0"
-          strokeWidth="5"
-        />
-        <circle cx="35" cy="33" r="11" fill="#ffaf71" />
-        <path d="m35 26 6 5-2 7h-8l-2-7Z" fill="white" />
-      </>
-    ),
-    magnet: (
-      <>
-        <path
-          d="M14 11v25a18 18 0 0 0 36 0V11H38v25a6 6 0 0 1-12 0V11Z"
-          fill="#f05582"
-        />
-        <path d="M14 22h12m12 0h12" stroke="white" strokeWidth="6" />
-        <path d="m5 33-3-5m57 5 3-5M32 7v8" stroke="#ffb700" />
-      </>
-    ),
-    ice: (
-      <>
-        <path
-          d="M32 5v54M9 18l46 28M9 46l46-28M25 10l7 7 7-7m-14 44 7-7 7 7M9 26l10-2-2-10m30 36-2-10 10-2M9 38l10 2-2 10m30-36-2 10 10 2"
-          stroke="#79d9ef"
-          strokeWidth="4"
-        />
-        <circle cx="32" cy="32" r="6" fill="white" />
-      </>
-    ),
-    pulse: (
-      <>
-        <circle cx="32" cy="32" r="23" fill="#e0d6ff" stroke="#c5adff" />
-        <circle cx="32" cy="32" r="14" fill="#c5adff" />
-        <path d="m7 33 13-1 6-12 9 24 6-12h16" stroke="white" strokeWidth="4" />
-      </>
-    ),
-    clear: (
-      <>
-        <path d="m18 45 23-28 8 7-23 28Z" fill="#12b8bf" />
-        <path
-          d="m17 43-9 8 18 6 4-8M13 15l3 6m36 17 6 2M29 6v7"
-          stroke="#ff9d29"
-          strokeWidth="5"
-        />
-      </>
-    ),
-    armor: (
-      <>
-        <path
-          d="M32 6 55 16v17c0 15-23 25-23 25S9 48 9 33V16Z"
-          fill="#b7a2ff"
-        />
-        <path
-          d="M32 15 46 22v12c0 7-14 15-14 15S18 41 18 34V22Z"
-          stroke="#d9faff"
-          strokeWidth="4"
-        />
-        <path d="m32 23-7 12h7v9l9-15h-9Z" fill="white" />
-      </>
-    ),
-    warp: (
-      <>
-        <ellipse
-          cx="33"
-          cy="33"
-          rx="19"
-          ry="26"
-          stroke="#b7a2ff"
-          strokeWidth="6"
-        />
-        <ellipse cx="33" cy="33" rx="10" ry="18" fill="#c6f6ff" />
-        <path d="M4 32h30m-8-9 10 9-10 9" stroke="#ff9d29" strokeWidth="5" />
-      </>
-    ),
-    refill: (
-      <>
-        <path d="M9 29h47v27H9Z" fill="#ff9d29" />
-        <path d="M6 21h52v12H6Z" fill="#ffd84b" />
-        <path d="M32 21v35" stroke="white" strokeWidth="6" />
-        <path
-          d="M32 21C9 20 14 1 25 10Zm0 0C54 20 50 1 39 10Z"
-          fill="#f35c83"
-        />
-        <path d="m5 11 3 3m49-2 3-3" stroke="#b7a2ff" strokeWidth="4" />
-      </>
-    ),
-    slow: (
-      <>
-        <circle
-          cx="32"
-          cy="34"
-          r="23"
-          fill="#d8f4ff"
-          stroke="#72b8f0"
-          strokeWidth="4"
-        />
-        <path
-          d="M32 21v14l10 6M26 5h12M32 5v6"
-          stroke="#72b8f0"
-          strokeWidth="5"
-        />
-        <path d="M3 28h13M1 39h12M6 50h11" stroke="#ff9d29" strokeWidth="4" />
-      </>
-    ),
-    ghost: (
-      <>
-        <path d="M13 54V29a19 19 0 0 1 38 0v25l-10-6-9 7-9-7Z" fill="#a5f3d9" />
-        <ellipse cx="25" cy="29" rx="3" ry="5" fill="#09244c" />
-        <ellipse cx="40" cy="29" rx="3" ry="5" fill="#09244c" />
-        <path d="m28 40 4 3 4-3" />
-      </>
-    ),
-  };
+  const id = useId().replace(/:/g, "");
+  const used = new Set<Tone>();
+  const art = (drawings[name] ?? drawings.lightning)((tone) => {
+    used.add(tone);
+    return `url(#${id}${tone})`;
+  });
   return (
     <svg
       className="power-icon"
-      viewBox="0 0 64 64"
+      viewBox="-5 -5 74 74"
       fill="none"
       stroke="#09244c"
-      strokeWidth="2.5"
+      strokeWidth="2.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {drawings[name] ?? drawings.lightning}
+      <defs>
+        {[...used].map((tone) => {
+          const [light, base, shade] = tones[tone];
+          return (
+            // User space, because a straight line has no box to fill.
+            <linearGradient
+              key={tone}
+              id={id + tone}
+              gradientUnits="userSpaceOnUse"
+              x1="16"
+              y1="2"
+              x2="46"
+              y2="62"
+            >
+              <stop offset=".26" stopColor={light} />
+              <stop offset=".3" stopColor={base} />
+              <stop offset=".66" stopColor={base} />
+              <stop offset=".7" stopColor={shade} />
+            </linearGradient>
+          );
+        })}
+      </defs>
+      <g className="sticker-edge">{art}</g>
+      <g className="sticker-line">{art}</g>
+      <g className="sticker-art">{art}</g>
     </svg>
   );
 }

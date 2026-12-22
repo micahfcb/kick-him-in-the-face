@@ -1,0 +1,272 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createFeedback } from "../src/loop/feedback.ts";
+import { advance, startLoop } from "../src/loop/loop.ts";
+import { createMatch } from "../src/loop/match.ts";
+import type { GameEvent } from "../src/game.ts";
+
+/** Runs animation frames and timers by hand. */
+function fakeBrowser(t: { after(f: () => void): void }) {
+  const real = globalThis as Record<string, unknown>;
+  const names = ["window", "requestAnimationFrame", "cancelAnimationFrame"];
+  const old = names.map((name) => real[name]);
+  let queue = new Map<number, (now: number) => void>();
+  let id = 0;
+  const request = (f: (now: number) => void) => (queue.set(++id, f), id);
+  real.requestAnimationFrame = request;
+  real.cancelAnimationFrame = (n: number) => queue.delete(n);
+  real.window = {
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout: (f: () => void) => request(f),
+  };
+  t.after(() => names.forEach((name, i) => (real[name] = old[i])));
+  return {
+    frame(now: number) {
+      const now_ = queue;
+      queue = new Map();
+      now_.forEach((f) => f(now));
+    },
+    waiting: () => queue.size,
+  };
+}
+type Scene = ReturnType<Parameters<typeof startLoop>[1]["createScene"]>;
+function mount(
+  t: { after(f: () => void): void },
+  extra: Partial<Scene> = {},
+) {
+  const browser = fakeBrowser(t);
+  const match = createMatch(0, "easy");
+  const log: string[] = [];
+  const draws: number[] = [];
+  const loop = startLoop(match, {
+    createScene: () => {
+      log.push("open");
+      return {
+        draw: (_game, dt) => void draws.push(dt),
+        dispose: () => void log.push("dispose"),
+        ...extra,
+      };
+    },
+    tilt: () => null,
+    onReady: () => log.push("ready"),
+    onFinish: () => log.push("finish"),
+    onError: (stage) => log.push("error " + stage),
+    feedback: () => {},
+  });
+  return { browser, match, log, draws, loop };
+}
+
+test("the stadium opens one painted frame after the loading picture", (t) => {
+  const { browser, log, draws, loop } = mount(t);
+  assert.deepEqual(log, []);
+  browser.frame(0);
+  assert.deepEqual(log, [], "the picture gets a frame of its own");
+  browser.frame(1);
+  assert.deepEqual(log, ["open"]);
+  browser.frame(16);
+  assert.deepEqual(log, ["open", "ready"]);
+  // A paused match keeps its last picture and costs nothing.
+  browser.frame(32);
+  assert.equal(draws.length, 1);
+  loop.redraw();
+  browser.frame(48);
+  assert.deepEqual(draws, [0, 0]);
+  loop.dispose();
+  assert.equal(browser.waiting(), 0);
+  assert.equal(log.at(-1), "dispose");
+});
+
+test("the HUD hears about ten changes a second, and control changes at once", (t) => {
+  const { browser, match } = mount(t);
+  for (const now of [0, 1]) browser.frame(now);
+  match.running = true;
+  let changes = 0;
+  match.subscribe(() => changes++);
+  let now = 100;
+  for (let i = 0; i < 60; i++) browser.frame((now += 1000 / 60));
+  assert.ok(changes >= 8 && changes <= 12, `${changes} changes`);
+  const before = changes;
+  const me = match.game.players[0];
+  me.shield = true;
+  browser.frame((now += 1));
+  const goal = match.game.goals[0];
+  me.x = goal.x;
+  me.z = goal.z;
+  browser.frame((now += 1));
+  assert.ok(changes > before, "entering a safe goal updates Kick in that frame");
+});
+
+test("a finished round waits for the last tumble, then stops once", (t) => {
+  const { browser, match, log } = mount(t);
+  for (const now of [0, 1]) browser.frame(now);
+  match.running = true;
+  match.game.winner = 3;
+  let now = 100;
+  for (let i = 0; i < 80; i++) browser.frame((now += 1000 / 60));
+  assert.ok(!log.includes("finish"));
+  for (let i = 0; i < 40; i++) browser.frame((now += 1000 / 60));
+  assert.equal(log.filter((entry) => entry === "finish").length, 1);
+  assert.equal(match.running, false);
+});
+
+test("the next round keeps the cup and clears the round's state", () => {
+  const match = createMatch(5, "hard");
+  match.fast = true;
+  match.message = "old";
+  match.game.players[0].score = 4;
+  match.nextRound();
+  assert.equal(match.game.round, 2);
+  assert.equal(match.game.difficulty, "hard");
+  assert.equal(match.game.players[0].team, 5);
+  assert.equal(match.game.players[0].score, 4);
+  assert.deepEqual([match.fast, match.message], [false, ""]);
+});
+
+test("feedback plays the player's events and hides rivals' until spectating", () => {
+  const match = createMatch(0, "easy");
+  const heard: string[] = [];
+  const feedback = createFeedback(match, (kind) => void heard.push(kind));
+  const event = (change: Partial<GameEvent>): GameEvent => ({
+    kind: "pickup",
+    x: 0,
+    z: 0,
+    player: 0,
+    text: "",
+    ...change,
+  });
+  const at = (now: number, ...events: GameEvent[]) => {
+    match.game.events = events;
+    feedback(now);
+  };
+  at(0, event({ text: "+2 energy!" }), event({ player: 4 }));
+  assert.deepEqual(heard, ["pickup"]);
+  at(2100);
+  assert.equal(match.message, "+2 energy!");
+  at(2300);
+  assert.equal(match.message, "");
+  const rivalOut = event({ kind: "out", player: 4, source: 5, text: "Out" });
+  at(3000, rivalOut);
+  assert.equal(match.message, "");
+  at(3000, { ...rivalOut, source: 0 });
+  assert.equal(heard.at(-1), "hit");
+  match.game.players[0].alive = false;
+  at(9000, rivalOut);
+  assert.equal(match.message, "Out");
+  at(9000, event({ kind: "win", player: 5 }));
+  assert.equal(heard.at(-1), "out", "the win waits for the results screen");
+});
+
+/** A quiet field: the player stands alone and the rivals never act. */
+function calmMatch() {
+  const match = createMatch(0, "easy");
+  const { players, goals } = match.game;
+  goals.forEach((goal, i) => Object.assign(goal, { x: -70, z: i * 20 }));
+  players.forEach((p, i) => {
+    p.armor = 60;
+    if (i) Object.assign(p, { freeze: 60, x: 60, z: -60 + i * 6 });
+  });
+  const me = players[0];
+  const ball = match.game.balls[me.ball!];
+  const drop = () => {
+    me.ball = null;
+    Object.assign(ball, { holder: null, x: 40, z: 40, vx: 0, vz: 0 });
+  };
+  const give = () => {
+    me.ball = match.game.balls.indexOf(ball);
+    ball.holder = 0;
+  };
+  return { match, me, drop, give };
+}
+const run = (match: ReturnType<typeof createMatch>, seconds: number) => {
+  for (let t = 0; t < seconds - 1e-9; t += 0.02) advance(match, 0.02, null);
+};
+
+test("a kick just before the ball arrives still fires, a long Chase never does", () => {
+  for (const [wait, fires] of [
+    [0.1, true],
+    [0.3, false],
+  ] as const) {
+    const { match, me, drop, give } = calmMatch();
+    drop();
+    match.input.pressKick(1); // The same button chases and stays held.
+    run(match, wait);
+    give();
+    run(match, 0.04);
+    assert.equal(me.ball === null, fires, `${wait}s before the ball`);
+  }
+});
+
+test("a knockout or a safe goal clears an early kick", () => {
+  for (const block of ["out", "goal"] as const) {
+    const { match, me, drop } = calmMatch();
+    drop();
+    match.input.pressKick(1);
+    if (block === "out") me.alive = false;
+    else Object.assign(match.game.goals[0], { x: me.x, z: me.z });
+    run(match, 0.02);
+    assert.equal(match.input.read(null, true).kick, false, block);
+  }
+});
+
+test("the loading picture stays until the scene is prepared", async (t) => {
+  let done!: () => void;
+  const prepare = () => new Promise<void>((resolve) => (done = resolve));
+  const { browser, log } = mount(t, { prepare });
+  for (const now of [0, 1]) browser.frame(now);
+  assert.deepEqual(log, ["open"]);
+  done();
+  await Promise.resolve();
+  await Promise.resolve();
+  browser.frame(16);
+  assert.deepEqual(log, ["open", "ready"]);
+
+  const failed = mount(t, { prepare: () => Promise.reject(new Error("GPU")) });
+  for (const now of [0, 1]) failed.browser.frame(now);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(failed.log, ["open", "error open"]);
+});
+
+test("tempo slows the match but not the picture", (t) => {
+  const { browser, match, draws } = mount(t, { tempo: () => 0.25 });
+  for (const now of [0, 1, 2]) browser.frame(now);
+  match.running = true;
+  browser.frame(42);
+  assert.ok(Math.abs(match.game.time - 0.01) < 1e-9, `${match.game.time}`);
+  assert.equal(draws.at(-1), 0.04);
+});
+
+test("the ceremony runs behind the results until the next round", (t) => {
+  const shows: boolean[] = [];
+  const { browser, match, draws, log } = mount(t, {
+    celebrate: (_game, _dt, { cup }) => void shows.push(cup),
+  });
+  for (const now of [0, 1]) browser.frame(now);
+  match.running = true;
+  match.game.winner = 3;
+  let now = 100;
+  while (!log.includes("finish")) browser.frame((now += 40));
+  const drawn = draws.length;
+  for (let i = 0; i < 5; i++) browser.frame((now += 40));
+  assert.deepEqual([...new Set(shows)], [false]);
+  assert.ok(shows.length >= 5);
+  assert.equal(draws.length, drawn);
+  match.nextRound();
+  match.running = true;
+  browser.frame((now += 40));
+  assert.equal(draws.length, drawn + 1);
+});
+
+test("a replay keeps the hidden skill, and a lost cup makes the next one gentler", () => {
+  const match = createMatch(0, "easy");
+  const before = match.game.skill;
+  const { game } = match;
+  // Everybody else outlasts the child, who is out at once.
+  game.players[0].alive = false;
+  game.players[0].place = 16;
+  game.winner = 1;
+  match.newCup();
+  assert.equal(match.game.round, 1);
+  assert.equal(match.game.difficulty, "easy");
+  assert.ok(match.game.skill < before);
+});

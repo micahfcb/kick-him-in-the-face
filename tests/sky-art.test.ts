@@ -3,40 +3,45 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { createSky } from "../src/sky.ts";
 import type { Weather } from "../src/field.ts";
+import { moodFor } from "../src/scene/mood.ts";
+
+/** A host city for each weather. */
+const HOSTS: Record<Weather, number> = { clear: 0, rain: 2, sunset: 4, snow: 9 };
+const moods = (weather: Weather) => moodFor(HOSTS[weather]);
 
 function paint(weather: Weather, city: number) {
   const scene = new T.Scene();
   const sky = createSky(scene);
-  const colors: string[] = [];
-  sky.setVenue(colors, weather, city);
-  const root = scene.getObjectByName("atmosphere")!;
-  const clouds = ["distant-clouds", "wind-clouds"].map(name => root.getObjectByName(name) as T.Mesh<T.BufferGeometry>);
-  const result = { colors, geometry: clouds.map(c => Array.from(c.geometry.getAttribute("position").array)),
-    tones: clouds.map(c => Array.from(c.geometry.getAttribute("color").array)) };
+  sky.setVenue(moods(weather), city);
+  const read = (name: string, attribute: string) =>
+    Array.from((scene.getObjectByName(name) as T.Mesh).geometry.getAttribute(attribute).array);
+  const result = {
+    clouds: ["distant-clouds", "wind-clouds"].flatMap((name) => [read(name, "position"), read(name, "puff")]),
+    // The far hills carry the weather's own colors.
+    land: read("far-horizon", "position"),
+    tones: read("far-horizon", "color"),
+  };
   sky.dispose();
   return result;
 }
 
-test("venue skies are repeatable and synchronize each weather's fog swatch", () => {
-  const swatches = new Set<string>();
+test("venue skies are repeatable and differ between cities and weathers", () => {
   for (const weather of ["clear", "rain", "snow", "sunset"] as const) {
     const result = paint(weather, 0);
     assert.deepEqual(result, paint(weather, 0));
-    assert.notDeepEqual(result.geometry, paint(weather, 1).geometry);
-    assert.match(result.colors[1]!, /^#[0-9a-f]{6}$/);
-    swatches.add(result.colors[1]!);
-    for (const values of [...result.geometry, ...result.tones]) {
-      for (const value of values) assert.ok(Number.isFinite(value));
-    }
+    const other = paint(weather, 1);
+    assert.notDeepEqual(result.clouds, other.clouds);
+    assert.notDeepEqual(result.land, other.land);
+    for (const values of [...result.clouds, result.land, result.tones])
+      assert.ok(values.every(Number.isFinite));
   }
-  assert.equal(swatches.size, 4);
   assert.notDeepEqual(paint("clear", 0).tones, paint("rain", 0).tones);
 });
 
 test("sky follows camera translation while cloud wind stays independent of view rotation", () => {
   const scene = new T.Scene();
   const sky = createSky(scene);
-  sky.setVenue([], "clear", 0);
+  sky.setVenue(moods("clear"), 0);
   const root = scene.getObjectByName("atmosphere")!;
   const near = root.getObjectByName("wind-clouds") as T.Mesh;
   const far = root.getObjectByName("distant-clouds")!;
@@ -61,27 +66,32 @@ test("sky follows camera translation while cloud wind stays independent of view 
   assert.equal(scene.children.length, 0);
 });
 
-test("sky stays inside camera far plane and keeps a fixed mobile geometry budget", () => {
+test("the sky stays inside the camera's far plane, behind the city, and is cheap", () => {
   const scene = new T.Scene();
   const sky = createSky(scene);
+  sky.setVenue(moods("clear"), 0);
   const root = scene.getObjectByName("atmosphere")!;
-  const clouds = ["distant-clouds", "wind-clouds"].map(name => root.getObjectByName(name) as T.Mesh<T.BufferGeometry>);
-  assert.ok(clouds.every(mesh => !mesh.geometry.getAttribute("position")));
-  sky.setVenue([], "clear", 0);
-  assert.equal(root.children.length, 3);
   let triangles = 0;
-  for (const mesh of clouds) {
-    const positions = mesh.geometry.getAttribute("position");
-    triangles += positions.count / 3;
-    for (let i = 0; i < positions.count; i++) {
-      assert.ok(Math.hypot(positions.getX(i), positions.getY(i), positions.getZ(i)) < 350);
-    }
-    assert.equal((mesh.material as T.Material).depthWrite, false);
+  const layers = root.children as T.Mesh<T.BufferGeometry>[];
+  for (const mesh of layers) {
+    const at = mesh.geometry.getAttribute("position");
+    triangles += (mesh.geometry.index?.count ?? at.count) / 3;
+    assert.equal((mesh.material as T.Material).depthWrite, mesh.name === "birds");
+    for (let i = 0; i < at.count; i++)
+      assert.ok(Math.hypot(at.getX(i), at.getY(i), at.getZ(i)) < 350);
   }
-  assert.ok(triangles < 18000);
+  assert.ok(triangles < 3000, `${triangles} triangles`);
+  // Blended clouds are drawn with the solid models, before the city covers them.
+  for (const name of ["distant-clouds", "wind-clouds"]) {
+    const mesh = scene.getObjectByName(name) as T.Mesh;
+    assert.equal((mesh.material as T.Material).transparent, false);
+    assert.ok(mesh.renderOrder < 0);
+  }
   let disposed = 0;
-  clouds.forEach(mesh => mesh.geometry.addEventListener("dispose", () => disposed++));
-  sky.setVenue([], "snow", 1);
-  assert.equal(disposed, 2);
+  layers.forEach((mesh) => mesh.geometry.addEventListener("dispose", () => disposed++));
+  sky.setVenue(moods("snow"), 1);
+  assert.equal(disposed, 3, "clouds and horizon are replaced");
+  assert.equal(scene.getObjectByName("balloons")!.visible, false, "no balloons in the snow");
   sky.dispose();
+  assert.equal(scene.children.length, 0);
 });

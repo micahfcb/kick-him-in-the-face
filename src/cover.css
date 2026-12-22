@@ -164,3 +164,18 @@ html[data-input="keyboard"] .cover.cover button:focus {
     mask-image: linear-gradient(90deg, transparent, #000 28%);
   }
 }
+
+.cover.cover .play-button {
+  background: var(--key-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    var(--key-light),
+    0 5px 0 #a4620c,
+    0 5px 0 2.5px var(--line);
+}
+.cover.cover .cover-tools .icon-button {
+  background: var(--tile-paint);
+  border: 2.5px solid var(--line);
+  box-shadow: inset 0 2px 0 #ffffff59, inset 0 -3px 0 #04142459;
+}

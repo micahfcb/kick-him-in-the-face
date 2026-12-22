@@ -1,6 +1,5 @@
 import * as T from "three";
-import { conformRing } from "./field-surface.ts";
-import { ground } from "./field.ts";
+import { unlit } from "./scene/toon.ts";
 
 // One tiny shared texture and the same single draw as the old solid disc.
 // Transparent edges remove the hard floating silhouette without a blur pass.
@@ -19,7 +18,8 @@ export function contactMaterial() {
   const map = new T.DataTexture(pixels, size, size);
   map.magFilter = map.minFilter = T.LinearFilter;
   map.needsUpdate = true;
-  return new T.MeshBasicMaterial({
+  return unlit({
+    onTurf: true,
     map,
     color: "#10271e",
     transparent: true,
@@ -28,18 +28,9 @@ export function contactMaterial() {
   });
 }
 
-export function contactShadow(material: T.MeshBasicMaterial) {
-  // Nine vertices follow the hill through the middle as well as the perimeter.
-  const mesh = new T.Mesh(new T.PlaneGeometry(1.5, 1.5, 2, 2), material);
-  mesh.name = "groundContact";
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.035;
-  return mesh;
-}
-
-export function placeContact(mesh: T.Mesh, x: number, z: number, scale: number) {
-  mesh.scale.set(scale, scale, 1);
-  conformRing(mesh, x, z, scale, ground(x, z));
+/** Nine vertices follow the hill through the middle as well as the perimeter. */
+export function contactGeometry() {
+  return new T.PlaneGeometry(1.5, 1.5, 2, 2).rotateX(-Math.PI / 2);
 }
 
 // Only the physical athlete occludes sunlight. Markers, outline hulls and
@@ -47,6 +38,6 @@ export function placeContact(mesh: T.Mesh, x: number, z: number, scale: number) 
 export function athleteShadows(body: T.Group, nearby: boolean) {
   body.traverse((object) => {
     if (object instanceof T.Mesh)
-      object.castShadow = nearby && object.name !== "athleteInk";
+      object.castShadow = nearby && object.name !== "ink";
   });
 }

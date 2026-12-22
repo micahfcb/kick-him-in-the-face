@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { framing, renderPixelRatio, renderBudget } from "../src/framing.ts";
+import { framing, renderPixelRatio } from "../src/framing.ts";
 
 function view(w: number, h: number) {
   const f = framing(w, h);
@@ -109,23 +109,6 @@ test("camera stays inside the 23-unit clear perimeter even at the edge of the fi
       assert.ok(framing(w, h).behind < 23);
     }
   }
-});
-
-test("isolated hitches preserve detail and sustained low fps only reduces the 3D buffer", () => {
-  const sample = renderBudget();
-  const advance = (n: number, dt: number) => {
-    let scale = 1;
-    for (let i = 0; i < n; i++) scale = sample(dt);
-    return scale;
-  };
-  assert.equal(advance(4, 0.08), 1);
-  assert.equal(advance(44, 1 / 60), 1);
-  assert.equal(advance(48, 1 / 30), 1);
-  assert.equal(advance(48, 1 / 22), 0.84);
-  assert.equal(advance(96, 1 / 18), 0.72);
-  assert.equal(advance(600, 0), 0.72);
-  assert.equal(advance(240, 1 / 60), 0.84);
-  assert.equal(advance(240, 1 / 60), 1);
 });
 
 test("running and turning keep the player fixed on screen across irregular frames", async () => {

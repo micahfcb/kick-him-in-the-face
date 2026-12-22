@@ -4,8 +4,13 @@ import type { Difficulty } from "./game.ts";
 import { teams } from "./cities.ts";
 import { places, teamOrder, stepTeam } from "./atlas.ts";
 import { Jersey } from "./Jersey.tsx";
-import { Globe } from "./Globe.tsx";
+import { Flame } from "./ui/pictures.tsx";
+import { Icon } from "./ui/Icon.tsx";
+import { focusMain } from "./ui/focus.ts";
+import { LoadingPitch, usePart } from "./ui/PartScreen.tsx";
+import { globePart, matchPart } from "./ui/screens.ts";
 import { inverseTurn, presentationTurn } from "./orientation.ts";
+import { voice } from "./voice.ts";
 import "./atlas.css";
 
 const normalize = (value: string) =>
@@ -47,6 +52,12 @@ const searchTerms = teams.map((t, i) => {
   );
 });
 
+const levels: { id: Difficulty; label: string }[] = [
+  { id: "easy", label: "Easy" },
+  { id: "medium", label: "Medium" },
+  { id: "hard", label: "Hard" },
+];
+
 function Chevron({ direction = 1 }: { direction?: number }) {
   return (
     <svg
@@ -62,6 +73,22 @@ function Chevron({ direction = 1 }: { direction?: number }) {
     </svg>
   );
 }
+/** The globe is a picture only, so a failed download never blocks Let’s play. */
+function GlobeView({ team }: { team: number }) {
+  const { value, done, steps, failed } = usePart(globePart);
+  if (value) return <value.Globe team={team} />;
+  if (!failed) return <LoadingPitch done={done} steps={steps} />;
+  return (
+    <button
+      className="globe-retry"
+      aria-label="Load the globe again"
+      onClick={() => void globePart.load()}
+    >
+      <Icon name="switch" />
+    </button>
+  );
+}
+
 export function TeamPicker({
   team,
   difficulty,
@@ -90,6 +117,12 @@ export function TeamPicker({
     id: number;
     axis: "x" | "y" | null;
   } | null>(null);
+  useEffect(() => {
+    focusMain("#kickoff");
+    // Kickoff is the next tap. Do not wait for an idle moment.
+    void matchPart.load();
+  }, []);
+  const level = levels.findIndex(({ id }) => id === difficulty);
   const place = places[team];
   const choose = (index: number) => {
     selected.current = index;
@@ -202,10 +235,21 @@ export function TeamPicker({
             value={difficulty}
             onChange={(event) => onDifficulty(event.target.value as Difficulty)}
           >
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
+            {levels.map(({ id, label }, i) => (
+              <option key={id} value={id}>
+                {label} {"🔥".repeat(i + 1)}
+              </option>
+            ))}
           </select>
+          {/* Lies over the closed list, which cannot show drawings. */}
+          <span className="atlas-level" aria-hidden="true">
+            <b>{levels[level].label}</b>
+            {levels.map(({ id }, i) => (
+              <i key={id} className={i <= level ? "is-lit" : ""}>
+                <Flame />
+              </i>
+            ))}
+          </span>
           <svg
             className="atlas-select-chevron"
             aria-hidden="true"
@@ -251,7 +295,7 @@ export function TeamPicker({
           {...gestures}
         >
           <div className="atlas-globe">
-            <Globe team={team} />
+            <GlobeView team={team} />
           </div>
           <p className="atlas-region">
             {place.region} <span aria-hidden="true"> · Swipe to choose</span>
@@ -259,7 +303,7 @@ export function TeamPicker({
         </section>
         <section className="atlas-team" aria-label="Your home team">
           <div className="atlas-identity" {...gestures}>
-            <Jersey team={team} />
+            <Jersey key={team} team={team} />
           </div>
           <div className="atlas-cities">
             <button
@@ -297,7 +341,10 @@ export function TeamPicker({
         <button
           id="kickoff"
           className="btn-primary atlas-kickoff"
-          onClick={onPlay}
+          onClick={() => {
+            voice.unlock();
+            onPlay();
+          }}
         >
           Let’s play{" "}
           <svg

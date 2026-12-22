@@ -5,6 +5,21 @@ export function runDemand(turn: number, throttle: number) {
   return throttle + sideways * fade;
 }
 
+/** Turning speed in radians per second at full deflection. */
+const FULL_TURN = 1.8;
+/** One curve for touch, wheel, tilt and keys. A soft middle keeps small corrections easy. */
+export function turnRate(turn: number) {
+  const size = Math.abs(turn);
+  return turn * (1.25 + (FULL_TURN - 1.25) * size * size);
+}
+
+/** Turn toward a ball during a chase: ease in, cap the speed, ease out. */
+const CHASE_TURN = 4;
+export function chaseSpin(spin: number, delta: number, dt: number) {
+  const wanted = Math.max(-CHASE_TURN, Math.min(CHASE_TURN, delta * 6));
+  return spin + Math.max(-16 * dt, Math.min(16 * dt, wanted - spin));
+}
+
 /** Ease in under a tenth of a second. Braking is deliberately faster. */
 export function approach(current: number, target: number, dt: number) {
   const rate =
@@ -36,55 +51,6 @@ export function edgeAssist(
   const proximity = Math.min(1, (r - limit + 3.8) / 3.8);
   return (
     side *
-    Math.max(0, 2.05 * proximity * Math.min(1, out * 3) - Math.abs(turn) * 1.5)
+    Math.max(0, 2.05 * proximity * Math.min(1, out * 3) - turnRate(Math.abs(turn)))
   );
-}
-
-export function gait(initialPhase: number) {
-  return {
-    phase: initialPhase,
-    strength: 0,
-    reverse: false,
-    direction: 1,
-    travel: 0,
-    initialized: false,
-  };
-}
-
-/** Track distance on the grass. Render frames, the simulation and the player
- * may all run at different rates. Teleporting or being frozen is not a stride. */
-export function advanceGait(
-  pose: ReturnType<typeof gait>,
-  dx: number,
-  dz: number,
-  facingX: number,
-  facingZ: number,
-  dt: number,
-  moving: boolean,
-) {
-  const distance = Math.hypot(dx, dz);
-  const travel =
-    pose.initialized && moving && dt > 0 && distance < Math.max(0.8, dt * 12)
-      ? distance
-      : 0;
-  pose.initialized = true;
-  pose.travel = travel;
-  if (dt <= 0) return;
-  const reversing =
-    travel > 0.0001 ? dx * facingX + dz * facingZ < 0 : pose.reverse;
-  const speed = travel / dt;
-  const target = Math.min(1, speed / 5.78);
-  pose.reverse = reversing;
-  pose.direction += ((reversing ? -1 : 1) - pose.direction) *
-    (1 - Math.exp(-dt * 21));
-  pose.strength +=
-    (target - pose.strength) *
-    (1 - Math.exp(-dt * (target > pose.strength ? 21 : 27)));
-  if (pose.strength < 0.002) pose.strength = 0;
-  // The foot travels .86 units during the planted fraction of a full run.
-  const stride = Math.max(0.68, (0.86 * target) / (0.58 - 0.23 * target));
-  // Retrace the same foot path when backing up. Reflecting the phase and
-  // flipping the boot offset moved lifted feet and twisted the torso at once.
-  pose.phase = (pose.phase + (reversing ? -1 : 1) *
-    (travel * 2 * Math.PI) / stride) % (2 * Math.PI);
 }

@@ -1,0 +1,346 @@
+/* Results. Pictures first, words second. The next action is always in view. */
+.result-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, var(--game-safe-top)) max(16px, var(--game-safe-right))
+    max(12px, var(--game-safe-bottom)) max(16px, var(--game-safe-left));
+  overflow: hidden;
+  background: #09244ca6;
+}
+.result-panel {
+  color: #ecf4f7;
+  background: #102b40;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+  box-shadow: 0 18px 60px #00101baa;
+  width: min(860px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: clamp(12px, 3cqh, 24px);
+  gap: 12px clamp(14px, 3cqw, 28px);
+}
+.result-summary,
+.result-panel > .standings,
+.target-grid {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.result-summary {
+  grid-area: 1 / 1;
+  align-self: center;
+  max-height: 100%;
+  text-align: left;
+}
+.result-summary h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #fff;
+  overflow-wrap: anywhere;
+  font-size: clamp(24px, 3.4cqw, 36px);
+  line-height: 1.1;
+}
+.result-summary h2 svg {
+  width: 1.7em;
+  height: 1.7em;
+  flex-shrink: 0;
+}
+.result-panel .result-cause,
+.result-panel .cup-winners {
+  margin: 6px 0 0;
+  padding: 0;
+  background: none;
+  color: #d4e3ed;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.honors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.honors li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 6px;
+  border-radius: 20px;
+  color: #10253a;
+  background: #ffdb34;
+  font-size: 16px;
+  font-weight: 700;
+}
+.honors svg {
+  width: 28px;
+  height: 28px;
+}
+.haul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: clamp(8px, 2.4cqh, 18px) 0;
+}
+.haul > span {
+  width: 44px;
+  height: 44px;
+}
+.haul svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.haul > .haul-medal {
+  width: 56px;
+  height: 56px;
+}
+.haul-none {
+  opacity: 0.3;
+}
+.haul .gain-pill {
+  margin-left: 6px;
+  padding: 4px 14px;
+  border: 1px solid #f5c94a66;
+  border-radius: 24px;
+  color: var(--gold);
+  background: #f5c94a12;
+  font-size: 22px;
+}
+
+/* The race: one lane each, and the flag stands at the leader's score. */
+.cup-race {
+  --runner: clamp(34px, 7cqh, 52px);
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+}
+.cup-race > li:not(.race-flag) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  height: var(--runner);
+  border-bottom: 2px dashed #ffffff38;
+}
+.race-lane {
+  position: relative;
+  height: 100%;
+  margin-right: var(--runner);
+}
+.race-runner {
+  position: absolute;
+  bottom: 0;
+  height: var(--runner);
+}
+.race-runner .shirt-small {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cup-race b {
+  text-align: right;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.cup-race > .race-you {
+  background: linear-gradient(90deg, #f5c94a00, #f5c94a55);
+  border-bottom-color: #f5c94a;
+}
+.race-you b {
+  color: var(--gold);
+  font-size: 24px;
+}
+.race-flag {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  right: 44px;
+  width: var(--runner);
+  border-left: 3px solid #ffffff90;
+}
+.race-flag svg {
+  position: absolute;
+  bottom: 100%;
+  left: -3px;
+  width: 80%;
+  height: auto;
+}
+.result-panel {
+  isolation: isolate;
+}
+
+.result-panel > .standings {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(520px, calc(100 * var(--game-dvh) - 90px));
+  align-content: start;
+  border-block: 1px solid #ffffff42;
+}
+.result-panel .standings li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 8px;
+  gap: 8px;
+  font-size: 14px;
+  border-bottom: 1px solid #ffffff12;
+}
+.result-panel .standings li > span {
+  width: 20px;
+  flex-shrink: 0;
+  color: #c4d5e0;
+}
+.result-panel .standings .you-row {
+  background: #294d60;
+  color: #fff;
+}
+.result-panel button:focus-visible {
+  outline: 2px solid #f5c94a;
+  outline-offset: 2px;
+}
+.result-panel .standings b {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.result-panel .standings strong {
+  font-size: 16px;
+}
+.result-actions {
+  grid-area: 2 / 1;
+  display: flex;
+  gap: 12px;
+}
+.result-panel .result-actions .btn-primary {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 72px;
+  margin: 0;
+  padding-inline: 12px;
+  gap: 10px;
+  font-size: clamp(18px, 3cqw, 26px);
+}
+.team-button {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  min-height: 72px;
+  border: 1px solid #ffffff60;
+  border-radius: 14px;
+  background: #24465a;
+}
+.team-button .shirt-small {
+  width: 56px;
+  height: 56px;
+}
+
+/* The left 42% stays free for the winner and the trophy on the canvas. */
+@container game (min-width: 900px) and (min-height: 540px) {
+  .result-overlay {
+    padding: 0;
+    justify-content: flex-end;
+    background: none;
+  }
+  .result-panel {
+    width: 58%;
+    height: 100%;
+    max-height: none;
+    padding: max(16px, var(--game-safe-top)) max(20px, var(--game-safe-right))
+      max(16px, var(--game-safe-bottom)) 24px;
+    border-radius: 24px 0 0 24px;
+    box-shadow: 0 0 24px #00101b80;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(84px, 1fr) auto;
+    gap: 10px;
+  }
+  .result-panel > .standings {
+    grid-area: 2 / 1;
+    max-height: none;
+  }
+  .result-actions {
+    grid-area: 3 / 1;
+  }
+}
+@container game (max-width: 560px) {
+  .result-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  }
+  .result-panel > .standings {
+    grid-area: 2 / 1;
+  }
+  .result-actions {
+    grid-area: 3 / 1;
+  }
+}
+@container game (max-height: 400px) {
+  .result-summary h2 {
+    font-size: 22px;
+  }
+  .honors {
+    margin-top: 4px;
+  }
+  .honors li {
+    padding-block: 1px;
+    font-size: 13px;
+  }
+  .honors svg {
+    width: 20px;
+    height: 20px;
+  }
+  .haul {
+    gap: 4px;
+    margin: 4px 0;
+  }
+  .haul > span,
+  .haul > .haul-medal {
+    width: 32px;
+    height: 32px;
+  }
+  .haul .gain-pill {
+    padding: 0 10px;
+    font-size: 18px;
+  }
+  .cup-race {
+    --runner: 27px;
+    gap: 1px;
+  }
+  .result-panel .result-cause {
+    display: none;
+  }
+  .result-panel .result-actions .btn-primary,
+  .team-button {
+    min-height: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-runner {
+    animation: none;
+  }
+}

@@ -37,3 +37,8 @@
 @container game (orientation: landscape) and (max-height: 400px) {
   .game-screen .field-map { width: 64px; }
 }
+.map-crate { animation: map-crate 0.9s ease-in-out infinite alternate; }
+@keyframes map-crate { from { transform: scale(0.85); } to { transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .map-crate { animation: none; }
+}

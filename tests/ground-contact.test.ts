@@ -1,31 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { athleteShadows, contactMaterial, contactShadow, placeContact } from "../src/ground-contact.ts";
-import { ground } from "../src/field.ts";
-
-test("contact stays on hills at Tiny, normal and Giant sizes", () => {
-  const material = contactMaterial();
-  const mesh = contactShadow(material);
-  const root = new T.Group();
-  root.add(mesh);
-  for (const scale of [0.65, 1, 1.65]) {
-    for (const [x, z] of [[0, 0], [11, 43], [-8, -31], [28, 72]]) {
-      root.position.set(x!, ground(x!, z!), z!);
-      placeContact(mesh, x!, z!, scale);
-      root.updateMatrixWorld(true);
-      const positions = mesh.geometry.getAttribute("position");
-      const v = new T.Vector3();
-      for (let i = 0; i < positions.count; i++) {
-        v.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
-        assert.ok(Math.abs(v.y - ground(v.x, v.z) - 0.035) < 0.00001);
-      }
-    }
-  }
-  assert.equal(mesh.geometry.getAttribute("position").count, 9);
-  assert.equal(mesh.castShadow, false);
-  assert.equal(mesh.receiveShadow, false);
-});
+import { athleteShadows, contactMaterial } from "../src/ground-contact.ts";
 
 test("contact texture fades to zero before its border without a hard disc edge", () => {
   const material = contactMaterial();
@@ -50,17 +26,16 @@ test("proximity toggles only physical athlete shadows, excluding the outline", (
   const body = new T.Group();
   const skin = new T.Mesh();
   const ink = new T.Mesh();
-  ink.name = "athleteInk";
+  ink.name = "ink";
   skin.add(ink);
   body.add(skin);
   const marker = new T.Mesh();
   const shield = new T.Mesh();
-  const contact = contactShadow(contactMaterial());
-  root.add(body, marker, shield, contact);
+  root.add(body, marker, shield);
   for (const nearby of [true, false, true]) {
     athleteShadows(body, nearby);
     assert.equal(skin.castShadow, nearby);
-    for (const overlay of [ink, marker, shield, contact])
+    for (const overlay of [ink, marker, shield])
       assert.equal(overlay.castShadow, false);
   }
 });

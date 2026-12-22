@@ -43,28 +43,3 @@ export function renderPixelRatio(width: number, height: number, dpr: number) {
     Math.sqrt(1_600_000 / (Math.max(1, width) * Math.max(1, height))),
   );
 }
-
-/** Keep the UI and camera at full size. Step down only the 3D buffer when
- * most of a sustained sample misses 30 fps. Ignore isolated loading hitches,
- * paused frames, and background tabs. Recover slowly to avoid oscillation. */
-export function renderBudget() {
-  let frames = 0,
-    slow = 0,
-    fast = 0,
-    scale = 1;
-  return (dt: number) => {
-    if (dt <= 0 || !Number.isFinite(dt)) return scale;
-    if (dt > 1 / 30 + 0.001) slow++;
-    if (dt < 1 / 48) fast++;
-    else fast = 0;
-    if (++frames === 48) {
-      if (slow >= 32) scale = scale === 1 ? 0.84 : 0.72;
-      else if (fast >= 240) {
-        scale = scale === 0.72 ? 0.84 : 1;
-        fast = 0;
-      }
-      frames = slow = 0;
-    }
-    return scale;
-  };
-}

@@ -97,7 +97,7 @@ test("athletic tailoring keeps shoulders narrow and preserves external placement
 });
 
 test("a direction change preserves each ankle and blends the torso without a pose jump", async () => {
-  const { gait, advanceGait } = await import("../src/motion.ts");
+  const { gait, advanceGait } = await import("../src/gait.ts");
   const { body, mesh, animate } = player();
   const ankleBones = mesh.skeleton.bones.filter((bone) => bone.name === "Ankle");
   const before = ankleBones.map(() => new Vector3());

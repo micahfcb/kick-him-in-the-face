@@ -5,7 +5,7 @@
  * From the project root, reproduce the shipped master with:
  *   node scripts/stadium-groove.cjs /tmp/stadium-groove.wav
  *   ffmpeg -y -i /tmp/stadium-groove.wav -af volume=-4.34dB -ar 44100 \
- *     -c:a libmp3lame -b:a 160k -write_xing 1 -map_metadata -1 \
+ *     -c:a libmp3lame -b:a 80k -write_xing 1 -map_metadata -1 \
  *     -metadata title="Sunny Side of the Pitch" \
  *     -metadata artist="Original game score" public/stadium-groove.mp3
  *

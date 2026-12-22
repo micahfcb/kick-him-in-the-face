@@ -51,9 +51,9 @@ function makeBaseCanvas() {
   canvas.width = SIZE;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#123c55";
+  ctx.fillStyle = "#1b6c9c";
   ctx.fillRect(0, 0, SIZE, HEIGHT);
-  ctx.strokeStyle = "#205168";
+  ctx.strokeStyle = "#2f83b3";
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   for (let lon = 0; lon < SIZE; lon += SIZE / 24) {
@@ -67,9 +67,9 @@ function makeBaseCanvas() {
   ctx.stroke();
   for (const polygons of Object.values(world)) {
     countryPath(ctx, polygons);
-    ctx.fillStyle = "#4a9e99";
+    ctx.fillStyle = "#5cc08d";
     ctx.fill("evenodd");
-    ctx.strokeStyle = "#235d66";
+    ctx.strokeStyle = "#1f6d63";
     ctx.lineWidth = 0.95;
     ctx.stroke();
   }
@@ -85,9 +85,9 @@ function makeTexture(selected: string, base: HTMLCanvasElement) {
   // Redraw the chosen country's border above its neighbours.
   if (world[selected]) {
     countryPath(ctx, world[selected]);
-    ctx.fillStyle = "#ffc65a";
+    ctx.fillStyle = "#ffcf3d";
     ctx.fill("evenodd");
-    ctx.strokeStyle = "#ffe8ad";
+    ctx.strokeStyle = "#fff4c4";
     ctx.lineWidth = 2.8;
     ctx.stroke();
   }
@@ -138,16 +138,16 @@ function paintMagnifier(
   const zoom = (320 * 0.66) / ((Math.max(span, 0.1) / 360) * SIZE);
   const ctx = canvas.getContext("2d")!;
   canvas.width = canvas.height = 320;
-  ctx.fillStyle = "#123c55";
+  ctx.fillStyle = "#1b6c9c";
   ctx.fillRect(0, 0, 320, 320);
   ctx.translate(160, 160);
   ctx.scale(zoom * correction, zoom);
   ctx.translate(-centerX, -centerY);
   for (const [key, shapes] of Object.entries(world)) {
     countryPath(ctx, shapes);
-    ctx.fillStyle = key === iso ? "#ffc65a" : "#4a9e99";
+    ctx.fillStyle = key === iso ? "#ffcf3d" : "#5cc08d";
     ctx.fill("evenodd");
-    ctx.strokeStyle = key === iso ? "#ffe8ad" : "#235d66";
+    ctx.strokeStyle = key === iso ? "#fff4c4" : "#1f6d63";
     ctx.lineWidth = (key === iso ? 2.5 : 1) / zoom;
     ctx.stroke();
   }

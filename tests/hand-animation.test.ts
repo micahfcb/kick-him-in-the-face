@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Group, PerspectiveCamera, Vector3 } from "three";
+import {
+  Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SphereGeometry, Vector3, type InstancedMesh,
+} from "three";
 import { makeAthlete } from "../src/athlete.ts";
 import { handShots } from "../src/hand-shots.ts";
 import { createGame, usePower } from "../src/game.ts";
+import { actionKit } from "../src/scene/action-kit.ts";
 
 test("both beam origins follow the animated palms through turns and size changes", () => {
   const rig = makeAthlete(0, "#ff681f", "#102030");
@@ -23,12 +26,12 @@ test("both beam origins follow the animated palms through turns and size changes
   }
 });
 
-test("hand effects clear on expiry and reuse the five-ball pool", () => {
+test("hand effects clear on expiry and reuse one draw for the five balls", () => {
   const root = new Group();
   let created = 0;
   const draw = handShots(root, () => {
     created++;
-    return new Group();
+    return new Group().add(new Mesh(new SphereGeometry(0.2), new MeshBasicMaterial())) as Group;
   });
   const camera = new PerspectiveCamera();
   const game = createGame();
@@ -36,22 +39,27 @@ test("hand effects clear on expiry and reuse the five-ball pool", () => {
   hero.energy = 24;
   Object.assign(game.players[1], { x: hero.x, z: hero.z - 10 });
   const actors = [0, 1].map((i) => makeAthlete(i, "#ff681f", "#102030"));
-  const [laser, mini] = root.children;
+  const models = root.children.length;
+  const shown = (name: string) => (root.getObjectByName(name) as InstancedMesh).count;
   for (const reduced of [true, false]) {
+    const show = () => {
+      draw(game, actors, camera, reduced);
+      actionKit(root).flush();
+    };
     assert.ok(usePower(game, "laser"));
-    draw(game, actors, camera, reduced);
-    assert.ok(laser.visible && !mini.visible);
+    show();
+    assert.ok(shown("lights") >= 5, "two beams, two palms and the hit");
+    assert.equal(shown("miniBalls"), 0);
     game.beams = [];
     assert.ok(usePower(game, "mini"));
-    draw(game, actors, camera, reduced);
-    assert.ok(mini.visible && !laser.visible);
-    assert.equal(
-      mini.children.filter((v) => v.visible).length,
-      reduced ? 5 : 10,
-    );
+    show();
+    assert.equal(shown("miniBalls"), 5);
+    // Trails are motion: none of them with reduced motion.
+    assert.equal(shown("cards") > 0, !reduced);
     game.minis = [];
-    draw(game, actors, camera, reduced);
-    assert.ok(!mini.visible && !laser.visible);
+    show();
+    assert.equal(shown("miniBalls") + shown("lights") + shown("cards"), 0);
   }
-  assert.equal(created, 5);
+  assert.equal(created, 1);
+  assert.equal(root.children.length, models);
 });

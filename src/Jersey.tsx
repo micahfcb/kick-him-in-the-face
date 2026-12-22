@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { teams } from "./cities.ts";
-import { kitInk, kitNumber } from "./kit.ts";
+import { kitInk, kitNumber } from "./ui/kitColors.ts";
 
 // Original apparel illustration, sharing its colors, gussets and woven chevron
 // with kitPrint. The back faces the viewer, just as it does during play.
@@ -13,7 +13,7 @@ export function Jersey({ team }: { team: number }) {
   return (
     <svg
       className="atlas-jersey"
-      viewBox="0 0 220 220"
+      viewBox="8 14 204 200"
       aria-hidden="true"
       focusable="false"
     >
@@ -22,10 +22,11 @@ export function Jersey({ team }: { team: number }) {
           <path d={shape} />
         </clipPath>
         <linearGradient id={`${id}-light`} x1="0" y1="0" x2="1" y2=".7">
-          <stop stopColor="#fff" stopOpacity=".24" />
-          <stop offset=".34" stopColor="#fff" stopOpacity=".04" />
-          <stop offset=".72" stopColor="#06172d" stopOpacity=".04" />
-          <stop offset="1" stopColor="#06172d" stopOpacity=".27" />
+          <stop offset=".2" stopColor="#fff" stopOpacity=".34" />
+          <stop offset=".22" stopColor="#fff" stopOpacity=".1" />
+          <stop offset=".62" stopColor="#fff" stopOpacity="0" />
+          <stop offset=".64" stopColor="#0b1d55" stopOpacity=".24" />
+          <stop offset="1" stopColor="#0b1d55" stopOpacity=".34" />
         </linearGradient>
         <pattern
           id={`${id}-weave`}
@@ -52,7 +53,7 @@ export function Jersey({ team }: { team: number }) {
         d={shape}
         fill={t.color}
         stroke="#071c32"
-        strokeWidth="2"
+        strokeWidth="6"
         strokeLinejoin="round"
       />
       <g clipPath={`url(#${id}-cut)`}>
@@ -106,8 +107,21 @@ export function Jersey({ team }: { team: number }) {
         />
         <path
           d="M62 90q7 22 13 27l-8-24 M158 90q-7 22-13 27l8-24 M65 166l13 18-10-27 M153 158l-9 27 13-18"
-          fill="#06172d"
-          opacity=".16"
+          fill="#0b1d55"
+          opacity=".3"
+        />
+        {/* Big painted folds, and light along the left edge. */}
+        <path
+          d="M160 128q-20 34-52 44 30 2 58-12Z M58 112q14 22 34 28-20 4-31-4Z"
+          fill="#0b1d55"
+          opacity=".17"
+        />
+        <path
+          d="M57 79 40 99M60 135q-2 30-5 56M56 34 37 49 15 79"
+          stroke="#fff"
+          strokeOpacity=".5"
+          strokeWidth="5"
+          fill="none"
         />
         <path
           d="M73 133q-1 25 4 31 M146 121q-4 23-2 34 M83 184q21 8 48 2"
@@ -183,8 +197,21 @@ export function CompactJersey({
         d="M28 9 16 14 5 29q4 6 11 8l7-8 1 18-2 23q18 6 36 0l-2-23 1-18 7 8q7-2 11-8L64 14 52 9q-12 9-24 0Z"
         fill={t.color}
         stroke="#071c32"
-        strokeWidth="2"
+        strokeWidth="3.4"
         strokeLinejoin="round"
+      />
+      <path
+        d="M52 9 64 14l11 15q-4 6-11 8l-7-8-1 18 2 23q-9 3-18 3 11-12 9-42 0-13 3-22Z"
+        fill="#0b1d55"
+        opacity=".24"
+      />
+      <path
+        d="M27 13 18 17 9 28"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity=".65"
+        strokeWidth="2.5"
+        strokeLinecap="round"
       />
       <path
         d="m8 28 9 6m46 0 9-6M28 10q12 12 24 0M24 67q16 5 32 0"

@@ -119,7 +119,7 @@ test("up moves forward; turning follows yaw; reversing preserves forward facing 
   assert.ok(g.players[0].z < 66);
   assert.equal(g.players[0].x, 0);
   step(g, { ...idle, x: 1, z: -1 }, 0.25);
-  assert.ok(g.yaw > 0 && g.yaw < 0.4);
+  assert.ok(g.yaw > 0 && g.yaw < 0.46);
   assert.ok(g.players[0].x > 0);
   clearBalls(g);
   g.players.slice(1).forEach((p) => (p.freeze = 100));

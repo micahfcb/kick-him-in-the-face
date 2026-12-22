@@ -1,158 +1,36 @@
-import * as T from "three";
+import { ground } from "./field.ts";
+import type { Particles } from "./scene/particles.ts";
+import { cell } from "./scene/action-kit.ts";
 
-type Beat = {
-  kind: "impact" | "kick" | "pickup";
-  x: number;
-  y: number;
-  z: number;
-  age: number;
-  angle: number;
-  color: T.Color;
-};
-/** Three batched draws, bounded storage, no textures or per-frame geometry. */
-export function comicEffects(parent: T.Object3D) {
-  const shape = new T.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5 + Math.PI / 2,
-      r = i % 2 ? 0.42 : 1;
-    if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  shape.closePath();
-  const stars = new T.InstancedMesh(
-    new T.ShapeGeometry(shape),
-    new T.MeshBasicMaterial({
-      color: "#ffffff",
-      side: T.DoubleSide,
-      depthWrite: false,
-    }),
-    64,
-  );
-  const edges = new T.InstancedMesh(
-    new T.ShapeGeometry(shape),
-    new T.MeshBasicMaterial({
-      color: "#10263f",
-      side: T.DoubleSide,
-      depthWrite: false,
-    }),
-    64,
-  );
-  stars.count = edges.count = 0;
-  stars.frustumCulled = edges.frustumCulled = false;
-  stars.renderOrder = 5;
-  edges.renderOrder = 4;
-  parent.add(edges, stars);
-  const crescent = new T.Shape();
-  for (let i = 0; i <= 16; i++) {
-    const a = -1.3 + (i / 16) * 2.6;
-    if (i) crescent.lineTo(Math.cos(a) * 1.4, Math.sin(a) * 1.4);
-    else crescent.moveTo(Math.cos(a) * 1.4, Math.sin(a) * 1.4);
-  }
-  for (let i = 16; i >= 0; i--) {
-    const a = -1.3 + (i / 16) * 2.6;
-    const r = 1.4 - Math.sin((i / 16) * Math.PI) * 0.15;
-    crescent.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  crescent.closePath();
-  const swooshes = new T.InstancedMesh(
-    new T.ShapeGeometry(crescent),
-    new T.MeshBasicMaterial({
-      color: "#fff2b2",
-      side: T.DoubleSide,
-      depthWrite: false,
-    }),
-    12,
-  );
-  swooshes.count = 0;
-  swooshes.frustumCulled = false;
-  parent.add(swooshes);
-  const beats: Beat[] = [];
-  const transform = new T.Object3D();
-  const turn = new T.Quaternion();
-  const axis = new T.Vector3(0, 0, 1);
+export type Comic = "impact" | "kick" | "pickup";
+
+/** The small comic pictures of everyday play. The great moments are in
+ * scene/moments.ts. */
+export function comicEffects({ fx, puffs }: Particles) {
+  const star = cell("star"),
+    swoosh = cell("swoosh"),
+    blade = cell("blade"),
+    glint = cell("glint");
   return {
-    spawn(
-      kind: Beat["kind"],
-      x: number,
-      y: number,
-      z: number,
-      angle = 0,
-      color = "#ffdb57",
-    ) {
-      if (beats.length >= 12) beats.shift();
-      beats.push({ kind, x, y, z, angle, age: 0, color: new T.Color(color) });
-    },
-    reset() {
-      beats.length = 0;
-      stars.count = edges.count = swooshes.count = 0;
-    },
-    draw(dt: number, camera: T.Camera, reduced: boolean) {
-      if (!beats.length) return;
-      let count = 0,
-        swooshCount = 0;
-      for (let i = beats.length - 1; i >= 0; i--) {
-        const b = beats[i]!;
-        b.age += Math.max(0, Math.min(dt, 0.06));
-        const duration = b.kind === "impact" ? 1.25 : 0.55;
-        if (b.age >= duration) {
-          beats.splice(i, 1);
-          continue;
-        }
-        const t = b.age / duration;
-        if (b.kind === "kick" && !reduced) {
-          transform.position.set(b.x, b.y + 0.1, b.z);
-          transform.quaternion
-            .copy(camera.quaternion)
-            .multiply(turn.setFromAxisAngle(axis, b.angle + t * 1.65 - 0.2));
-          transform.scale.setScalar(
-            (0.42 + t * 0.42) * Math.min(1, (1 - t) * 3),
-          );
-          transform.updateMatrix();
-          swooshes.setMatrixAt(swooshCount++, transform.matrix);
-        }
-        const points = reduced ? 1 : b.kind === "kick" ? 2 : 4;
-        for (let j = 0; j < points; j++) {
-          const a =
-            b.angle + (j * Math.PI * 2) / points + (reduced ? 0 : t * 5);
-          const orbit = reduced
-            ? 0
-            : b.kind === "impact"
-              ? 0.7 + t * 0.3
-              : t * 1.4;
-          transform.position.set(
-            b.x + Math.cos(a) * orbit,
-            b.y +
-              (reduced
-                ? 0
-                : b.kind === "impact"
-                  ? 2.1 * Math.sin(t * Math.PI)
-                  : t * 1.2) +
-              Math.sin(a) * orbit * 0.25,
-            b.z + Math.sin(a) * orbit,
-          );
-          transform.quaternion
-            .copy(camera.quaternion)
-            .multiply(turn.setFromAxisAngle(axis, a));
-          const size =
-            (b.kind === "impact" ? 0.32 : b.kind === "kick" ? 0.14 : 0.22) *
-            Math.min(1, (1 - t) * 5) *
-            (0.85 + Math.sin(t * Math.PI) * 0.4);
-          transform.scale.setScalar(size * 1.2);
-          transform.updateMatrix();
-          edges.setMatrixAt(count, transform.matrix);
-          transform.scale.setScalar(size);
-          transform.updateMatrix();
-          stars.setMatrixAt(count, transform.matrix);
-          stars.setColorAt(count, b.color);
-          count++;
-        }
+    spawn(kind: Comic, x: number, y: number, z: number, color = "#ffd23e") {
+      if (kind === "kick") {
+        fx.icon(swoosh, x, y + 0.15, z, 1.25, { time: 0.24, vy: 0.1, push: 0.3 });
+        fx.wave(x, z, "#ffffff", 0.3, 1.5, { time: 0.28, width: 0.3 });
+        fx.flecks(blade, x, y - 0.2, z, "#8fd257", 4, { size: 0.26, width: -1, speed: 3, up: 4, time: 0.5 });
+        return;
       }
-      stars.count = edges.count = count;
-      swooshes.count = swooshCount;
-      swooshes.instanceMatrix.needsUpdate = true;
-      stars.instanceMatrix.needsUpdate =
-        edges.instanceMatrix.needsUpdate = true;
-      if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
+      if (kind === "pickup") {
+        fx.icon(glint, x + 0.5, y + 1.1, z, 0.95, { time: 0.4, vy: 0.5 });
+        fx.flecks(star, x, y, z, color, 4, { size: 0.32, speed: 3, up: 4.5, time: 0.6 });
+        return;
+      }
+      // Somebody is out: a small star, a few stars that fly, and dust.
+      const base = ground(x, z);
+      fx.spike(x, base + 1.3, z, 2.7, color, { time: 0.32, push: -0.8 });
+      fx.spike(x, base + 1.3, z, 1.6, "#ffffff", { time: 0.26, push: -0.7, turn: 0.6 });
+      fx.flecks(star, x, base + 1.8, z, color, 5, { size: 0.55, speed: 4, up: 7, time: 0.9 });
+      puffs(x, z, "#f3efe0", 5, 0.8, 4.5);
     },
+    reset() {},
   };
 }

@@ -1,0 +1,598 @@
+/* The painted finish of the match: HUD, controls, powers and results.
+   Positions and sizes live in match.css, moments.css and results.css.
+   During play only transform and opacity move, and nothing here blurs. */
+
+/* Stickers: white edge, navy line, then the art. */
+.sticker-edge * {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 9;
+}
+.sticker-line * {
+  fill: none;
+  stroke: #09244c;
+}
+.sticker-edge .wide {
+  stroke-width: 17;
+}
+.sticker-line .wide {
+  stroke-width: 11;
+}
+.sticker-art .wide {
+  stroke-width: 6;
+}
+.sticker-edge .beam {
+  stroke-width: 22;
+}
+.sticker-line .beam {
+  stroke-width: 15;
+}
+.sticker-art .beam {
+  stroke-width: 10;
+}
+.sticker-line .core {
+  stroke: none;
+}
+.sticker-art .core {
+  stroke-width: 3.5;
+}
+.sticker-art .hand {
+  stroke-width: 5;
+}
+:is(.sticker-edge, .sticker-line) [class][stroke],
+.sticker-edge path[class="hand"] {
+  fill: none;
+}
+
+/* Broadcast panels. */
+.hud .city,
+.hud .score-strip,
+.watch-panel > div:not(.coach) {
+  background: var(--panel-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--panel-light);
+}
+.hud .city {
+  padding: 5px 14px 6px 18px;
+}
+.hud .city::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 9px;
+  bottom: 9px;
+  width: 5px;
+  border-radius: 3px;
+  background: linear-gradient(#ffe88f 50%, #f5b32a 51%);
+}
+.hud .city {
+  position: relative;
+}
+.hud .score-strip {
+  padding: 7px 14px;
+}
+.score-strip span:first-child b {
+  color: #ffdb52;
+}
+.score-strip b {
+  position: relative;
+  display: inline-block;
+}
+.pause-button::before {
+  border: 2.5px solid var(--line);
+  border-radius: 13px;
+  background: var(--tile-paint);
+  box-shadow: inset 0 2px 0 #ffffff59, inset 0 -3px 0 #04142459;
+}
+.field-status,
+.active-power > span,
+.game-message span {
+  background: #0d2b43f2;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+}
+.game-message strong {
+  background: var(--key-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 11px;
+  box-shadow: var(--key-light);
+  padding: 5px 13px;
+  font-size: 16px;
+}
+.game-message .safe-message {
+  background: linear-gradient(#a5f7ee, #5fe0dc 46%, #38c4cb 47%);
+  box-shadow: inset 0 2px 0 #effffd, inset 0 -3px 0 #1486968c;
+}
+
+/* Points and energy jump when they go up, and a ring leaves the number. */
+.pop {
+  animation: pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.pop::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+  border: 4px solid #ffe88f;
+  border-radius: 50%;
+  opacity: 0;
+  animation: pop-ring 480ms ease-out;
+}
+/* The score grows away from the words beside it. */
+.score-strip .pop {
+  --pop: 1.4;
+  transform-origin: 100% 60%;
+}
+.power-button .pop {
+  position: relative;
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(var(--pop, 1.55));
+  }
+}
+@keyframes pop-ring {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* The pad is a dish with a domed thumb. */
+.joystick {
+  border: 2.5px solid var(--line);
+  background: radial-gradient(
+    circle at 50% 42%,
+    #0b2a42b0 0 44%,
+    #1b4c6ba6 45% 62%,
+    #2a6585a6 63%
+  );
+  box-shadow: inset 0 0 0 3px #ffffffb8, inset 0 7px 0 3px #0414244d;
+}
+.stick {
+  border: 2.5px solid var(--line);
+  background: radial-gradient(
+    circle at 38% 28%,
+    #fff 0 22%,
+    #e9f3f8 23% 56%,
+    #b7cddb 57%
+  );
+  box-shadow: 0 4px 0 #071c3280;
+}
+.pad-arrow {
+  font-size: 14px;
+  text-shadow: 0 0 3px #071c32;
+}
+
+/* Kick, Fast and Powers are keys on a lip. */
+.kick-button,
+#watch-speed {
+  --lip: #a4620c;
+  border: 3px solid var(--line);
+  background: radial-gradient(
+    ellipse 92% 80% at 50% 14%,
+    #fff1b3 0 34%,
+    #ffd84f 35% 74%,
+    #f5b027 75%
+  );
+  box-shadow:
+    inset 0 2px 0 #fffbe0,
+    0 5px 0 var(--lip),
+    0 5px 0 2.5px var(--line);
+}
+.kick-button.is-chasing {
+  --lip: #0b2438;
+  border-color: var(--line);
+  background: radial-gradient(
+    ellipse 92% 80% at 50% 14%,
+    #4f9bbd 0 34%,
+    #286483 35% 74%,
+    #194660 75%
+  );
+  box-shadow:
+    inset 0 2px 0 #c5ecff,
+    0 5px 0 var(--lip),
+    0 5px 0 2.5px var(--line);
+}
+.chase-icon {
+  width: 48px;
+  height: 40px;
+  fill: #ffd84f;
+  stroke: var(--line);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chase-icon path:first-child {
+  stroke: #fff;
+  stroke-width: 4;
+}
+.kick-button.is-held,
+#watch-speed[data-pressed="true"] {
+  filter: none;
+  transform: translateY(4px) scale(0.96);
+  box-shadow:
+    inset 0 5px 0 #07182733,
+    0 1px 0 var(--lip),
+    0 1px 0 2.5px var(--line);
+}
+.power-button {
+  border: 2.5px solid var(--line);
+  border-radius: 17px;
+  background: var(--tile-paint);
+  box-shadow:
+    inset 0 2px 0 #ffffff66,
+    0 4px 0 #0b2438,
+    0 4px 0 2.5px var(--line);
+}
+.power-button.is-ready {
+  background: var(--key-paint);
+  box-shadow:
+    var(--key-light),
+    0 4px 0 #a4620c,
+    0 4px 0 2.5px var(--line);
+}
+.power-button > span svg {
+  stroke: var(--line);
+  stroke-width: 2.4;
+  paint-order: stroke;
+}
+.power-button.is-ready > span {
+  color: #fff;
+}
+#watch-next {
+  border: 2.5px solid var(--line);
+  border-radius: 18px;
+  background: var(--tile-paint);
+  box-shadow:
+    inset 0 2px 0 #ffffff66,
+    0 4px 0 #0b2438,
+    0 4px 0 2.5px var(--line);
+}
+#watch-speed svg {
+  stroke: var(--line);
+}
+#watch-speed[aria-pressed="true"] {
+  --lip: #0c5b45;
+  border: 3px solid var(--line);
+  background: radial-gradient(
+    ellipse 92% 80% at 50% 14%,
+    #a2f2cf 0 34%,
+    #37c08c 35% 74%,
+    #1e9169 75%
+  );
+}
+.power-wrap,
+.kick-wrap {
+  gap: 8px;
+}
+.power-wrap .control-label,
+.kick-wrap .control-label {
+  margin-bottom: -3px;
+}
+.control-label {
+  font-weight: 700;
+}
+.ko-card {
+  background: var(--panel-paint);
+  border: 3px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--panel-light);
+}
+
+/* Powers: a sheet of big stickers. */
+dialog:has(.compact-powers) {
+  width: min(1080px, calc(100 * var(--game-dvw) - 32px));
+  height: min(690px, calc(100 * var(--game-dvh) - 20px));
+  border: 3px solid var(--line);
+  border-radius: 24px;
+}
+.power-list.compact-powers {
+  --sticker: clamp(40px, 16cqh - 22px, 100px);
+  gap: clamp(4px, 1cqh, 8px);
+}
+.power-list.compact-powers button {
+  overflow: visible;
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+}
+.power-list.compact-powers .power-icon {
+  width: var(--sticker);
+  height: var(--sticker);
+}
+.power-list.compact-powers .power-ready {
+  color: #08233a;
+  background: radial-gradient(ellipse 60% 62% at 50% 42%, #a5e8f7, #56bfe0 72%, #3aa3ca);
+  border-color: var(--line);
+  box-shadow: inset 0 0 0 2.5px #ffdf6b, inset 0 5px 0 #fff6;
+}
+.power-list.compact-powers .power-blocked {
+  color: #b9cedb;
+  background: linear-gradient(180deg, #173f59, #12344d);
+  border-color: var(--line);
+  box-shadow: inset 0 2px 0 #ffffff1f;
+}
+.compact-powers .power-blocked:not(.is-goal) .power-icon {
+  opacity: 0.5;
+}
+.power-list.compact-powers .is-goal {
+  color: #fff;
+  border: 2.5px solid var(--line);
+  box-shadow: inset 0 0 0 3.5px #ffd533, inset 0 0 0 5px var(--line);
+}
+.goal-is-ready button:not(.is-goal) {
+  opacity: 0.5;
+}
+.power-list.compact-powers.goal-is-ready .is-goal {
+  color: #08233a;
+  box-shadow:
+    inset 0 0 0 3px #fff6cf,
+    0 0 0 4px #ffd533,
+    0 0 26px 8px #ffdb3499;
+}
+.power-list.compact-powers button .power-availability {
+  display: grid;
+  place-items: center;
+  top: 7px;
+  left: 7px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  color: #fff;
+  background: #22a865;
+  font-size: 14px;
+}
+.power-list.compact-powers .power-ready .power-availability {
+  color: #fff;
+}
+.compact-powers button > strong {
+  padding: 3px 5px;
+  border-radius: 8px;
+  background: #0a2238c9;
+  color: #ffe27a;
+}
+.compact-powers .power-blocked > strong {
+  color: #fff;
+}
+.goal-star {
+  width: 34px;
+  height: 34px;
+}
+@container game (min-width: 900px) and (min-height: 541px) {
+  .compact-powers button > b {
+    font-size: 16px;
+  }
+  .compact-powers button > strong {
+    font-size: 15px;
+  }
+  dialog:has(.compact-powers) .sheet-heading h2 {
+    font-size: 26px;
+  }
+  .power-summary {
+    top: 46px;
+    left: 16px;
+    font-size: 15px;
+  }
+  .power-summary > strong {
+    font-size: 18px;
+  }
+}
+@container game (max-height: 400px) {
+  .power-list.compact-powers button .power-availability {
+    top: 4px;
+    left: 4px;
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+  .goal-star {
+    width: 26px;
+    height: 26px;
+  }
+  .compact-powers button > strong {
+    top: 4px;
+    right: 4px;
+    padding: 2px 3px;
+  }
+}
+@container game (max-height: 400px) {
+  .compact-powers .cost-bolts svg {
+    width: 7px;
+    height: 8px;
+  }
+  .honors + .cup-race {
+    margin-top: 20px;
+  }
+}
+@container game (min-width: 1200px) and (min-height: 700px) {
+  .cup-race {
+    --runner: 64px;
+  }
+  .result-summary h2 {
+    font-size: 48px;
+  }
+  .haul > span {
+    width: 60px;
+    height: 60px;
+  }
+  .haul > .haul-medal {
+    width: 84px;
+    height: 84px;
+  }
+  .haul .gain-pill {
+    font-size: 30px;
+  }
+  .honors li {
+    font-size: 20px;
+  }
+  .honors svg {
+    width: 36px;
+    height: 36px;
+  }
+}
+.target-grid button {
+  background: var(--tile-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 #ffffff40;
+}
+.target-grid button[aria-pressed="true"] {
+  background: var(--key-paint);
+  border-color: var(--line);
+}
+.pause-options button,
+.title-button {
+  background: var(--tile-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 #ffffff40, inset 0 -3px 0 #04142459;
+}
+
+/* Results. */
+.result-panel {
+  background: var(--panel-paint);
+  border: 3px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--panel-light);
+  animation: panel-in 240ms ease-out;
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}
+.cup-race {
+  padding: 0;
+  gap: 0;
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  background: #175740;
+}
+.cup-race > li:not(.race-flag) {
+  padding-inline: 8px 12px;
+  border-bottom: 2px solid #ffffff4d;
+  background: repeating-linear-gradient(90deg, #1b6248 0 9%, #175740 9% 18%);
+}
+.cup-race > li:first-child {
+  border-radius: 11px 11px 0 0;
+}
+.cup-race > li:nth-last-child(2) {
+  border-bottom: 0;
+  border-radius: 0 0 11px 11px;
+}
+.cup-race > .race-you:not(.race-flag) {
+  background: repeating-linear-gradient(90deg, #e0a32a 0 9%, #d89a22 9% 18%);
+}
+.race-you b {
+  color: #fff;
+}
+.cup-race b {
+  text-shadow: 0 2px 0 var(--line);
+}
+.honors + .cup-race {
+  margin-top: 26px;
+}
+.race-flag {
+  right: 56px;
+  z-index: 0;
+}
+.race-runner {
+  z-index: 1;
+}
+.honors li {
+  border: 2.5px solid var(--line);
+  background: var(--key-paint);
+  box-shadow: var(--key-light);
+}
+.honors .place-pill {
+  padding-inline: 14px;
+  color: #fff;
+  background: var(--tile-paint);
+  box-shadow: inset 0 2px 0 #ffffff59;
+}
+.haul .gain-pill {
+  color: #10253a;
+  background: var(--key-paint);
+  border: 2.5px solid var(--line);
+  box-shadow: var(--key-light);
+}
+.result-panel .standings .you-row {
+  background: #3b7f9f;
+}
+.team-button {
+  background: var(--tile-paint);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  box-shadow: inset 0 2px 0 #ffffff59, 0 5px 0 #0b2438, 0 5px 0 2.5px var(--line);
+}
+.result-actions {
+  padding-bottom: 7px;
+}
+/* Each picture lands in turn. Everything is down after 1.4 s, or at a tap. */
+.arrives {
+  animation: arrive 340ms var(--at, 0ms) cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(-18px) scale(0.2) rotate(-25deg);
+    opacity: 0;
+  }
+}
+.race-runner {
+  left: 0;
+  width: 100%;
+  transform: translateX(calc(var(--to) * 100%));
+  animation: race-run 600ms var(--at, 0ms) cubic-bezier(0.3, 0.9, 0.4, 1) backwards;
+}
+.race-runner .shirt-small {
+  width: var(--runner);
+}
+@keyframes race-run {
+  from {
+    transform: translateX(calc(var(--from) * 100%));
+  }
+}
+.is-still .arrives,
+.is-still .race-runner {
+  animation: none;
+}
+
+/* The loading picture gives way to a match that already plays. */
+.loading-screen.is-leaving {
+  pointer-events: none;
+  animation: curtain 240ms ease-out forwards;
+}
+@keyframes curtain {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The word on the wheel. */
+.wheel-state {
+  padding: 3px 9px;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: #123a58;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: none;
+}
+/* The coach's ring would cross the word. The hand and the word are enough. */
+.coach-wheel .coach-ring {
+  display: none;
+}
