@@ -121,6 +121,9 @@ export function TeamPicker({
     focusMain("#kickoff");
     // Kickoff is the next tap. Do not wait for an idle moment.
     void matchPart.load();
+    // After the screen shows. A second look covers a list that comes late.
+    const looks = [300, 1400].map((ms) => setTimeout(voice.prepare, ms));
+    return () => looks.forEach(clearTimeout);
   }, []);
   const level = levels.findIndex(({ id }) => id === difficulty);
   const place = places[team];

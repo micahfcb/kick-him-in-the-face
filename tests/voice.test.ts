@@ -55,6 +55,30 @@ test("only installed English voices are used, and none means silence", () => {
   assert.equal(s.voice.say("Hello"), true);
 });
 
+test("a voice found before the tap is ready for the first line", () => {
+  let searches = 0, time = 0;
+  const spoken: number[] = [];
+  const voice = createVoice({
+    engine: () => ({
+      // The first answer of some browsers is empty.
+      getVoices: () => (++searches === 1 ? [] : [speaker()]),
+      speak: (line) => void spoken.push(line.volume),
+      cancel() {},
+    }),
+    utterance: (text) => ({ text }) as SpeechSynthesisUtterance,
+    now: () => time,
+    hidden: () => false,
+  });
+  voice.prepare();
+  time = 1500;
+  voice.prepare();
+  assert.equal(searches, 2);
+  assert.deepEqual(spoken, [], "looking for a voice says nothing");
+  voice.unlock();
+  assert.equal(searches, 2, "the tap itself does not search");
+  assert.deepEqual(spoken, [0]);
+});
+
 test("lines never queue: ordinary ones keep a gap and danger cuts in", () => {
   const s = studio();
   assert.equal(s.voice.say("one"), true);

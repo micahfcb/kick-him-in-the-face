@@ -105,6 +105,16 @@ export function createVoice({
         return false;
       }
     },
+    /** Look for a voice before the tap that starts a match. The first search can
+     * be slow, and some browsers answer it with an empty list. */
+    prepare() {
+      try {
+        const speech = engine();
+        if (speech) findVoice(speech);
+      } catch {
+        /* Speech is optional. */
+      }
+    },
     /** Call inside a tap. Safari only allows speech after one. */
     unlock() {
       if (unlocked) return;
