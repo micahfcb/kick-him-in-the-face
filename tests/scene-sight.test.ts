@@ -111,6 +111,20 @@ test("lightning in view needs no second bolt, but still shows whose jersey it wa
   assert.equal(jerseys(m, rival).length, 1);
 });
 
+test("lightning that a rival's shield or force field stops still shows", () => {
+  for (const result of ["saved", "blocked"] as const) {
+    const m = match(),
+      rival = m.game.players[1]!;
+    Object.assign(rival, { x: -45, z: 16, color: "#2468ac" });
+    strike(m.game);
+    m.game.events[0]!.targets = [{ id: 1, result }];
+    m.draw();
+    assert.equal(m.copies("bolts").length, 2);
+    m.draw(20);
+    assert.equal(jerseys(m, rival).length, 1);
+  }
+});
+
 test("with reduced motion a strike is a still jersey without bolts", () => {
   const m = match(true),
     rival = m.game.players[1]!;

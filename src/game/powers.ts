@@ -165,10 +165,11 @@ export function usePowerFor(
     strike.power = power;
     strike.targets = unique.map((id) => {
       const q = g.players[id],
-        guarded = q.shield || q.grow > 0;
+        shield = q.shield,
+        giant = q.grow > 0;
       if (hit(g, q, p.id, `${p.name} struck with lightning`))
         return { id, result: "out" };
-      const used = guarded && !q.shield && q.grow <= 0;
+      const used = (shield && !q.shield) || (giant && q.grow <= 0);
       return { id, result: used ? "saved" : "blocked" };
     });
     return true;

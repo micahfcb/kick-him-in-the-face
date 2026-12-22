@@ -234,3 +234,26 @@ test("rivals can buy size powers but cannot buy hand attacks", () => {
   assert.equal(usePowerFor(g, 1, "laser"), false);
   assert.equal(usePowerFor(g, 1, "mini"), false);
 });
+
+test("the lightning event tells what happened to each chosen rival", () => {
+  const strike = (first: object, second: object) => {
+    const g = createGame(1);
+    g.players[0].energy = 20;
+    Object.assign(g.players[3], first);
+    Object.assign(g.players[5], second);
+    assert.ok(usePower(g, "lightning", [5, 3]));
+    const e = g.events.find((v) => v.power === "lightning")!;
+    assert.deepEqual(e.targets?.map((t) => t.id), [5, 3]);
+    for (const t of e.targets!) assert.equal(g.players[t.id].alive, t.result !== "out");
+    // A second strike right after a save meets the short protection.
+    if (e.targets![1].result === "saved") {
+      g.events = [];
+      assert.ok(usePower(g, "lightning", [3]));
+      assert.deepEqual(g.events.find((v) => v.power)!.targets, [{ id: 3, result: "blocked" }]);
+    }
+    return e.targets!.map((t) => t.result);
+  };
+  assert.deepEqual(strike({ shield: true }, {}), ["out", "saved"]);
+  assert.deepEqual(strike({ grow: 5 }, { armor: 5 }), ["blocked", "saved"]);
+  assert.deepEqual(strike({ shield: true, grow: 5 }, { armor: 5, shield: true }), ["blocked", "saved"]);
+});

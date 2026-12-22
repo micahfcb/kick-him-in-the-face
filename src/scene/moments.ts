@@ -119,14 +119,15 @@ export function momentsView(
         break;
       }
       case "power":
-        if (!e.power) {
-          // A shield took the lightning. The strike was real, so it shows as well.
-          if (e.player !== 0 && game.events.some((o) => o.power === "lightning")) {
-            strike(e.x, e.z, false, reduce);
-            beacons.strikes.add({ x: e.x, z: e.z, color: game.players[e.player]!.color }, true, true);
+        if (!e.power) break;
+        // A protected rival stays in, but the strike was real, so it shows as well.
+        if (e.source === 0)
+          for (const { id, result } of e.targets ?? []) {
+            if (result === "out") continue;
+            const { x, z, color } = game.players[id]!;
+            strike(x, z, false, reduce);
+            beacons.strikes.add({ x, z, color }, true, true);
           }
-          break;
-        }
         if (e.source !== undefined) {
           beacons.badge(e.player, elapsed);
           powers.use(e, frame);
