@@ -23,6 +23,8 @@ import { vehicleBar } from "./vehicle-body.ts";
 
 /** A round or bar-shaped area to keep out of. Only vehicles move. */
 type Block = {
+  /** The trap, vehicle, laser or goal itself. */
+  of: object;
   kind: "trap" | "car" | "laser" | "goal";
   x: number;
   z: number;
@@ -65,11 +67,11 @@ function dangers(g: Game, p: Player): Block[] {
   if (p.armor <= 0) {
     for (const i of g.pickups)
       if (i.kind === "trap" && onScreen(g, i))
-        list.push({ ...still, kind: "trap", x: i.x, z: i.z, r: 0.45 + body });
+        list.push({ ...still, of: i, kind: "trap", x: i.x, z: i.z, r: 0.45 + body });
     for (const s of g.shots) {
       const spot = { x: s.tx, z: s.tz };
       if (s.kind === "laser" && (onScreen(g, spot) || distance(p, spot) < LASER_RADIUS + 1))
-        list.push({ ...still, ...spot, kind: "laser", r: LASER_RADIUS, left: s.remaining - 0.45 });
+        list.push({ ...still, ...spot, of: s, kind: "laser", r: LASER_RADIUS, left: s.remaining - 0.45 });
     }
     if (g.ice <= 0 && p.ghost <= 0)
       for (const c of g.cars)
@@ -77,7 +79,7 @@ function dangers(g: Game, p: Player): Block[] {
         if (c.warning < 1 && onScreen(g, c)) {
           const { half, reach } = vehicleBar(c, playerScale(p));
           list.push({
-            kind: "car", x: c.x, z: c.z, dx: c.dx, dz: c.dz, half, r: reach,
+            of: c, kind: "car", x: c.x, z: c.z, dx: c.dx, dz: c.dz, half, r: reach,
             speed: c.warning > 0 ? 0 : vehicleSpeed(g, c) * (g.slow > 0 ? 0.4 : 1),
             left: Infinity,
           });
@@ -90,7 +92,7 @@ function dangers(g: Game, p: Player): Block[] {
 function detours(g: Game, p: Player): Block[] {
   if (goalAt(g, p)) return [];
   return shelters(g).map((s) => ({
-    kind: "goal", x: s.x, z: s.z, dx: 0, dz: 0, half: 0, r: GOAL_RADIUS - MARGIN + 0.15, speed: 0, left: Infinity,
+    of: s, kind: "goal", x: s.x, z: s.z, dx: 0, dz: 0, half: 0, r: GOAL_RADIUS - MARGIN + 0.15, speed: 0, left: Infinity,
   }));
 }
 
@@ -159,10 +161,10 @@ export function freeBall(g: Game, p: Player): Ball | undefined {
     : choose(g, p, [...dangers(g, p), ...detours(g, p)]);
 }
 
-/** Where to run when standing still would mean a knockout, or null. */
-function escape(g: Game, p: Player, list: Block[], toward: number): number | null {
-  const s = state(g),
-    laser = list.find((b) => b.kind === "laser" && gap(b, p.x, p.z) < 0.2),
+/** Where to run when standing still would mean a knockout, or null. The heading
+ * of the step before, `kept`, stays unless another one is clearly better. */
+function escape(g: Game, p: Player, list: Block[], toward: number, kept: number | null): number | null {
+  const laser = list.find((b) => b.kind === "laser" && gap(b, p.x, p.z) < 0.2),
     cars = list.filter((b) => b.kind === "car" && b.speed > 0);
   const chased = cars.some((b) => gap(b, p.x, p.z, 0.7) < 0.2 || gap(b, p.x, p.z, 0.35) < 0.2);
   if (!laser && !chased) return null;
@@ -192,7 +194,7 @@ function escape(g: Game, p: Player, list: Block[], toward: number): number | nul
       }
     c += (1.5 - room) * (room < 0.1 ? 4 : 1);
     if (Math.hypot(p.x + x * 4, p.z + z * 4) > g.radius) c += 1;
-    if (s.chaseExit !== null && Math.abs(wrap(heading - s.chaseExit)) < 0.1) c -= 0.4;
+    if (kept !== null && Math.abs(wrap(heading - kept)) < 0.1) c -= 0.4;
     if (c < low) {
       low = c;
       best = heading;
@@ -201,15 +203,10 @@ function escape(g: Game, p: Player, list: Block[], toward: number): number | nul
   return best;
 }
 
-/** The heading closest to the ball that passes every danger, or null. */
-function pass(g: Game, p: Player, list: Block[], toward: number, far: number): number | null {
-  const s = state(g);
-  if (freeRun(list, p, toward, far, MARGIN) >= far) {
-    s.chaseSide = 0;
-    return toward;
-  }
-  const STEP = 0.14,
-    open = (offset: number) => freeRun(list, p, toward + offset, far, MARGIN) >= far;
+/** The smallest turn away from the ball to a free heading, or null. It stays on
+ * the `kept` side, unless the other one is shorter by more than `loyalty`. */
+function opening(open: (offset: number) => boolean, kept: number, loyalty: number): number | null {
+  const STEP = 0.14;
   let best: number | null = null,
     low = Infinity;
   for (const side of [-1, 1]) {
@@ -223,8 +220,7 @@ function pass(g: Game, p: Player, list: Block[], toward: number, far: number): n
         if (open(side * mid)) clear = mid;
         else shut = mid;
       }
-      // Stay on the chosen side, unless the other one is much shorter.
-      const c = clear - (side === s.chaseSide ? 0.7 : 0);
+      const c = clear - (side === kept ? loyalty : 0);
       if (c < low) {
         low = c;
         best = side * clear;
@@ -232,6 +228,17 @@ function pass(g: Game, p: Player, list: Block[], toward: number, far: number): n
       break;
     }
   }
+  return best;
+}
+
+/** The heading closest to the ball that passes every danger, or null. */
+function pass(g: Game, p: Player, list: Block[], toward: number, far: number): number | null {
+  const s = state(g);
+  if (freeRun(list, p, toward, far, MARGIN) >= far) {
+    s.chaseSide = 0;
+    return toward;
+  }
+  const best = opening((offset) => freeRun(list, p, toward + offset, far, MARGIN) >= far, s.chaseSide, 0.7);
   if (best === null) return null;
   s.chaseSide = Math.sign(best);
   return toward + best;
@@ -251,7 +258,7 @@ export function steerChase(g: Game, p: Player, dt: number): { spin: number; driv
   if (!ball || distance(ball, p) <= 0.65) return null;
   const seen = dangers(g, p),
     toward = bearing(p, ball),
-    exit = escape(g, p, seen, toward);
+    exit = escape(g, p, seen, toward, s.chaseExit);
   s.chaseExit = exit;
   let heading = toward,
     wait = false;
@@ -272,4 +279,121 @@ export function steerChase(g: Game, p: Player, dt: number): { spin: number; driv
     spin: chaseSpin(s.spin, delta, dt),
     drive: wait ? 0 : 0.2 + 0.8 * Math.max(0, Math.cos(delta)),
   };
+}
+
+type Spot = { x: number; z: number };
+/** Length of one straight piece in a bend. */
+const PIECE = 0.7;
+
+/** Does a straight run pass this block? Returns how far away it is on the line,
+ * or -1. It is the closed form of freeRun(). `gone` is the way run before. */
+function blocks(b: Block, at: Spot, x: number, z: number, far: number, gone: number, speed: number) {
+  if (b.speed > 0) far = Math.min(far, LOOK - gone);
+  if (far <= 0) return -1;
+  // Positions seen from the moving block, along and across its middle line.
+  const pull = b.speed / speed,
+    ox = at.x - b.x - b.dx * pull * gone,
+    oz = at.z - b.z - b.dz * pull * gone,
+    vx = x - b.dx * pull,
+    vz = z - b.dz * pull,
+    along = b.half ? ox * b.dx + oz * b.dz : ox,
+    across = b.half ? oz * b.dx - ox * b.dz : oz,
+    va = b.half ? vx * b.dx + vz * b.dz : vx,
+    vc = b.half ? vz * b.dx - vx * b.dz : vz,
+    vv = va * va + vc * vc || 1e-9;
+  const off = (u: number) => {
+    const a = along + va * u;
+    return Math.hypot(a - clamp(a, -b.half, b.half), across + vc * u) - b.r;
+  };
+  const keep = Math.min(MARGIN, off(0) - 0.02),
+    /** Where the line comes closest to this point of the middle line. */
+    end = (to: number) => clamp(-((along - to) * va + across * vc) / vv, 0, far),
+    hit = end(0);
+  if (off(hit) < keep) return hit;
+  // A bar has two ends, and the line may cut it in between.
+  if (b.half)
+    for (const u of [far, end(b.half), end(-b.half), vc ? clamp(-across / vc, 0, far) : 0])
+      if (off(u) < keep) return u;
+  return -1;
+}
+
+/**
+ * The way that Chase would take to this ball from here, as corners from the
+ * player to the ball. It ends early where Chase would wait. It only reads the
+ * match, so drawing it changes nothing. The caller keeps `memory` between
+ * frames, so that the way stays on the same side of a danger.
+ */
+export function chaseRoute(
+  g: Game,
+  p: Player,
+  ball: Ball,
+  memory: { side: WeakMap<object, number>; exit: number | null },
+): Spot[] {
+  const s = state(g),
+    speed = pace(p),
+    reach = reachOf(p),
+    seen = dangers(g, p),
+    all = [...seen, ...detours(g, p)],
+    at = { x: p.x, z: p.z },
+    route: Spot[] = [{ ...at }];
+  if (!all.length) return [...route, { x: ball.x, z: ball.z }];
+  let gone = 0;
+  const walk = (heading: number, length: number) => {
+    at.x += Math.sin(heading) * length;
+    at.z -= Math.cos(heading) * length;
+    gone += length;
+    route.push({ ...at });
+  };
+  // First out of the red circle. A quick step aside for a vehicle is not drawn:
+  // it comes and goes too fast to read.
+  const laser = seen.find((b) => b.kind === "laser" && gap(b, p.x, p.z) < 0.2),
+    exit = laser ? escape(g, p, seen, bearing(p, ball), s.chaseExit ?? memory.exit) : null;
+  memory.exit = exit;
+  if (laser && exit !== null) {
+    let out = 0;
+    while (out < 9 && gap(laser, p.x + Math.sin(exit) * out, p.z - Math.cos(exit) * out) < MARGIN) out += 0.1;
+    walk(exit, out);
+  }
+  const open = all.filter((b) => !covered(b, ball, reach)),
+    shut = seen.filter((b) => covered(b, ball, reach));
+  let side = s.chaseSide;
+  for (let n = 0; n < 60; n++) {
+    const far = distance(at, ball) - reach;
+    if (far <= 0) break;
+    const toward = bearing(at, ball);
+    let first: Block | undefined,
+      near = Infinity;
+    for (const b of open) {
+      const hit = blocks(b, at, Math.sin(toward), -Math.cos(toward), far, gone, speed);
+      if (hit >= 0 && hit < near) {
+        near = hit;
+        first = b;
+      }
+    }
+    if (!first) break;
+    const look = Math.min(far, Math.max(LOOK, near + 3)),
+      free = (offset: number) => {
+        const x = Math.sin(toward + offset),
+          z = -Math.cos(toward + offset);
+        return open.every((b) => blocks(b, at, x, z, look, gone, speed) < 0);
+      };
+    const turn = side ? opening(free, side, 0.7) : opening(free, memory.side.get(first.of) ?? 0, 0.25);
+    // No way past: Chase waits here.
+    if (turn === null) return route;
+    side = Math.sign(turn);
+    memory.side.set(first.of, side);
+    walk(toward + turn, Math.min(PIECE, far));
+  }
+  // The last piece is straight. It stops before a danger that lies over the ball.
+  const last = distance(at, ball),
+    toward = bearing(at, ball);
+  let to = 0;
+  if (shut.length)
+    for (; to < last; to += 0.1)
+      if (shut.some((b) => gap(b, at.x + Math.sin(toward) * to, at.z - Math.cos(toward) * to) < MARGIN - 0.2)) {
+        if (to > 0) walk(toward, to);
+        return route;
+      }
+  route.push({ x: ball.x, z: ball.z });
+  return route;
 }

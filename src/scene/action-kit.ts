@@ -2,6 +2,7 @@ import * as T from "three";
 import { ATLAS, cell, paintAtlas, type Picture } from "./action-atlas.ts";
 import { ground } from "../field.ts";
 import { Batch } from "./batch.ts";
+import { aboveHead } from "./sight.ts";
 import { unlit } from "./toon.ts";
 
 /** Shared drawing tools of all effects, markers and signs. Every view adds its
@@ -417,7 +418,15 @@ function createKit(root: T.Object3D) {
   return {
     cards: near,
     /** In front of everything and without haze: signs at the edge of the screen. */
-    signs: over,
+    signs: {
+      batch: over.batch,
+      /** Over a thing on the pitch. It never lies on the player's head or back. */
+      face(picture: number, x: number, y: number, z: number, size: number, color = white, opacity = 1, spin = 0, push = 0) {
+        over.face(picture, x, y + aboveHead(x, y, z, size), z, size, color, opacity, spin, push);
+      },
+      /** At a fixed place on the screen. */
+      fixed: over.face,
+    },
     hoops: hoop,
     lights: light,
     /** A comic star. Its white takes the color. */

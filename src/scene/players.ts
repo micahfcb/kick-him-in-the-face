@@ -19,24 +19,13 @@ import type { Particles } from "./particles.ts";
 import { gold, ringGeometry, ringMaterial, swatch, white } from "./parts.ts";
 import { release } from "./release.ts";
 import type { ShadowMaterials } from "./shadows.ts";
-import { inTheWay, openSight, SCREEN_DOOR } from "./sight.ts";
+import { glass, inTheWay, openSight } from "./sight.ts";
 import { addHooks, inkMaterial, toon, type ToonMaterial } from "./toon.ts";
 
 /** Beyond this distance from the camera an athlete is under 150 pixels tall. */
 const FINE_DISTANCE = 17;
 /** Beyond this one the silhouette line is thinner than half a pixel. */
 const INK_DISTANCE = 58;
-
-/** See-through like a glass figure: thin inside, denser along the edge. */
-const thinning = (uThin: T.IUniform<number>) => ({
-  uniforms: { uThin },
-  surfaceHead: `uniform float uThin; ${SCREEN_DOOR}`,
-  surface: /* glsl */ `
-    if (uThin > 0.0) {
-      float facing = max(0.0, dot(normal, normalize(cameraPosition - vWorld)));
-      if (uThin * mix(0.2, 0.7, smoothstep(0.25, 0.6, facing)) > screenDoor(gl_FragCoord.xy)) discard;
-    }`,
-});
 
 type Knockout = { age: number; burst: boolean; landed: boolean; kind: Reaction };
 
@@ -116,7 +105,7 @@ export function playersView(
     rig.mesh.customDepthMaterial = shadows.skinned;
     const thin = { value: 0 },
       first = { value: false };
-    addHooks(rig.mesh.material as ToonMaterial, thinning(thin));
+    addHooks(rig.mesh.material as ToonMaterial, glass(thin));
     if (p.id === 0) inFront([rig.mesh, rig.hull], first);
     root.add(rig.body);
     // Skip the bones and nodes of everybody who is not drawn.

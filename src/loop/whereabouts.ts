@@ -14,7 +14,14 @@ export type Whereabouts = {
   reach: "near" | "halfway" | "far";
   /** The child sees this rival on the pitch behind the menu. */
   inView: boolean;
+  /** A bubble, a force field or a giant body will stop the strike. */
+  guarded: boolean;
 };
+
+/** Only what also shows on the pitch. The short safety after a stopped hit has
+ * no picture there, so it is no secret to tell here. */
+export const guarded = (p: Pick<Player, "shield" | "armor" | "grow">) =>
+  p.shield || p.armor > 0 || p.grow > 0;
 
 /** Half of what the camera shows from side to side, in radians. */
 export const halfView = (width: number, height: number) =>
@@ -61,6 +68,7 @@ export function whereabouts(game: Game, width: number, height: number): Whereabo
         distance,
         reach: distance <= NEAR ? "near" : distance <= HALFWAY ? "halfway" : "far",
         inView: sees(you, ahead, right, width, height),
+        guarded: guarded(p),
       };
     })
     .sort((a, b) => Number(b.inView) - Number(a.inView) || a.distance - b.distance || a.id - b.id);

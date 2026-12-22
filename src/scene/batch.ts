@@ -109,6 +109,11 @@ export class Batch {
       this.mesh.geometry.getAttribute("instanceValue").array[i] = value;
   }
 
+  /** Leave out the silhouette of this frame. Call it after end(). */
+  bare() {
+    if (this.hull) this.hull.visible = false;
+  }
+
   end() {
     const { mesh, used } = this;
     mesh.count = used;

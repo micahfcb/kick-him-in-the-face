@@ -9,6 +9,7 @@ import type { Frame } from "./frame.ts";
 import type { Particles } from "./particles.ts";
 import { gold, swatch } from "./parts.ts";
 import type { ShadowMaterials } from "./shadows.ts";
+import { inTheWay } from "./sight.ts";
 
 const VIEW = 78,
   /** Closer presents get a line, a bow with loops and a cast shadow. */
@@ -58,7 +59,11 @@ export function pickupsView(
   const gifts = solid(new Batch(scene, makeGift(), paint, 24, { name: "gift", outline: ink }));
   const distant = new Batch(scene, makeGift(true), paint, 64, { name: "giftFar" });
   const traps = solid(new Batch(scene, trapGeometry(), paint, 16, { name: "trap", outline: ink }));
-  const chutes = solid(new Batch(scene, makeParachute(), paint, 4, { name: "parachute", outline: ink }));
+  // A crate and its parachute turn see-through before the player.
+  const crateThin = { value: 0 },
+    chuteThin = { value: 0 };
+  const glassCrate = solid(new Batch(scene, makeGift(), propMaterial(0, crateThin), 1, { name: "crateGlass" }));
+  const chutes = solid(new Batch(scene, makeParachute(), propMaterial(0, chuteThin), 4, { name: "parachute", outline: ink }));
   const states = new Map<Pickup, State>();
   // A parachute that has done its work sinks and folds up.
   const landed: { x: number; z: number; age: number }[] = [];
@@ -107,7 +112,8 @@ export function pickupsView(
       height = 15 * share ** 1.25,
       sway = reduce ? 0 : Math.sin(elapsed * 1.5) * 0.16 * Math.min(1, share * 3);
     // A pillar of light and a ring that closes show where it comes down.
-    kit.lights.column(crate.x, y, crate.z, 5, 24, swatch("#ffa02e"), 0.6);
+    // The light would wash out the colors of a player inside it.
+    kit.lights.column(crate.x, y, crate.z, 5, 24, swatch("#ffa02e"), 0.6 - 0.45 * inTheWay(crate.x, y, crate.z, 1.8, 9));
     kit.lights.pool(crate.x, y + 0.12, crate.z, 9, swatch("#ffa02e"), 0.55);
     kit.hoops.ring(crate.x, crate.z, 3, 0.42, swatch(gold), 1, 1, reduce ? 0 : elapsed * 0.7, 0.08, true);
     kit.hoops.ring(crate.x, crate.z, 3 + share * 7, 0.36, swatch("#fff3c4"), 1 - share * 0.4);
@@ -115,15 +121,25 @@ export function pickupsView(
     spot.rotation.set(0, elapsed * (reduce ? 0 : 0.35), sway);
     spot.scale.setScalar(1.75);
     spot.updateMatrix();
-    gifts.add(spot.matrix);
+    const thin = inTheWay(spot.position.x, spot.position.y, crate.z, 1.1, 2.3, 0.9);
+    // Its many layers lie over each other, so each has to be thinner than a body.
+    crateThin.value = Math.max(crateThin.value, thin * 1.35);
+    (thin > 0 ? glassCrate : gifts).add(spot.matrix);
     spot.scale.setScalar(CHUTE);
     spot.position.y += 1.15;
     spot.updateMatrix();
-    chutes.add(spot.matrix);
+    chute(CHUTE);
     if (dt > 0 && !reduce && (tick & 7) === 0)
       fx.flecks(star, spot.position.x, spot.position.y + 1, crate.z, "#ffe07a", 1, {
         speed: 2.5, up: 0.5, fall: 3, size: 0.5, time: 1.3,
       });
+  }
+
+  /** The parachute stands at `spot`. The canopy counts, not the thin lines. */
+  function chute(tall: number) {
+    const { x, y, z } = spot.position;
+    chuteThin.value = Math.max(chuteThin.value, inTheWay(x, y + 5.2 * tall, z, 4.4 * CHUTE, 3.2 * tall, 3));
+    chutes.add(spot.matrix);
   }
 
   function touchdown(x: number, z: number) {
@@ -193,7 +209,9 @@ export function pickupsView(
     draw(frame: Frame) {
       const { game, hero, dt, frustum, show } = frame;
       tick++;
-      for (const b of [gifts, distant, traps, chutes]) b.begin();
+      const batches = [gifts, distant, traps, chutes, glassCrate];
+      crateThin.value = chuteThin.value = 0;
+      for (const b of batches) b.begin();
       for (const state of states.values()) state.age = -1 - state.age;
       if (!show)
         for (const item of game.pickups) {
@@ -254,9 +272,10 @@ export function pickupsView(
         spot.rotation.set(0, k * 0.8, 0);
         spot.scale.set(wide, CHUTE * (1 - k * k), wide);
         spot.updateMatrix();
-        chutes.add(spot.matrix);
+        chute(CHUTE * (1 - k * k));
       }
-      for (const b of [gifts, distant, traps, chutes]) b.end();
+      for (const b of batches) b.end();
+      if (chuteThin.value > 0.1) chutes.bare();
     },
     dispose() {},
   };

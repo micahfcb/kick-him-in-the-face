@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as T from "three";
+import { aerialVisuals } from "../src/aerial.ts";
 import { ground } from "../src/field.ts";
 import type { Game, Player } from "../src/game.ts";
 import { arenaView } from "../src/scene/arena.ts";
@@ -59,7 +60,7 @@ function match(reduce = false, width = 1280, height = 800) {
       return { world, depth, size: m[0]!, color, x: ((at.x + 1) * width) / 2, y: ((1 - at.y) * height) / 2 };
     });
   };
-  return { ...s, hero, frame, draw, copies, width, height };
+  return { ...s, beacons, hero, frame, draw, copies, width, height };
 }
 const strike = (game: Game, ...hit: Player[]) => {
   game.events.push({ kind: "power", power: "lightning", x: 0, z: 20, player: 0, source: 0, text: "" });
@@ -271,4 +272,78 @@ test("the results hide the ring of light", () => {
   assert.deepEqual(visible(), [false, false]);
   arena.draw(m.frame);
   assert.deepEqual(visible(), [true, true]);
+});
+
+/** The player's head and back on the screen, in pixels. */
+const back = (m: ReturnType<typeof match>) => {
+  const at = (y: number) => {
+    const v = new T.Vector3(m.hero.x, ground(m.hero.x, m.hero.z) + y, m.hero.z).project(m.view.camera);
+    return { x: ((v.x + 1) * m.width) / 2, y: ((1 - v.y) * m.height) / 2 };
+  };
+  return { x: at(1).x, top: at(2.05).y, low: at(1).y };
+};
+
+test("no sign of a danger lies on the player's head or back, and none gets lost", () => {
+  for (const [width, height] of [[1280, 800], [1024, 600], [667, 375]] as const) {
+    const m = match(false, width, height),
+      { game, hero } = m,
+      aerial = aerialVisuals(m.scene);
+    let last: number | null = null;
+    for (let z = 14; z < (height < 400 ? 24 : 27); z += 0.1) {
+      game.shots = [{ x: 9, z: -8, y: 14, tx: 0.2, tz: z, kind: "laser", remaining: 2, duration: 3.2 }];
+      m.view.update(game, hero, 1 / 60, false, width, height);
+      m.players.draw(m.frame);
+      aerial.draw(game, 1, true);
+      m.particles.draw(m.frame);
+      m.beacons.draw(m.frame, m.players.actors);
+      const sign = m.copies("signs").find((s) => s.depth > 2);
+      assert.ok(sign, `no sign at ${z}`);
+      const px = height / (2 * Math.tan(T.MathUtils.degToRad(m.view.camera.fov / 2))) / sign.depth,
+        half = (sign.size * px) / 2,
+        b = back(m);
+      const over = sign.y + half * 0.85 > b.top && sign.y - half * 0.85 < b.low && Math.abs(sign.x - b.x) < half * 0.5;
+      assert.ok(!over, `${width}: circle at ${z.toFixed(1)}`);
+      if (last !== null) assert.ok(Math.abs(sign.y - last) < height * 0.12, `a jump of ${sign.y - last} at ${z.toFixed(1)}`);
+      last = sign.y;
+    }
+  }
+});
+
+test("a crate that lands on the player turns see-through, and a crate beside does not", () => {
+  const land = (x: number, z: number) => {
+    const m = match(),
+      material = m.batch("crateGlass").material as ToonMaterial;
+    m.game.crates.push({ x, z, remaining: 0.3, duration: 5 });
+    m.view.update(m.game, m.hero, 1 / 60, false, m.width, m.height);
+    m.players.draw(m.frame);
+    m.pickups.draw(m.frame);
+    return { glass: m.batch("crateGlass").count, solid: m.batch("gift").count, thin: material.hooks.uniforms!.uThin!.value as number, keys: [material.customProgramCacheKey(), (m.batch("gift").material as ToonMaterial).customProgramCacheKey()] };
+  };
+  for (const [x, z] of [[0, 20], [0.4, 20.8], [0.2, 22.5]] as const) {
+    const c = land(x, z);
+    assert.deepEqual([c.glass, c.solid], [1, 0]);
+    assert.ok(c.thin > 1, `${c.thin}`);
+    assert.equal(c.keys[0], c.keys[1], "no other program");
+  }
+  const beside = land(6, 18);
+  assert.deepEqual([beside.glass, beside.solid], [0, 1]);
+});
+
+test("the burst of a landing stands behind the player", () => {
+  const m = match();
+  m.game.events.push({ kind: "crate", x: 0.2, z: 22.4, player: 0, source: 1, text: "" });
+  m.view.update(m.game, m.hero, 1 / 60, false, m.width, m.height);
+  m.players.draw(m.frame);
+  m.pickups.draw(m.frame);
+  m.particles.draw(m.frame);
+  m.game.events.length = 0;
+  m.draw(4);
+  const spikes = m.scene.getObjectByName("spikes") as T.InstancedMesh,
+    away = m.view.camera.position.distanceTo(new T.Vector3(0, 1.2, 20));
+  assert.ok(spikes.count > 0);
+  for (let i = 0; i < spikes.count; i++) {
+    const e = spikes.instanceMatrix.array.slice(i * 16, i * 16 + 16),
+      at = new T.Vector3(e[12], e[13], e[14]);
+    assert.ok(m.view.camera.position.distanceTo(at) - e[4]! > away, "pushed behind the player");
+  }
 });

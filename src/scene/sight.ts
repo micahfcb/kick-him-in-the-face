@@ -76,6 +76,26 @@ export function clearOfBack(x: number, y: number, z: number, size: number) {
   return T.MathUtils.smoothstep(apart(other, you.low + (you.high - you.low) * 0.3), -0.12, 0.05);
 }
 
+/** How far a sign must rise so that it stands over the player's head and not on
+ * the head or the 7. It rises smoothly while its thing comes near on screen. */
+export function aboveHead(x: number, y: number, z: number, size: number) {
+  if (!open) return 0;
+  measure(other, x, y - size / 2, z, size / 2, size);
+  if (other.depth <= 0) return 0;
+  const aside = (Math.abs(other.x - you.x) - other.half - you.half) * you.depth,
+    // Under the hips a sign may stay.
+    under = (you.low + (you.high - you.low) * 0.35 - other.high) * you.depth;
+  const free = Math.max(T.MathUtils.smoothstep(aside, -0.1, 0.5), T.MathUtils.smoothstep(under, -0.35, 0));
+  return Math.max(0, you.high + 0.12 / you.depth - other.low) * other.depth * (1 - free);
+}
+
+/** How far an effect must move away from the viewer, so that the player stands
+ * before it and not behind it. */
+export function behindBack(x: number, y: number, z: number, size: number) {
+  const over = inTheWay(x, y - size / 2, z, size * 0.4, size);
+  return over ? Math.max(0, you.depth - other.depth + 0.7) * over : 0;
+}
+
 /** The player on the screen, from 0 (left) to 1 (right). */
 export const playerAcross = (camera: T.PerspectiveCamera) =>
   0.5 + 0.5 * you.x * camera.projectionMatrix.elements[0]!;
@@ -103,3 +123,15 @@ export const SCREEN_DOOR = /* glsl */ `
     float coarse = mod(2.0 * a.x + 3.0 * a.y, 4.0), fine = mod(2.0 * b.x + 3.0 * b.y, 4.0);
     return (fine * 4.0 + coarse + 0.5) / 16.0;
   }`;
+
+/** Shader lines for a see-through model, like a glass figure: thin inside, denser
+ * along the edge. The uniform is 0 for solid and 1 for see-through. */
+export const glass = (uThin: T.IUniform<number>) => ({
+  uniforms: { uThin },
+  surfaceHead: `uniform float uThin; ${SCREEN_DOOR}`,
+  surface: /* glsl */ `
+    if (uThin > 0.0) {
+      float facing = max(0.0, dot(normal, normalize(cameraPosition - vWorld)));
+      if (uThin * mix(0.2, 0.7, smoothstep(0.25, 0.6, facing)) > screenDoor(gl_FragCoord.xy)) discard;
+    }`,
+});

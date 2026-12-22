@@ -1,7 +1,7 @@
 import test from "node:test";
 import { Vector3 } from "three";
 import assert from "node:assert/strict";
-import { createGame } from "../src/game.ts";
+import { createGame, usePower } from "../src/game.ts";
 import { followCamera } from "../src/scene/camera.ts";
 import { ground } from "../src/field.ts";
 import { side, whereabouts } from "../src/loop/whereabouts.ts";
@@ -84,4 +84,30 @@ test("in view agrees with the camera of the match", () => {
         }
     }
   assert.ok(checked > 2000, `${checked}`);
+});
+
+test("a shield, a force field and a giant are marked, and change no order", () => {
+  const places: [number, number][] = [[0, 9], [3, 14], [-3, 20], [0, 26], [2, 32]];
+  const plain = tablet(field(0, places));
+  assert.deepEqual(plain.map((r) => r.guarded), [false, false, false, false, false]);
+  const g = field(0, places);
+  g.players[2].shield = true;
+  g.players[3].armor = 4;
+  g.players[5].grow = 8;
+  // Tiny, Ghost and Speed do not stop a strike.
+  Object.assign(g.players[4], { shrink: 5, ghost: 5, speed: 5 });
+  const list = tablet(g);
+  assert.deepEqual(list.map((r) => r.id), plain.map((r) => r.id));
+  assert.deepEqual(list.filter((r) => r.guarded).map((r) => r.id), [2, 3, 5]);
+});
+
+test("the mark is true: a strike on a marked rival knocks nobody out", () => {
+  for (const guard of [{}, { shield: true }, { armor: 4 }, { grow: 8 }]) {
+    const g = field(0, [[0, 9], [0, 30]]);
+    Object.assign(g.players[1], { shield: false, armor: 0, grow: 0 }, guard);
+    g.players[0].energy = 6;
+    const marked = tablet(g).find((r) => r.id === 1)!.guarded;
+    assert.equal(usePower(g, "lightning", [1]), true, "it stays a legal target");
+    assert.equal(g.players[1].alive, marked, JSON.stringify(guard));
+  }
 });

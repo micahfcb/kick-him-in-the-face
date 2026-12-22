@@ -3,7 +3,7 @@ import { ground } from "../field.ts";
 import type { Player } from "../game.ts";
 import type { Kit } from "./action-kit.ts";
 import { swatch } from "./parts.ts";
-import { clearOfBack, right } from "./sight.ts";
+import { behindBack, clearOfBack, right } from "./sight.ts";
 
 type Beat = {
   kind: "wave" | "icon" | "spike" | "glow" | "column" | "fleck" | "comet" | "bolt" | "ray";
@@ -106,7 +106,7 @@ export function timeline(kit: Kit) {
             : t < 0.5
               ? 1 + (t - 0.16) * 0.25
               : Math.max(0, 1.08 * (1 - ((t - 0.5) / 0.5) ** 2));
-        kit.spike(b.x, b.y, b.z, b.size * pop, b.color, b.turn + (calm ? 0 : t * b.spin), b.push);
+        kit.spike(b.x, b.y, b.z, b.size * pop, b.color, b.turn + (calm ? 0 : t * b.spin), b.push - behindBack(b.x, b.y, b.z, b.size));
         break;
       }
       case "ray": {
@@ -119,7 +119,7 @@ export function timeline(kit: Kit) {
         break;
       }
       case "glow":
-        kit.lights.glow(b.x, b.y, b.z, b.size + (b.to - b.size) * easeOut(t), b.color, b.opacity * (1 - t) * (1 - t), b.push);
+        kit.lights.glow(b.x, b.y, b.z, b.size + (b.to - b.size) * easeOut(t), b.color, b.opacity * (1 - t) * (1 - t), b.push - behindBack(b.x, b.y, b.z, b.size));
         break;
       case "column":
         kit.lights.column(b.x, b.y, b.z, b.width * (1 - t * 0.6), b.size, b.color, b.opacity * (1 - t));

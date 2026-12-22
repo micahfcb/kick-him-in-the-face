@@ -52,7 +52,7 @@ export function stage(game: Game = createGame()) {
     particles.draw(frame);
   };
   const batch = (name: string) => scene.getObjectByName(name) as T.InstancedMesh;
-  return { scene, game, draw, batch, players, cars, view, particles };
+  return { scene, game, draw, batch, players, cars, pickups, view, particles };
 }
 export const count = (root: T.Object3D) => {
   let n = 0;

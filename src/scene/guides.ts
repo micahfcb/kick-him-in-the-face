@@ -7,6 +7,7 @@ import {
   kickRange,
   playerScale,
   type AimGuide,
+  type Ball,
   type Game,
   type Player,
   kickLines,
@@ -15,11 +16,16 @@ import {
 import { actionKit, cell } from "./action-kit.ts";
 import type { Frame } from "./frame.ts";
 import { gold, swatch, white } from "./parts.ts";
+import { clearOfBack } from "./sight.ts";
+import { ballTrail } from "./trail.ts";
 
 /** How long a rival pulls the leg back. The lane fills in this time. */
 const WINDUP = 0.45;
 const NOW = "#ffd02e",
   RED = "#ff3426";
+/** The lanes of a triple kick fan out. Before this distance their arrows would
+ * lie on each other, so only the first lane has arrows there. */
+const FORK = 6.2;
 
 /** Lines on the turf. White dashes show where the kick goes. They turn gold when
  * a kick now will hit. Gold dashes lead to a loose ball. A red lane shows a kick
@@ -32,23 +38,26 @@ export function guidesView(scene: T.Scene) {
     glint = cell("glint"),
     lane = cell("lane");
 
+  const trail = ballTrail();
+  /** A straight way, for the shot. */
+  const straight = (from: { x: number; z: number }, dx: number, dz: number) => {
+    const turn = Math.atan2(-dx, -dz);
+    return (at: number) => ({ x: from.x + dx * at, z: from.z + dz * at, turn });
+  };
+
   function dashes(
-    from: { x: number; z: number },
-    dx: number,
-    dz: number,
+    way: (at: number) => { x: number; z: number; turn: number },
     first: number,
     end: number,
     color: T.Color,
     width: number,
     flow: number,
   ) {
-    const turn = Math.atan2(-dx, -dz),
-      gap = 1.4;
+    const gap = 1.4;
     for (let j = 0; j < 16; j++) {
       const at = first + (j + flow) * gap;
       if (at >= end) break;
-      const x = from.x + dx * at,
-        z = from.z + dz * at;
+      const { x, z, turn } = way(at);
       // The first dash grows out of the ball and the last one melts into the tip.
       const show = Math.min(1, (at - first) * 1.6 + (flow ? 0 : 1), (end - at) * 1.6);
       kit.cards.lie(dash, x, ground(x, z) + 0.07, z, width * (1 - j * 0.02), 1 * show, turn, color, 0.94);
@@ -88,7 +97,7 @@ export function guidesView(scene: T.Scene) {
       color = swatch(now ? NOW : white);
     const flow = reduce ? 0 : (elapsed * (now ? 2.6 : 1.1)) % 1,
       beat = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(elapsed * 9);
-    dashes(you, guide.x, guide.z, 1.7, length - 1.1, color, now ? 0.82 : 0.68, flow);
+    dashes(straight(you, guide.x, guide.z), 1.7, length - 1.1, color, now ? 0.82 : 0.68, flow);
     const distance = Math.max(1.9, length - 0.5),
       x = you.x + guide.x * distance,
       z = you.z + guide.z * distance;
@@ -115,55 +124,59 @@ export function guidesView(scene: T.Scene) {
     }
   }
 
-  function showBall(you: Player, ball: { x: number; z: number }, elapsed: number, reduce: boolean) {
+  function showBall({ game, dt, elapsed, reduce }: Frame, you: Player, ball: Ball) {
     const color = swatch(gold),
       beat = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(elapsed * 5);
-    const dx = ball.x - you.x,
-      dz = ball.z - you.z,
-      length = Math.max(0.001, Math.hypot(dx, dz)),
+    const length = Math.hypot(ball.x - you.x, ball.z - you.z),
       y = ground(ball.x, ball.z);
     kit.hoops.ring(ball.x, ball.z, 1 + beat * 0.14, 0.24, color, 1);
-    dashes(you, dx / length, dz / length, 1.5, length - 1.1, color, 0.68, reduce ? 0 : (elapsed * 1.4) % 1);
+    // Around the dangers, like Chase. It stops where Chase would wait.
+    trail.update(game, you, ball, dt);
+    dashes(trail.at, 1.5, trail.length - (trail.whole ? 1.1 : 0), color, 0.68, reduce ? 0 : (elapsed * 1.4) % 1);
     // A big arrow hops above the ball.
     const size = T.MathUtils.clamp(length * 0.055, 0.9, 2);
-    kit.cards.face(arrow, ball.x, y + 0.75 + size * 0.6 + beat * 0.35, ball.z, size, color, 1, Math.PI, 0.3);
+    const up = y + 0.75 + size * 0.6 + beat * 0.35;
+    kit.cards.face(arrow, ball.x, up, ball.z, size * clearOfBack(ball.x, up, ball.z, size), color, 1, Math.PI, 0.3);
   }
 
   /** A rival swings the leg back and the kick may reach the player. */
   function showThreat(p: Player, hero: Player) {
+    const share = 1 - p.windup / WINDUP;
+    let lanes = 0;
     for (const d of kickLines(p)) {
       const along = kickThreat(p, hero, d);
-      if (along) showLane(p, d, along);
+      if (along) showLane(p, hero, d, along + 1.6, share, lanes++ ? FORK : 1.6);
     }
+    if (lanes) kit.hoops.ring(p.x, p.z, 1.5, 0.3, swatch(RED), 1, share, Math.atan2(-p.windupDir!.x, -p.windupDir!.z));
   }
-  function showLane(p: Player, d: { x: number; z: number }, along: number) {
-    const share = 1 - p.windup / WINDUP,
-      turn = Math.atan2(-d.x, -d.z),
-      reach = along + 2.5;
+  function showLane(p: Player, hero: Player, d: { x: number; z: number }, reach: number, share: number, first: number) {
+    const turn = Math.atan2(-d.x, -d.z),
+      lit = 1.2 + (reach - 1.2) * share;
     // A filled lane first: it reads from the corner of the eye.
-    for (const [from, to, show] of [[1.2, reach, 0.3], [1.2, 1.2 + (reach - 1.2) * share, 0.5]] as const) {
-      const middle = (from + to) / 2;
-      kit.cards.lie(lane, p.x + d.x * middle, ground(p.x + d.x * middle, p.z + d.z * middle) + 0.06, p.z + d.z * middle, 2.2, to - from, turn, swatch(RED), show);
+    for (const [to, show] of [[reach, 0.42], [lit, 0.5]] as const) {
+      if (to <= 1.2) continue;
+      const middle = (1.2 + to) / 2;
+      kit.cards.lie(lane, p.x + d.x * middle, ground(p.x + d.x * middle, p.z + d.z * middle) + 0.06, p.z + d.z * middle, 2.2, to - 1.2, turn, swatch(RED), show);
     }
-    for (let at = 1.6; at < reach; at += 2.3) {
-      const lit = at < 1.6 + reach * share * 1.3,
-        x = p.x + d.x * at,
+    for (let at = first; at < reach; at += 2.3) {
+      const x = p.x + d.x * at,
         z = p.z + d.z * at;
-      kit.cards.lie(chevron, x, ground(x, z) + 0.075, z, 1.9, 1.7, turn, swatch(lit ? RED : "#ff9c92"), lit ? 1 : 0.7);
+      // The boots and the ring of the player stay free.
+      if (Math.hypot(x - hero.x, z - hero.z) < 1.5) continue;
+      kit.cards.lie(chevron, x, ground(x, z) + 0.075, z, 1.9, 1.7, turn, swatch(at < lit + 0.8 ? RED : "#ff6a5a"), at < lit + 0.8 ? 1 : 0.85);
     }
-    kit.hoops.ring(p.x, p.z, 1.5, 0.3, swatch(RED), 1, share, turn);
   }
 
   return {
-    draw({ game, hero, elapsed, reduce, show }: Frame) {
+    draw(frame: Frame) {
+      const { game, hero, elapsed, reduce, show } = frame;
       if (show || game.winner !== null) return;
       const you = game.players[0];
       if (you?.alive) {
+        const ball = you.ball === null ? freeBall(game, you) : undefined;
+        if (ball) showBall(frame, you, ball);
+        else trail.drop();
         if (you.ball !== null) showShot(game, you, elapsed, reduce);
-        else {
-          const ball = freeBall(game, you);
-          if (ball) showBall(you, ball, elapsed, reduce);
-        }
       }
       if (hero.alive) for (const p of game.players) if (p.id !== hero.id && p.alive) showThreat(p, hero);
     },

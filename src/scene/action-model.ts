@@ -1,7 +1,8 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { weld } from "./batch.ts";
-import { inkMaterial, toon, type Hooks } from "./toon.ts";
+import { glass } from "./sight.ts";
+import { addHooks, inkMaterial, toon, type Hooks } from "./toon.ts";
 
 /** What the shader does with a part, kept in `finish.y`. */
 export const PART = {
@@ -131,8 +132,12 @@ const PROP: Hooks = {
   surfaceHead: "varying vec2 vFinish;",
   surface: "gloss = vFinish.x; glow += albedo * vFinish.y;",
 };
-export const propMaterial = (glow = 0) =>
-  toon({ vertexColors: true, hooks: glow ? { ...PROP, surface: `${PROP.surface} glow += albedo * ${glow.toFixed(2)};` } : PROP });
+export function propMaterial(glow = 0, thin = { value: 0 }) {
+  const material = toon({ vertexColors: true, hooks: glow ? { ...PROP, surface: `${PROP.surface} glow += albedo * ${glow.toFixed(2)};` } : PROP });
+  // All props share one program, also the few that can turn see-through.
+  addHooks(material, glass(thin));
+  return material;
+}
 
 let line: T.Material | undefined;
 /** The silhouette shared by all props. It is made again after a release. */

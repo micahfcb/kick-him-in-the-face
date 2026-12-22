@@ -199,11 +199,12 @@ export function TargetSheet({
               key={p.id}
               className={`is-${rival.reach} ${rival.inView ? "is-in-view" : ""}`}
               aria-pressed={picked}
-              aria-label={`${p.name}. ${rival.inView ? "In view" : "Out of view"}, ${rival.reach}, ${side(rival.angle)}`}
+              aria-label={`${p.name}. ${rival.inView ? "In view" : "Out of view"}, ${rival.reach}, ${side(rival.angle)}${rival.guarded ? ". Protected by a shield" : ""}`}
               onClick={() => toggle(rival)}
             >
               <span className="target-shirt">
                 <CompactJersey team={p.team} player={p.id} />
+                {rival.guarded && <PowerIcon name="shield" />}
               </span>
               <Compass angle={rival.angle} reach={rival.reach} half={half} />
               <span className="target-name">{p.name}</span>

@@ -64,5 +64,5 @@ export function onScreen(
 ) {
   atPixel(frame, px, py, place);
   const unit = pixelAt(frame, frame.camera.position.distanceTo(place));
-  kit.signs.face(picture, place.x, place.y, place.z, unit * size, color, opacity, spin);
+  kit.signs.fixed(picture, place.x, place.y, place.z, unit * size, color, opacity, spin);
 }
