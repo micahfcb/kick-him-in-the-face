@@ -210,6 +210,18 @@ const pictures = {
       c.fillRect(68, y + 7, 26, 11);
     }
   },
+  // White shapes that take the color of a rival.
+  jersey: (c) => {
+    const d = "M42 12 8 34 22 62 36 55V114H92V55L106 62 120 34 86 12Q64 30 42 12Z";
+    line(c, d, INK, 13);
+    fill(c, d, "#ffffff");
+    fill(c, "M36 96H92V114H36ZM8 34 22 62 29 58 15 30Z", "#d3d8e4");
+    line(c, "M43 13Q64 36 85 13", INK, 7);
+  },
+  disc: (c) => {
+    fill(c, circle(64, 64, 60), "#26304a");
+    fill(c, circle(64, 64, 54), "#ffffff");
+  },
   blob: soft("#0a1f1c", 1.5),
   note: sticker(star(4, 56, 20, 0.4)),
   heart: sticker("M64 112C-2 66 16 16 46 20 58 22 64 34 64 38 64 34 70 22 82 20 112 16 130 66 64 112Z", "#ff6d92"),

@@ -1,3 +1,4 @@
+import type { Obstacle } from "./blocked.ts";
 import type { ReactNode } from "react";
 import type { Cause } from "../loop/tally.ts";
 import { SportsIcon } from "../SportsIcon.tsx";
@@ -167,3 +168,65 @@ export function FinishFlag() {
     </Picture>
   );
 }
+
+/** A round sign over a power that cannot work now, although it is paid for. */
+export function ObstacleSign({ picture, missing }: Obstacle) {
+  return (
+    <span className={`obstacle ${missing ? "is-missing" : ""}`} aria-hidden="true">
+      {picture === "ball" || picture === "goal" || picture === "move" ? (
+        <SportsIcon name={picture} />
+      ) : (
+        <svg
+          viewBox="0 0 48 48"
+          fill="none"
+          stroke="#071c32"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {picture === "rival" ? (
+            <>
+              <path d="M8 46c0-13 6-19 16-19s16 6 16 19Z" fill="#3f8df0" />
+              <circle cx="24" cy="15" r="11" fill="#f0b184" />
+              <path d="M13 14C13 0 35 0 35 14c-6 0-9-2-11-5-2 3-6 5-11 5Z" fill="#5b3320" />
+            </>
+          ) : picture === "trap" ? (
+            <>
+              <path d="m24 4 5 8 9-3-1 9 8 6-8 5 1 10-9-3-5 8-5-8-9 3 1-10-8-5 8-6-1-9 9 3Z" fill="#f04f3f" />
+              <circle cx="24" cy="24" r="7" fill="#fff" />
+            </>
+          ) : (
+            <>
+              <circle cx="24" cy="24" r="20" fill="#fff" />
+              <path d="M24 12v12l8 6" strokeWidth="5" />
+            </>
+          )}
+        </svg>
+      )}
+      {missing && (
+        <svg className="obstacle-slash" viewBox="0 0 48 48">
+          <path d="M8 40 40 8" stroke="#fff" strokeWidth="9" />
+          <path d="M8 40 40 8" stroke="#e5342b" strokeWidth="5.5" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** Out through the door: the cup ends. */
+export const Door = () => (
+  <svg
+    className="picture"
+    viewBox="0 0 48 48"
+    fill="none"
+    stroke="#071c32"
+    strokeWidth="3"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M6 4h24v40H6Z" fill="#c98a4b" />
+    <path d="M6 4 21 10v38L6 44Z" fill="#f0b56b" />
+    <circle cx="17" cy="28" r="1.8" fill="#071c32" stroke="none" />
+    <path d="M25 19h9v-7l12 12-12 12v-7h-9Z" fill="#f04f3f" />
+  </svg>
+);

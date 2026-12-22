@@ -2,9 +2,11 @@ import * as T from "three";
 import { ground } from "../field.ts";
 import { cupLeader, freeBall, LASER_RADIUS, type Ball } from "../game.ts";
 import { actionKit, cell } from "./action-kit.ts";
+import { clearOfControls, findEdge, newSpot, onScreen } from "./edge.ts";
 import type { Frame } from "./frame.ts";
 import { gold, swatch } from "./parts.ts";
 import type { Actor } from "./players.ts";
+import { strikesView } from "./strikes.ts";
 
 const BADGE_SECONDS = 1.4,
   /** Three large pictures are read at once. More are noise. */
@@ -13,20 +15,21 @@ const BADGE_SECONDS = 1.4,
   APART = 84;
 
 /** Round pictures at the edge of the screen for what is outside the view:
- * a kick, a car or a laser first, then a crate, then a loose ball. Also the
+ * a kick, a car or a laser first, then a rival that the player's power hit, then
+ * a crate, then a loose ball. Also the
  * crown over the cup leader and the bolt over a rival that bought a power. */
 export function beaconsView(scene: T.Scene) {
   const kit = actionKit(scene);
   // This view draws last, so it also sends the signs of all others.
   kit.lateSigns();
+  const strikes = strikesView(kit);
   const until = new Float64Array(16);
   const spots = Array.from({ length: CUES }, () => ({ x: 0, y: 0 }));
   /** A kick stays on screen until its ball has passed. */
   const swings = new Map<number, { x: number; z: number; until: number }>();
   let used = 0;
-  const local = new T.Vector3(),
-    screen = new T.Vector3(),
-    place = new T.Vector3();
+  const spot = newSpot(),
+    screen = new T.Vector3();
   const boot = cell("boot"),
     car = cell("car"),
     laser = cell("laser"),
@@ -36,31 +39,10 @@ export function beaconsView(scene: T.Scene) {
     crown = cell("crown"),
     bolt = cell("bolt");
 
-  function draw(frame: Frame, picture: number, px: number, py: number, size: number, spin: number, color?: T.Color) {
-    const { camera, width, height } = frame;
-    place.set((px / width) * 2 - 1, 1 - (py / height) * 2, 0.6).unproject(camera);
-    const unit =
-      (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(place)) / height;
-    kit.signs.face(picture, place.x, place.y, place.z, unit * size, color, 1, spin);
-  }
-
   function point(frame: Frame, picture: number, target: { x: number; z: number }, danger: boolean) {
-    if (used >= CUES) return;
-    const { camera, width, height, elapsed, reduce } = frame;
-    const landscape = width > height;
-    const top = landscape ? 104 : Math.min(235, height * 0.4),
-      bottom = height - (landscape ? 92 : Math.min(218, height * 0.3));
-    local.set(target.x, 1, target.z).applyMatrix4(camera.matrixWorldInverse);
-    // Also what is only just in front of the lens, where the projection runs wild.
-    const behind = local.z > -5;
-    screen.set(target.x, ground(target.x, target.z) + 1, target.z).project(camera);
-    const px = behind
-      ? width / 2 + Math.max(-width * 0.35, Math.min(width * 0.35, local.x * 12))
-      : ((screen.x + 1) * width) / 2;
-    const py = behind ? bottom : ((1 - screen.y) * height) / 2;
-    if (!behind && screen.z < 1 && px > 30 && px < width - 30 && py > top - 60 && py < height - 24) return;
-    let x = Math.max(56, Math.min(width - 56, px)),
-      y = Math.max(top, Math.min(Math.max(top + 20, bottom), py));
+    if (used >= CUES || findEdge(frame, target, spot).inside) return;
+    const { width, elapsed, reduce } = frame;
+    let { x, y } = spot;
     for (let i = 0; i < used; i++) {
       const other = spots[i]!;
       if (Math.abs(other.x - x) < APART && Math.abs(other.y - y) < APART) {
@@ -68,22 +50,19 @@ export function beaconsView(scene: T.Scene) {
         if (Math.abs(other.x - x) < APART) y -= APART;
       }
     }
-    // Keep clear of the drag pad and the buttons.
-    if (landscape && y > height * 0.56) x = Math.max(190, Math.min(width - 270, x));
+    if (strikes.taken(x, y, 104)) x += x < width / 2 ? 112 : -112;
     const slot = spots[used++]!;
     slot.x = x;
     slot.y = y;
+    clearOfControls(frame, slot);
+    ({ x, y } = slot);
     const beat = reduce ? 0 : Math.max(0, Math.sin(elapsed * (danger ? 11 : 5)));
     const size = (danger ? 78 : 62) + beat * (danger ? 12 : 5);
     // The arrow sits outside the picture and points at the thing itself.
-    let ax = behind ? local.x : px - width / 2,
-      ay = behind ? 1.5 * Math.abs(local.x) + 1 : py - height / 2;
-    const length = Math.hypot(ax, ay) || 1;
-    ax /= length;
-    ay /= length;
+    const { ax, ay } = spot;
     const reach = size * 0.5 + 11 + beat * 5;
-    draw(frame, arrow, x + ax * reach, y + ay * reach, 36, Math.atan2(-ax, -ay), swatch(danger ? "#ff4a38" : gold));
-    draw(frame, picture, x, y, size, 0);
+    onScreen(kit, frame, arrow, x + ax * reach, y + ay * reach, 36, Math.atan2(-ax, -ay), swatch(danger ? "#ff4a38" : gold));
+    onScreen(kit, frame, picture, x, y, size);
   }
 
   function threats(frame: Frame) {
@@ -120,6 +99,7 @@ export function beaconsView(scene: T.Scene) {
   }
 
   return {
+    strikes,
     /** Mark a rival that bought a power. */
     badge(player: number, elapsed: number) {
       if (player > 0 && player < until.length) until[player] = elapsed + BADGE_SECONDS;
@@ -127,6 +107,7 @@ export function beaconsView(scene: T.Scene) {
     reset() {
       until.fill(0);
       swings.clear();
+      strikes.reset();
     },
     draw(frame: Frame, actors: Actor[]) {
       const { game, hero, camera, elapsed, height, reduce, show } = frame;
@@ -150,6 +131,7 @@ export function beaconsView(scene: T.Scene) {
             }
             if (near) point(frame, car, near, true);
           }
+          used += strikes.marks(frame, CUES - used);
           const crate = game.crates[0];
           if (crate) point(frame, present, crate, false);
           const loose = hero.ball === null && game.players[0]?.alive ? freeBall(game, hero) : undefined;
@@ -179,6 +161,8 @@ export function beaconsView(scene: T.Scene) {
           }
         }
       }
+      // The last strike of a round also ends it.
+      if (!show && (game.winner !== null || !hero.alive)) strikes.marks(frame, CUES);
       kit.sendSigns();
     },
     dispose() {},

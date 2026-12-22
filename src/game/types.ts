@@ -108,6 +108,9 @@ export type Pickup = {
 export type GameEvent = {
   source?: number;
   power?: Power;
+  /** What lightning did to each chosen rival, in the order they were chosen.
+   * "saved" used up a shield or Giant. "blocked" changed nothing. */
+  targets?: { id: number; result: "out" | "saved" | "blocked" }[];
   kind:
     | "kick"
     | "out"

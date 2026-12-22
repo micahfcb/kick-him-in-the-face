@@ -28,6 +28,10 @@ export const POWER_COLOR: Record<Power, string> = {
   boomerang: "#ffdb34",
 };
 
+/** Pictures stand to the left of the head: free of the 7, of the rival straight
+ * ahead, and of a shield. */
+export const BESIDE = { side: -2.15, y: 2.2 };
+
 /** What a power looks like at the moment somebody uses it. Every one has its
  * picture over the player, its color, and one movement: out, in, up or down. */
 export function powerMoments({ fx, puffs }: Particles) {
@@ -51,7 +55,7 @@ export function powerMoments({ fx, puffs }: Particles) {
       if (Math.hypot(x - hero.x, z - hero.z) < 38) fx.wave(x, z, color, 0.5, 3, { time: 0.45, width: 0.45 });
       return;
     }
-    fx.icon(cell(`power-${id}`), x, 3.1, z, 1.9, { home: hero.id, time: 1, vy: 0.8, push: 1.2 });
+    fx.icon(cell(`power-${id}`), x, BESIDE.y, z, 1.9, { home: hero.id, time: 1, vy: 0.4, side: BESIDE.side });
     const out = (to: number, time = 0.5, width = 0.7, delay = 0) => fx.wave(x, z, color, 0.6, to, { time, width, delay });
     const inward = (from: number) => {
       fx.wave(x, z, color, from, 0.7, { time: 0.4, width: 0.6 });

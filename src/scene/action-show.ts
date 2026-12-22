@@ -178,7 +178,8 @@ export function showView(scene: T.Scene, particles: Particles, shadows: ShadowMa
     for (let i = 0; i < pieces; i++) {
       const a = i * 2.39996,
         r = 0.8 + 4.6 * Math.sqrt((i + 0.5) / pieces);
-      spot.position.set(center.x + Math.sin(a) * r, center.y, center.z - 1.2 + Math.cos(a) * r * 0.75);
+      // Behind everybody on stage, so that no paper flies before a face.
+      spot.position.set(center.x + Math.sin(a) * r * 1.3, center.y, center.z - 5.6 + Math.cos(a) * r * 0.45);
       spot.rotation.set(0, 0, 0);
       spot.scale.setScalar(1);
       spot.updateMatrix();

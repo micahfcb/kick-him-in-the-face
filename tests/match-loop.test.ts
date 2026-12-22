@@ -270,3 +270,34 @@ test("a replay keeps the hidden skill, and a lost cup makes the next one gentler
   assert.equal(match.game.difficulty, "easy");
   assert.ok(match.game.skill < before);
 });
+
+test("the cause stays on after the camera moves on, and a tap ends it", (t) => {
+  const { browser, match } = mount(t);
+  for (const now of [0, 1]) browser.frame(now);
+  match.running = true;
+  const { game } = match;
+  game.goals.forEach((goal, i) => Object.assign(goal, { x: -90, z: i * 30 }));
+  game.players.forEach((p) => Object.assign(p, { armor: 99, freeze: 99 }));
+  let now = 100;
+  const play = (seconds: number) => {
+    for (let i = 0; i < seconds * 25; i++) browser.frame((now += 40));
+  };
+  play(0.2);
+  assert.equal(match.showCause, false);
+  game.players[0].alive = false;
+  play(1);
+  assert.deepEqual([match.showCause, game.watch], [true, 0]);
+  play(1);
+  assert.equal(match.showCause, true);
+  assert.notEqual(game.watch, 0, "the camera did not wait for the pictures");
+  play(1.5);
+  assert.equal(match.showCause, false);
+  for (const tap of ["toggleFast", "watchNext"] as const) {
+    match.fast = false;
+    match.showCause = true;
+    match[tap]();
+    assert.equal(match.showCause, false, tap);
+    play(0.2);
+    assert.equal(match.showCause, false, "and it does not come back");
+  }
+});

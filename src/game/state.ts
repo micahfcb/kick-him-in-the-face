@@ -1,4 +1,4 @@
-import type { Game, GameEvent, Player } from "./types.ts";
+import type { Ball, Game, GameEvent, Player } from "./types.ts";
 
 /** Private bookkeeping for a round. It is seeded from Math.random on first use. */
 type State = {
@@ -21,6 +21,11 @@ type State = {
   spin: number;
   /** Where the thumb was when the chase began, or null between chases. */
   chaseFrom: { x: number; z: number } | null;
+  /** The ball that Chase goes to, the side on which it passes a danger, and
+   * the heading of an escape. */
+  chaseBall: Ball | null;
+  chaseSide: number;
+  chaseExit: number | null;
   /** Extra seconds on the closing clock once player 0 is out. */
   rush: number;
   /** Player 0 in this city: time of the knockout, and rivals knocked out. */
@@ -53,6 +58,9 @@ export function state(g: Game): State {
       drive: 0,
       spin: 0,
       chaseFrom: null,
+      chaseBall: null,
+      chaseSide: 0,
+      chaseExit: null,
       rush: 0,
       outAt: null,
       knockouts: 0,

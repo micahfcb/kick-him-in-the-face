@@ -1,7 +1,5 @@
-import * as T from "three";
-import { ground } from "../field.ts";
 import { makeVehicle, type Variant } from "../vehicles.ts";
-import type { Frame } from "./frame.ts";
+import { SCREEN_DOOR, sight } from "./sight.ts";
 import { inkMaterial, toon } from "./toon.ts";
 
 export type { Variant };
@@ -17,24 +15,6 @@ export function rigValue(roll: number, bounce: number, alarm: number) {
     256 * byte(bounce + 0.5) +
     65536 * (alarm > 1 ? 200 : Math.round(Math.max(0, Math.min(1, alarm)) * 100))
   );
-}
-
-/** The sight line from the viewer to the player, shared by all vehicles.
- * Whatever stands in it is cut away around the player. `w` is 0 when off. */
-const sight = { value: new T.Vector4() };
-export function openSight({ game, hero, show }: Frame) {
-  sight.value.set(hero.x, ground(hero.x, hero.z) + 1.15, hero.z, hero.alive && !show && game.winner === null ? 1 : 0);
-}
-
-/** Whether a vehicle here stands between the viewer and the player. */
-export function inSight(eye: T.Vector3, x: number, y: number, z: number) {
-  const s = sight.value;
-  if (s.w < 0.5) return false;
-  const lx = s.x - eye.x, ly = s.y - eye.y, lz = s.z - eye.z,
-    far = Math.hypot(lx, ly, lz) || 1;
-  const rx = x - eye.x, ry = y + 1 - eye.y, rz = z - eye.z,
-    along = (rx * lx + ry * ly + rz * lz) / far;
-  return along < far - 0.5 && Math.hypot(rx - (lx / far) * along, ry - (ly / far) * along, rz - (lz / far) * along) < 3.4;
 }
 
 const HEAD = /* glsl */ `
@@ -83,13 +63,7 @@ export function vehicleMaterial() {
       surfaceHead: /* glsl */ `
         uniform vec4 uSight;
         varying vec4 vRig;
-        /** An even 4 by 4 pattern of thresholds. */
-        float screenDoor(vec2 p) {
-          p = floor(mod(p, 4.0));
-          vec2 a = floor(p * 0.5), b = mod(p, 2.0);
-          float coarse = mod(2.0 * a.x + 3.0 * a.y, 4.0), fine = mod(2.0 * b.x + 3.0 * b.y, 4.0);
-          return (fine * 4.0 + coarse + 0.5) / 16.0;
-        }`,
+        ${SCREEN_DOOR}`,
       surface: /* glsl */ `
         if (uSight.w > 0.5) {
           vec3 line = uSight.xyz - cameraPosition, ray = vWorld - cameraPosition;

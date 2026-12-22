@@ -4,7 +4,7 @@
  */
 export * from "./game/types.ts";
 export { aim, aimGuide } from "./game/aiming.ts";
-export { freeBall } from "./game/balls.ts";
+export { freeBall } from "./game/chase.ts";
 export { kickRange } from "./game/flight.ts";
 export { placementBonus } from "./game/knockouts.ts";
 export { powerBlock, usePower, usePowerFor } from "./game/powers.ts";

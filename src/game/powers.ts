@@ -161,9 +161,16 @@ export function usePowerFor(
       return false;
     p.energy -= spec.cost;
     emit(g, "power", p, "Lightning!", p.id);
-    g.events[g.events.length - 1].power = power;
-    for (const id of unique)
-      hit(g, g.players[id], p.id, `${p.name} struck with lightning`);
+    const strike = g.events[g.events.length - 1];
+    strike.power = power;
+    strike.targets = unique.map((id) => {
+      const q = g.players[id],
+        guarded = q.shield || q.grow > 0;
+      if (hit(g, q, p.id, `${p.name} struck with lightning`))
+        return { id, result: "out" };
+      const used = guarded && !q.shield && q.grow <= 0;
+      return { id, result: used ? "saved" : "blocked" };
+    });
     return true;
   }
   p.energy -= spec.cost;

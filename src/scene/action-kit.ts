@@ -403,11 +403,11 @@ function solids(
 function createKit(root: T.Object3D) {
   const map = paintAtlas();
   const near = cards(root, map, 256, "cards", false),
-    over = cards(root, map, 24, "signs", true),
+    over = cards(root, map, 48, "signs", true),
     hoop = hoops(root, "hoops"),
     light = lights(root),
     spikes = solids(root, spikeGeometry(), "spikes", 12, 0.25),
-    bolts = solids(root, boltGeometry(), "bolts", 4, 1);
+    bolts = solids(root, boltGeometry(), "bolts", 8, 1);
   const all = [near.batch, hoop.batch, light.batch, spikes, bolts];
   const send = (b: Batch) => {
     b.end();
@@ -426,6 +426,15 @@ function createKit(root: T.Object3D) {
     },
     bolt(x: number, y: number, z: number, height: number, width: number, color = white) {
       if (width > 0) bolts.add(line(x, y + height / 2, z, 0, height, 0, width), color, 2);
+    },
+    /** The same bolt from its foot to any other point. */
+    boltBetween(foot: T.Vector3, top: T.Vector3, width: number) {
+      if (width > 0)
+        bolts.add(
+          line((foot.x + top.x) / 2, (foot.y + top.y) / 2, (foot.z + top.z) / 2, top.x - foot.x, top.y - foot.y, top.z - foot.z, width),
+          white,
+          2,
+        );
     },
     /** Send this frame's copies and start the next frame empty. */
     flush() {

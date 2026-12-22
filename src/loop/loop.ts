@@ -25,6 +25,9 @@ const HUD_INTERVAL = 100;
 const FINISH_DELAY = 1.55;
 /** Let the player's own tumble finish before the camera follows a survivor. */
 const WATCH_DELAY = 1.45;
+/** The pictures of the cause stay on while the camera already follows a
+ * survivor. The round goes on behind them, so they add no waiting. */
+const CAUSE_TIME = 3.2;
 
 /** Advances the simulation by one displayed frame. */
 export function advance(match: Match, dt: number, tilt: number | null) {
@@ -94,7 +97,10 @@ export function startLoop(
       outTime = 0;
       return;
     }
+    if (outTime === 0) match.showCause = true;
     outTime += dt;
+    // Switch and Fast forward end them sooner; see match.ts.
+    if (outTime > CAUSE_TIME) match.showCause = false;
     if (
       game.winner === null &&
       outTime > WATCH_DELAY &&

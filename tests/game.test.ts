@@ -442,7 +442,7 @@ test("cars eliminate the user on contact and record a useful cause", () => {
   g.cars = [{ x: -2, z: 7, dx: 1, dz: 0, warning: 0.3, target: 0 }];
   advance(g, 0.2);
   assert.equal(g.players[0].alive, true);
-  assert.equal(g.cars[0].x, -2);
+  assert.ok(g.cars[0].x < -2, "amber rolls back from the runner it touches");
   advance(g, 4);
   assert.equal(g.players[0].alive, false);
   assert.equal(g.players[0].outBy, "car");
@@ -502,7 +502,7 @@ test("a nearby approaching car remains harmless through its local warning", () =
   assert.equal(g.players[0].alive, true);
   advance(g, 1.6);
   assert.equal(g.players[0].alive, true);
-  advance(g, 0.5);
+  advance(g, 3);
   assert.equal(g.players[0].alive, false);
   assert.ok(
     g.events.some(

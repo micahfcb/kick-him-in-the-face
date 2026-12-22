@@ -21,7 +21,10 @@ Teach by playing. Every important message has a picture or a voice, and words co
 - **Saving energy:** tapping a power that costs more than the current energy marks it with a star. The energy button shows its picture and fills as a ring. Costs also appear as small bolts. Buying stays one tap.
 - **Aim:** white dashes show where the kick goes. A ground marker shows where a running rival will meet the ball. The aim turns gold when a kick now would very likely hit.
 - **Difficulty:** show one, two or three flames beside the level name.
-- **Knockout card:** show who or what hit the player as a row of pictures before the camera follows a survivor.
+- **Knockout card:** show who or what hit the player as a row of pictures for 3.2 seconds. The camera follows a survivor after 1.45 seconds, and the round goes on behind the card. Switch or fast-forward closes it.
+- **Picking rivals:** Lightning's sheet shows where each rival is. A pale tile with an eye means in view, a compass arrow gives the direction, and a larger shirt with a shorter arrow means nearer. Rivals in view come first, then the nearest. The order never changes while the sheet is open.
+- **Blocked powers:** a power that cannot work now is gray with a sign for the reason. A power that costs too much is dark blue with empty bolts.
+- **Leaving a cup:** ask with pictures before the cup ends. Keep playing is the larger button and covers the place of the first tap.
 
 ## Flow and art direction
 
@@ -46,14 +49,15 @@ One palette per venue sets the sun, sky, fog, turf, shadows and grading, so ever
 - **Players:** sixteen characters share one sculpt. Hair, skin, kit and face change per player. A kick shows the leg back in the frame of the press. Knockouts end sitting on the grass with dizzy stars, or in the sky for a plane, within 1.45 seconds.
 - **Balls:** a gold trail is your shot. A red flame, ring and arrows are danger.
 - **Effects:** show one great star at a time. Only the player's own knockout gets the full burst. It slows the match for at most 0.34 seconds of real time and at most once in 2.2 seconds. The simulation keeps its fixed steps.
-- **Power pictures:** the picture over a player is the one from the power menu. After a change to `src/PowerIcon.tsx`, run `npm run power-icons`. A test compares the two sets.
+- **Power pictures:** the picture over a player is the one from the power menu. After a change to `src/PowerIcon.tsx`, run `npm run power-icons`. A test compares the two sets. The picture stands to the left of the player's head, never over the rival straight ahead.
+- **Strikes out of view:** when the player's power knocks out a rival outside the view, a jersey in that rival's color shows at the screen edge with an arrow to the place. Lightning adds a bolt on the true side. If a shield took the hit, the jersey shows a shield. The camera never turns.
 - **Ground markers:** give every marker a dark edge, so it reads on grass, wet turf and snow.
-- **Edge cues:** show at most three pictures at the screen edge: danger first (a kick, a car or a laser), then a sky crate, then a loose ball.
-- **Sight line:** a vehicle between the camera and the player becomes see-through.
+- **Edge cues:** show at most three pictures at the screen edge: danger first (a kick, a car or a laser), then the jersey of a rival just hit, then a sky crate, then a loose ball.
+- **Sight line:** a vehicle, a rival or a rival's shield between the camera and the player becomes see-through. A see-through rival keeps a visible figure. Only the player's own shield has a gold rim.
 - **Camera life:** the camera may push in, dip, shake for 0.35 seconds or widen for a sprint. It never turns the view.
-- **Trophy show:** the winner stands on the free left side of the results screen. The third city ends on a podium with a 3D trophy. Equal scores share a step, a number and a prize. A child who lost cheers beside the podium.
+- **Trophy show:** the winner stands on the free left side of the results screen. The third city ends on a podium with a 3D trophy. Equal scores share a step, a number and a prize. A child who lost cheers beside the podium. Confetti falls behind everybody, and the ring of light is hidden.
 - **Reduced motion:** use still pictures. Leave out wind, crowd movement, rain, snow, dust, bolts, slow motion, camera life and flashes. For everyone, no effect flashes a large area more than twice per second.
-- **Player in view:** no effect may cover the player's back. Start bursts on a circle around the player. Colored light partly covers what is behind it, so gold stays gold on grass.
+- **Player in view:** no effect may cover the player's back. Small effects shrink away in front of it. A knocked-out player is drawn in front of the car that hit them. Start bursts on a circle around the player. Colored light partly covers what is behind it, so gold stays gold on grass.
 - **Materials:** each material does its own light, haze and color grading, so the picture matches with and without the glow pass. Set `haze`, `weathered` and `shadeFrom` as options, and never redefine shader functions.
 - **Budget:** at the normal quality step, a frame uses at most 120 draw calls in the median, 160 at peak, and 350,000 triangles. Build and warm up everything during loading. Nothing compiles a shader or uploads a texture during play.
 

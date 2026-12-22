@@ -3,6 +3,7 @@ import { ground } from "../field.ts";
 import type { Player } from "../game.ts";
 import type { Kit } from "./action-kit.ts";
 import { swatch } from "./parts.ts";
+import { clearOfBack, right } from "./sight.ts";
 
 type Beat = {
   kind: "wave" | "icon" | "spike" | "glow" | "column" | "fleck" | "comet" | "bolt" | "ray";
@@ -24,6 +25,8 @@ type Beat = {
   picture: number;
   opacity: number;
   push: number;
+  /** An icon beside its place: units to the right on the screen. */
+  side: number;
   age: number;
   ttl: number;
   /** Player that a comet flies to, or that an icon stays above; -1 for none. */
@@ -38,7 +41,7 @@ type Options = Partial<Omit<Beat, "kind" | "x" | "y" | "z" | "color">> & {
 const LIMIT = 220;
 const START = {
   vx: 0, vy: 0, vz: 0, fall: 0, drag: 0, size: 1, to: 1, width: 0.5, spin: 0,
-  turn: 0, picture: 0, opacity: 1, push: 0, age: 0, ttl: 0.6, home: -1,
+  turn: 0, picture: 0, opacity: 1, push: 0, side: 0, age: 0, ttl: 0.6, home: -1,
 };
 
 /** Out quickly, a little too far, and back. */
@@ -46,6 +49,9 @@ const spring = (t: number) => {
   const u = Math.min(1, t) - 1;
   return 1 + 2.7 * u * u * u + 1.7 * u * u;
 };
+/** A bolt strikes at full width and gets thin. */
+export const boltWidth = (t: number) =>
+  t < 0.1 ? 0.4 + t * 9 : Math.max(0, 1 - (t - 0.1) / 0.9) ** 0.7;
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 
 /** Timed pictures, waves, sparks and lights. One fixed pool, no allocation per
@@ -81,9 +87,9 @@ export function timeline(kit: Kit) {
       }
       case "icon": {
         const p = players[b.home];
-        const x = p ? p.x : b.x,
-          z = p ? p.z : b.z,
-          y = (p ? ground(x, z) + b.y : b.y) + (calm ? 0 : easeOut(t) * b.vy);
+        const x = (p ? p.x : b.x) + right.x * b.side,
+          z = (p ? p.z : b.z) + right.z * b.side,
+          y = (p ? ground(p.x, p.z) + b.y : b.y) + (calm ? 0 : easeOut(t) * b.vy);
         const pop = calm ? 1 : spring(t * 5) * Math.min(1, (1 - t) * 5);
         const tilt = calm ? 0 : Math.sin(t * 9) * 0.14 * (1 - t);
         // Signs lie over all light, so the picture keeps its colors.
@@ -108,6 +114,7 @@ export function timeline(kit: Kit) {
         const from = b.size + (b.to - b.size) * easeOut(t),
           length = (b.to - b.size) * 0.62 * (1 - t * 0.8),
           at = from + length / 2;
+        if (clearOfBack(b.x + b.vx * at, b.y + b.vy * at, b.z + b.vz * at, length) < 0.5) break;
         kit.cards.along(b.picture, b.x + b.vx * at, b.y + b.vy * at, b.z + b.vz * at, b.vx * length, b.vy * length, b.vz * length, b.width * (1 - t * t), b.color, b.opacity);
         break;
       }
@@ -118,8 +125,7 @@ export function timeline(kit: Kit) {
         kit.lights.column(b.x, b.y, b.z, b.width * (1 - t * 0.6), b.size, b.color, b.opacity * (1 - t));
         break;
       case "bolt": {
-        const width = calm ? 1 - t : t < 0.1 ? 0.4 + t * 9 : Math.max(0, 1 - (t - 0.1) / 0.9) ** 0.7;
-        kit.bolt(b.x, b.y, b.z, b.size, b.width * width);
+        kit.bolt(b.x, b.y, b.z, b.size, b.width * (calm ? 1 - t : boltWidth(t)));
         break;
       }
       case "fleck": {
@@ -138,7 +144,8 @@ export function timeline(kit: Kit) {
           b.vz *= 0.6;
         }
         b.turn += b.spin * dt;
-        const size = (b.size + (b.to - b.size) * t) * Math.min(1, (1 - t) * 3.5);
+        const size = (b.size + (b.to - b.size) * t) * Math.min(1, (1 - t) * 3.5) * clearOfBack(b.x, b.y, b.z, b.size);
+        if (size < 0.01) break;
         // Paper and blades turn over in the air, so their width breathes.
         const flip = b.width < 0 ? Math.abs(Math.cos(b.turn * 1.7)) * 0.85 + 0.15 : 1;
         kit.cards.face(b.picture, b.x, b.y, b.z, size * flip, b.color, b.opacity, b.turn, b.push, size);
@@ -158,9 +165,11 @@ export function timeline(kit: Kit) {
         b.x = x;
         b.y = y;
         b.z = z;
+        const free = clearOfBack(x, y, z, b.size);
+        if (free < 0.05) break;
         if (dt > 0 && t > 0.02)
-          kit.cards.along(b.push, (x + px) / 2, (y + py) / 2, (z + pz) / 2, (x - px) * 3.2, (y - py) * 3.2, (z - pz) * 3.2, b.size * 0.8, b.color, 0.7);
-        kit.cards.face(b.picture, x, y, z, b.size * (1 - t * 0.35), b.color, 1, t * 9, 0.4);
+          kit.cards.along(b.push, (x + px) / 2, (y + py) / 2, (z + pz) / 2, (x - px) * 3.2, (y - py) * 3.2, (z - pz) * 3.2, b.size * 0.8 * free, b.color, 0.7);
+        kit.cards.face(b.picture, x, y, z, b.size * (1 - t * 0.35) * free, b.color, 1, t * 9, 0.4);
         break;
       }
     }

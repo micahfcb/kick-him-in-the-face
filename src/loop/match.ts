@@ -24,6 +24,8 @@ export function createMatch(team: number, difficulty: Difficulty) {
     wheel: false,
     /** The short text under the score. */
     message: "",
+    /** The pictures of what knocked the player out are on screen. */
+    showCause: false,
     /** The power the player saves for. It lasts for the cup. */
     goal: null as Power | null,
     /** Which hints this cup still needs. */
@@ -69,17 +71,21 @@ export function createMatch(team: number, difficulty: Difficulty) {
       const live = players.filter((p) => p.alive && p.id !== 0);
       const next = (live.findIndex((p) => p.id === watch) + 1) % live.length;
       match.game.watch = live[next]?.id ?? 0;
+      match.showCause = false;
       match.changed();
     },
     toggleFast() {
       match.fast = !match.fast;
-      if (match.fast) match.coach.did("watch");
+      if (match.fast) {
+        match.coach.did("watch");
+        match.showCause = false;
+      }
       match.changed();
     },
   };
   function start(game: Game) {
     match.game = game;
-    match.fast = false;
+    match.fast = match.showCause = false;
     match.message = "";
     match.tally.startRound();
     match.input.reset();

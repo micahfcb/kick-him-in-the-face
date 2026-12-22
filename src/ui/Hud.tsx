@@ -55,7 +55,7 @@ export function Hud({
       <div className="game-message" role="status" hidden={finished}>
         {!me.alive ? (
           <>
-            {match.tally.out && g.watch === 0 && (
+            {match.tally.out && match.showCause && (
               <KnockoutCard game={g} out={match.tally.out} />
             )}
             <strong>

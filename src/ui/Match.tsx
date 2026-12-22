@@ -207,6 +207,7 @@ export function MatchScreen({
       )}
       {sheet === "pause" && (
         <PauseSheet
+          team={team}
           steering={steering}
           saved={saved}
           difficulty={match.game.difficulty}
@@ -224,7 +225,14 @@ export function MatchScreen({
         />
       )}
       {sheet === "targets" && (
-        <TargetSheet match={match} onClose={closeSheet} />
+        <TargetSheet
+          match={match}
+          view={{
+            width: canvas.current!.clientWidth,
+            height: canvas.current!.clientHeight,
+          }}
+          onClose={closeSheet}
+        />
       )}
       {error && <Recovery message={error} />}
     </>

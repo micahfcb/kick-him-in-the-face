@@ -75,7 +75,10 @@ export function arenaView(scene: T.Scene) {
   });
   const spark = new T.Object3D();
   return {
-    draw({ game, hero, elapsed, reduce }: Frame) {
+    draw({ game, hero, elapsed, reduce, show }: Frame) {
+      // The results have the pitch for themselves: no light before the faces.
+      boundary.visible = sparks.visible = !show;
+      if (show) return;
       const { radius } = game;
       boundary.scale.set(radius, 1, radius);
       const nearEdge = radius - Math.hypot(hero.x, hero.z) < 4;

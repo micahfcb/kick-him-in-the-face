@@ -1,10 +1,11 @@
 import { rivalTarget } from "./aiming.ts";
-import { freeBall, kick } from "./balls.ts";
+import { nearestBall, kick } from "./balls.ts";
 import { kickSpeed } from "./flight.ts";
 import { clamp, direction, distance } from "./geometry.ts";
 import { move } from "./movement.ts";
 import { usePowerFor } from "./powers.ts";
 import { goalAt, inGoal } from "./shelters.ts";
+import { onScreen } from "./sight.ts";
 import { habits } from "./skill.ts";
 import { closing, random, state } from "./state.ts";
 import {
@@ -53,17 +54,6 @@ const CRATE_PULL = 30;
 /** Closer than this, a ball arrives before anyone can react to the swing. */
 const ELBOW_ROOM = 7.5;
 
-/** Inside the narrow part of the camera view, which starts well behind the child. */
-function onScreen(g: Game, p: Player) {
-  const me = g.players[0],
-    x = Math.sin(g.yaw),
-    z = -Math.cos(g.yaw);
-  const dx = p.x - me.x + x * 14,
-    dz = p.z - me.z + z * 14;
-  const depth = dx * x + dz * z;
-  return depth > 10 && Math.abs(dx * z - dz * x) < depth * 0.55;
-}
-
 /** A swing holds the rival in place with its direction fixed. True while it lasts. */
 function swing(g: Game, p: Player, dt: number): boolean {
   const dir = p.windupDir;
@@ -99,7 +89,7 @@ export function bot(g: Game, p: Player, dt: number) {
     let dx = 0,
       dz = 0;
     const q = rivalTarget(g, p);
-    const b = p.ball === null ? freeBall(g, p) : undefined;
+    const b = p.ball === null ? nearestBall(g, p) : undefined;
     const route = p.ball !== null ? q : b;
     const routeDistance = route ? distance(p, route) : Infinity;
     if (route) {

@@ -10,10 +10,9 @@ import type { Frame } from "./frame.ts";
 import type { Particles } from "./particles.ts";
 import { swatch, white } from "./parts.ts";
 import type { ShadowMaterials } from "./shadows.ts";
+import { inSight } from "./sight.ts";
 import { toon } from "./toon.ts";
 import {
-  inSight,
-  openSight,
   rigValue,
   vehicleGeometry,
   vehicleInk,
@@ -222,7 +221,6 @@ export function carsView(
     },
     draw(frame: Frame) {
       const { game, dt, reduce } = frame;
-      openSight(frame);
       for (const car of rigs.keys()) if (!game.cars.includes(car)) rigs.delete(car);
       for (const { body, line } of Object.values(models)) {
         body.begin();

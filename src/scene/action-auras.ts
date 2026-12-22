@@ -2,16 +2,19 @@ import * as T from "three";
 import { ground } from "../field.ts";
 import { playerScale, type Ball, type Player } from "../game.ts";
 import { actionKit, cell } from "./action-kit.ts";
-import { POWER_COLOR } from "./action-powers.ts";
+import { BESIDE, POWER_COLOR } from "./action-powers.ts";
 import { Batch } from "./batch.ts";
 import type { Frame } from "./frame.ts";
 import type { Particles } from "./particles.ts";
 import { swatch, white } from "./parts.ts";
+import { inTheWay, right } from "./sight.ts";
 import { unlit } from "./toon.ts";
 
 const SHIELD = 0,
   ARMOR = 1,
-  GHOST = 2;
+  GHOST = 2,
+  /** Added for the player we follow: a gold rim, like the gold ring on the turf. */
+  OWN = 3;
 
 /** Bubble, honeycomb and mist around a player, all in one draw. */
 function bubbleMaterial() {
@@ -34,6 +37,8 @@ function bubbleMaterial() {
       surface: /* glsl */ `
         vec3 n = normalize(vOut);
         float style = floor(vStyle), show = (vStyle - style) * 1.02;
+        float own = step(2.5, style);
+        style -= own * 3.0;
         float rim = 1.0 - abs(dot(n, normalize(vToEye)));
         float line = smoothstep(0.52, 0.58, rim), ink = smoothstep(0.7, 0.75, rim);
         if (style < 0.5) {
@@ -43,8 +48,8 @@ function bubbleMaterial() {
           float shine = smoothstep(0.965, 0.975, dot(n, normalize(eye * 0.55 - right * 0.62 + up * 0.56)))
             + smoothstep(0.991, 0.995, dot(n, normalize(eye * 0.55 - right * 0.3 + up * 0.78)));
           alpha = 0.12 + rim * rim * 0.4 + line * 0.5;
-          albedo = mix(albedo, vec3(1.0), max(line * 0.6, min(shine, 1.0)));
-          alpha = max(alpha, min(shine, 1.0) * 0.9);
+          albedo = mix(albedo, vec3(1.0), max(line * 0.6, min(shine, 1.0) * own));
+          alpha = max(alpha, min(shine, 1.0) * 0.9 * own);
         } else if (style < 1.5) {
           float cells = comb(vec2(atan(n.x, n.z) * 2.55, n.y * 3.4 + uTime * 0.25));
           float wire = 1.0 - smoothstep(0.05, 0.1, cells);
@@ -59,6 +64,9 @@ function bubbleMaterial() {
           alpha = rim * 0.75 * smoothstep(0.95, 0.1, n.y + wave);
           albedo = mix(albedo, vec3(1.0), line * 0.4);
         }
+        float gold = smoothstep(0.55, 0.59, rim) * own * step(style, 1.5);
+        albedo = mix(albedo, vec3(1.0, 0.62, 0.06), gold);
+        alpha = max(alpha, gold * 0.95);
         // A painted edge, so that it also reads on snow.
         ink *= style < 1.5 ? 0.85 : 0.4;
         albedo = mix(albedo, vec3(0.01, 0.07, 0.22), ink);
@@ -90,26 +98,33 @@ export function aurasView(scene: T.Scene, particles: Particles) {
     back = cell("power-boomerang"),
     chevron = cell("chevron");
 
-  function bubble(p: Player, y: number, size: number, style: number, color: string, left: number, elapsed: number, reduce: boolean) {
+  function bubble(p: Player, y: number, size: number, style: number, color: string, left: number, { elapsed, reduce, hero }: Frame) {
     // The last second and a half blinks slowly, so that nobody is surprised.
     const show = left < 1.5 && !reduce ? 0.5 + 0.45 * Math.sin(elapsed * 10) : 0.95;
+    // A rival's shield around or before the player would look like their own.
+    const own = p.id === hero.id,
+      thin = own ? 0 : inTheWay(p.x, y - 0.25 * size, p.z, 1.4 * size, 2.8 * size, 1.4 * size);
     const breath = reduce ? 1 : 1 + Math.sin(elapsed * 3) * 0.02;
     spot.position.set(p.x, y + 1.15 * size, p.z);
     spot.rotation.set(0, 0, 0);
     spot.scale.setScalar(size * breath);
     spot.updateMatrix();
-    bubbles.add(spot.matrix, swatch(color), style + Math.max(0.02, show));
+    bubbles.add(spot.matrix, swatch(color), style + (own ? OWN : 0) + Math.max(0.02, show * (1 - 0.65 * thin)));
   }
+
+  /** The picture of a power that lasts, where its large picture was. */
+  const beside = (picture: number, p: Player, y: number) =>
+    kit.cards.face(picture, p.x + right.x * BESIDE.side, y + BESIDE.y, p.z + right.z * BESIDE.side, 1.05);
 
   function aura(p: Player, frame: Frame) {
     const { elapsed, reduce, dt, game } = frame;
     const y = ground(p.x, p.z),
       size = playerScale(p),
       own = p.id === frame.hero.id;
-    if (p.shield) bubble(p, y, size, SHIELD, POWER_COLOR.shield, 9, elapsed, reduce);
-    if (p.armor > 0) bubble(p, y, size * 1.08, ARMOR, POWER_COLOR.armor, p.armor, elapsed, reduce);
+    if (p.shield) bubble(p, y, size, SHIELD, POWER_COLOR.shield, 9, frame);
+    if (p.armor > 0) bubble(p, y, size * 1.08, ARMOR, POWER_COLOR.armor, p.armor, frame);
     if (p.ghost > 0) {
-      bubble(p, y, size * 1.02, GHOST, POWER_COLOR.ghost, p.ghost, elapsed, reduce);
+      bubble(p, y, size * 1.02, GHOST, POWER_COLOR.ghost, p.ghost, frame);
       if (dt > 0 && p.moving && Math.random() < dt * 7) puffs(p.x - p.dx, p.z - p.dz, POWER_COLOR.ghost, 1, 0.8, 0.6);
     }
     if (p.freeze > 0) {
@@ -155,7 +170,7 @@ export function aurasView(scene: T.Scene, particles: Particles) {
         const t = (pull + j * 0.5) % 1;
         kit.hoops.ring(p.x, p.z, 1.2 + (1 - t) * 5, 0.24, pink, t * 0.9, 1, elapsed, 0.07, true);
       }
-      kit.cards.face(magnet, p.x, y + 2.9 * size + Math.sin(elapsed * 4) * (reduce ? 0 : 0.08), p.z, 1.05, undefined, 1, 0, 0.4);
+      beside(magnet, p, y + Math.sin(elapsed * 4) * (reduce ? 0 : 0.08));
     }
     if (p.grow > 0) {
       const gold = swatch(POWER_COLOR.grow);
@@ -168,7 +183,7 @@ export function aurasView(scene: T.Scene, particles: Particles) {
         t = reduce ? 0.6 : (elapsed * 0.32) % 1;
       kit.hoops.ring(p.x, p.z, 2.5, 0.34, pale, 1, game.slow / 7);
       kit.hoops.ring(p.x, p.z, 2.6 + t * 9, 0.4, pale, (1 - t) * 0.7);
-      kit.cards.face(clock, p.x, y + 2.9 * size, p.z, 1.05, undefined, 1, 0, 0.4);
+      beside(clock, p, y);
     }
     if (p.armed) armed(p, y, elapsed, reduce);
   }

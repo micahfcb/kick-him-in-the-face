@@ -5,6 +5,7 @@ import { timeline } from "./action-fx.ts";
 import { Batch } from "./batch.ts";
 import type { Frame } from "./frame.ts";
 import { swatch, white } from "./parts.ts";
+import { clearOfBack } from "./sight.ts";
 import { toon } from "./toon.ts";
 
 const LIMIT = 96;
@@ -130,6 +131,10 @@ export function particleBursts(parent: T.Object3D, calm: () => boolean) {
           place.rotation.z += step * 3;
           place.scale.setScalar(Math.max(0.01, (1 - t) * 0.23));
         }
+        const { x, y, z } = place.position,
+          free = clearOfBack(x, y, z, place.scale.x);
+        if (free < 0.05) continue;
+        place.scale.multiplyScalar(free);
         place.updateMatrix();
         batch.add(place.matrix, p.color);
       }

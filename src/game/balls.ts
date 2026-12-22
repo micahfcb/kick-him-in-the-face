@@ -86,14 +86,16 @@ export function kick(
   );
 }
 
-export function freeBall(g: Game, p: Player): Ball | undefined {
+/** Loose, slow and up for grabs. */
+export const isFree = (b: Ball) =>
+  b.holder === null && !b.hot && !boomerangs.has(b) && Math.hypot(b.vx, b.vz) < 5;
+
+/** The nearest loose ball. Rivals run to it. */
+export function nearestBall(g: Game, p: Player): Ball | undefined {
   let nearest: Ball | undefined,
     best = Infinity;
   for (const b of g.balls)
-    if (
-      b.holder === null && !b.hot && !boomerangs.has(b) &&
-      Math.hypot(b.vx, b.vz) < 5
-    ) {
+    if (isFree(b)) {
       const d = distance(p, b);
       if (d < best) {
         nearest = b;
@@ -174,7 +176,7 @@ function returnBall(g: Game, b: Ball, index: number, dt: number): boolean {
 }
 
 /** How close player 0 must come to a loose ball. Rivals need 1.04. */
-const REACH = 1.9;
+export const REACH = 1.9;
 
 export function balls(g: Game, dt: number, hazardDt = dt) {
   const s = state(g);

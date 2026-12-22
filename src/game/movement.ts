@@ -1,13 +1,13 @@
 import {
   approach,
-  chaseSpin,
   edgeAssist,
   runDemand,
   turnRate,
 } from "../motion.ts";
 import { aim } from "./aiming.ts";
-import { freeBall, kick } from "./balls.ts";
-import { clamp, distance } from "./geometry.ts";
+import { kick } from "./balls.ts";
+import { pickBall, steerChase } from "./chase.ts";
+import { clamp } from "./geometry.ts";
 import { inGoal } from "./shelters.ts";
 import { state } from "./state.ts";
 import type { Game, Input, Player } from "./types.ts";
@@ -51,17 +51,13 @@ export function controlPlayer(g: Game, p: Player, input: Input, dt: number) {
   let drive = automaticStop ? 0 : runDemand(steer, throttle);
   let spin = 0;
   const chase = chasing(g, p, input, steer, throttle);
+  pickBall(g, p);
   if (p.freeze <= 0) {
-    const b = chase ? freeBall(g, p) : undefined;
-    if (b && distance(b, p) > 0.65) {
-      const desired = Math.atan2(b.x - p.x, -(b.z - p.z));
-      const delta = Math.atan2(
-        Math.sin(desired - g.yaw),
-        Math.cos(desired - g.yaw),
-      );
-      spin = chaseSpin(s.spin, delta, dt);
+    const run = chase ? steerChase(g, p, dt) : null;
+    if (run) {
+      spin = run.spin;
       g.yaw += spin * dt;
-      drive = 0.2 + 0.8 * Math.max(0, Math.cos(delta));
+      drive = run.drive;
     } else {
       const assist = inGoal(g, p)
         ? 0

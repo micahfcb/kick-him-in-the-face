@@ -203,6 +203,10 @@ test("the podium holds the best three, and a child that lost is still there", ()
     assert.equal(stood.get(15)!.act, "trophy");
     assert.ok(["clap", "cheer"].includes(stood.get(0)!.act));
     assert.ok(scene.getObjectByName("trophy")!.visible);
+    // Paper falls behind everybody on stage, never before a face.
+    const paper = scene.getObjectByName("confetti") as T.InstancedMesh,
+      rear = Math.min(...[...stood.values()].map((at) => at.z));
+    for (let i = 0; i < paper.count; i++) assert.ok(paper.instanceMatrix.array[i * 16 + 14]! < rear);
     // The winner stands in the middle of the free left part.
     const p = new T.Vector3(stood.get(15)!.x, height(15) + 1, game.players[15]!.z);
     camera.updateMatrixWorld();

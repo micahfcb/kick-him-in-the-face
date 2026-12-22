@@ -19,12 +19,24 @@ import type { Particles } from "./particles.ts";
 import { gold, ringGeometry, ringMaterial, swatch, white } from "./parts.ts";
 import { release } from "./release.ts";
 import type { ShadowMaterials } from "./shadows.ts";
-import { inkMaterial, toon, type ToonMaterial } from "./toon.ts";
+import { inTheWay, openSight, SCREEN_DOOR } from "./sight.ts";
+import { addHooks, inkMaterial, toon, type ToonMaterial } from "./toon.ts";
 
 /** Beyond this distance from the camera an athlete is under 150 pixels tall. */
 const FINE_DISTANCE = 17;
 /** Beyond this one the silhouette line is thinner than half a pixel. */
 const INK_DISTANCE = 58;
+
+/** See-through like a glass figure: thin inside, denser along the edge. */
+const thinning = (uThin: T.IUniform<number>) => ({
+  uniforms: { uThin },
+  surfaceHead: `uniform float uThin; ${SCREEN_DOOR}`,
+  surface: /* glsl */ `
+    if (uThin > 0.0) {
+      float facing = max(0.0, dot(normal, normalize(cameraPosition - vWorld)));
+      if (uThin * mix(0.2, 0.7, smoothstep(0.25, 0.6, facing)) > screenDoor(gl_FragCoord.xy)) discard;
+    }`,
+});
 
 type Knockout = { age: number; burst: boolean; landed: boolean; kind: Reaction };
 
@@ -36,6 +48,10 @@ export type Actor = ReturnType<typeof makeAthlete> & {
   pose: Moves["pose"];
   nearby: boolean;
   knockout: Knockout | null;
+  /** 0 is solid, 1 is see-through: this player hides the one we follow. */
+  thin: T.IUniform<number>;
+  /** Draw in front of the whole scene. */
+  first: { value: boolean };
   /** For the ceremony: stand at this world height, upright, visible and full
    * size, also when knocked out. Yaw 0 looks toward -z. */
   stand(x: number, y: number, z: number, yaw: number): void;
@@ -98,6 +114,10 @@ export function playersView(
     const root = new T.Group();
     const rig = makeAthlete(p.id, p.color, accent, outline);
     rig.mesh.customDepthMaterial = shadows.skinned;
+    const thin = { value: 0 },
+      first = { value: false };
+    addHooks(rig.mesh.material as ToonMaterial, thinning(thin));
+    if (p.id === 0) inFront([rig.mesh, rig.hull], first);
     root.add(rig.body);
     // Skip the bones and nodes of everybody who is not drawn.
     const update = root.updateMatrixWorld;
@@ -114,6 +134,8 @@ export function playersView(
       pose: memory.pose,
       nearby: true,
       knockout: null,
+      thin,
+      first,
       stand(x, y, z, yaw) {
         root.visible = true;
         root.position.set(x, y, z);
@@ -124,6 +146,21 @@ export function playersView(
         athleteDetail(rig.mesh, true);
       },
     };
+  }
+
+  /** While `on`, models take the nearest slice of the depth range: they still
+   * hide their own back, and nothing else can stand before them. */
+  function inFront(models: T.Object3D[], on: { value: boolean }) {
+    for (const m of models) {
+      const before = m.onBeforeRender;
+      m.onBeforeRender = (renderer, ...rest) => {
+        before.call(m, renderer, ...rest);
+        if (on.value) renderer.getContext().depthRange(0, 0.02);
+      };
+      m.onAfterRender = (renderer) => {
+        if (on.value) renderer.getContext().depthRange(0, 1);
+      };
+    }
   }
 
   /** The body, its outline and one shadow material are shared by everybody. */
@@ -280,6 +317,7 @@ export function playersView(
     },
     draw(frame: Frame) {
       const { game, hero, camera, mood } = frame;
+      openSight(frame);
       const { haze, edge, line, rim } = mood.figures;
       outline.line.value.z = line;
       outline.line.value.w = edge;
@@ -299,13 +337,20 @@ export function playersView(
           run(m, p, frame, nearby);
         } else fall(m, p, frame);
         if (!m.root.visible) continue;
+        // The child who is out has to see it, also behind the car that did it.
+        m.first.value = !p.alive && p.id === hero.id && !frame.show;
+        const { x, y, z } = m.root.position,
+          tall = m.body.scale.y;
+        const thin = (m.thin.value =
+          p.id === hero.id ? 0 : inTheWay(x, y + m.body.position.y, z, 0.5 * tall, 2.2 * tall));
         const far = camera.position.distanceTo(m.root.position) / Math.max(1, m.body.scale.x);
         const { uHaze, uRimPower } = (m.mesh.material as ToonMaterial).toon;
         uHaze.value = haze;
         uRimPower.value = far < INK_DISTANCE ? 1 : rim;
         athleteDetail(m.mesh, far < FINE_DISTANCE);
-        m.hull.visible = far < INK_DISTANCE;
-        if (p.alive && p.id === leader) crown(m, camera);
+        // Through a thin body its line would show the inside.
+        m.hull.visible = far < INK_DISTANCE && thin < 0.1;
+        if (p.alive && p.id === leader && thin < 0.5) crown(m, camera);
       }
       for (const b of batches) b.end();
     },

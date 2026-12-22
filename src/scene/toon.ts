@@ -59,20 +59,22 @@ function program(
   hooks: Hooks,
   write: (shader: T.WebGLProgramParametersWithUniforms) => void,
 ) {
-  const key = [
-    name,
-    hooks.vertexHead,
-    hooks.vertex,
-    hooks.place,
-    hooks.surfaceHead,
-    hooks.surface,
-    hooks.lit,
-  ].join("|");
+  // Joined on first use, after addHooks().
+  let key = "";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lightUniforms, uniforms, hooks.uniforms);
     write(shader);
   };
-  material.customProgramCacheKey = () => key;
+  material.customProgramCacheKey = () =>
+    (key ||= [
+      name,
+      hooks.vertexHead,
+      hooks.vertex,
+      hooks.place,
+      hooks.surfaceHead,
+      hooks.surface,
+      hooks.lit,
+    ].join("|"));
 }
 
 const VERTEX_START = /* glsl */ `
@@ -122,7 +124,18 @@ export type ToonMaterial = T.MeshBasicMaterial & {
     uHaze: { value: number };
     uShadeFrom: { value: number };
   };
+  /** The shader lines of this material. Change them with addHooks(). */
+  hooks: Hooks;
 };
+
+/** Add shader lines to a finished `toon` material, after its own lines. Call it
+ * before the material is drawn for the first time. */
+export function addHooks({ hooks }: ToonMaterial, more: Hooks) {
+  const { uniforms, ...lines } = more;
+  hooks.uniforms = { ...hooks.uniforms, ...uniforms };
+  for (const [name, code] of Object.entries(lines) as [Exclude<keyof Hooks, "uniforms">, string][])
+    hooks[name] = `${hooks[name] ?? ""}\n${code}`;
+}
 
 /** The one lit material of the game: painted light bands, colored shade, cast
  * shadows, cloud shadows, a crisp highlight, rim light, haze and grading.
@@ -139,14 +152,16 @@ export function toon(options: ToonOptions = {}): ToonMaterial {
     haze = 1,
     shadeFrom = 0,
     perCorner = false,
-    hooks = {},
+    hooks: given = {},
     ...basic
   } = options;
+  const hooks = { ...given };
   const material = new T.MeshBasicMaterial({
     ...basic,
     fog: false,
     toneMapped: false,
   }) as ToonMaterial;
+  material.hooks = hooks;
   material.toon = {
     uGloss: { value: gloss },
     uRimPower: { value: rim },

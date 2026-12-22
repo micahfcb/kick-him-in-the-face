@@ -119,7 +119,14 @@ export function momentsView(
         break;
       }
       case "power":
-        if (!e.power) break;
+        if (!e.power) {
+          // A shield took the lightning. The strike was real, so it shows as well.
+          if (e.player !== 0 && game.events.some((o) => o.power === "lightning")) {
+            strike(e.x, e.z, false, reduce);
+            beacons.strikes.add({ x: e.x, z: e.z, color: game.players[e.player]!.color }, true, true);
+          }
+          break;
+        }
         if (e.source !== undefined) {
           beacons.badge(e.player, elapsed);
           powers.use(e, frame);
@@ -136,6 +143,8 @@ export function momentsView(
         if (struck && e.source === 0)
           strike(e.x, e.z, game.events.find((o) => o.kind === "out") === e, reduce);
         else if (e.source === 0 && e.player !== 0) bigHit(e, frame);
+        if (e.source === 0 && e.player !== 0)
+          beacons.strikes.add({ x: e.x, z: e.z, color: game.players[e.player]!.color }, struck);
         else if (e.player === 0) ownExit(e.x, e.z);
         break;
       }
@@ -164,6 +173,7 @@ export function momentsView(
       for (const e of game.events) play(e, frame);
       powers.remember(frame);
       auras.draw(frame);
+      beacons.strikes.draw(frame);
       // The sky holds its breath: dark at once, and light again within a second.
       storm = Math.max(0, storm - Math.max(0, dt) / 1.05);
       const dark = Math.min(1, storm * 2);
