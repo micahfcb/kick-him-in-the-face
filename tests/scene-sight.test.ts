@@ -308,30 +308,82 @@ const back = (m: ReturnType<typeof match>) => {
   return { x: at(1).x, top: at(2.05).y, low: at(1).y };
 };
 
-test("no sign of a danger lies on the player's head or back, and none gets lost", () => {
+test("ground warnings stay clear of the player, with an edge handoff for moving dangers", () => {
   for (const [width, height] of [[1280, 800], [1024, 600], [667, 375]] as const) {
-    const m = match(false, width, height),
-      { game, hero } = m,
-      aerial = aerialVisuals(m.scene);
-    let last: number | null = null;
-    for (let z = 14; z < (height < 400 ? 24 : 27); z += 0.1) {
-      game.shots = [{ x: 9, z: -8, y: 14, tx: 0.2, tz: z, kind: "laser", remaining: 2, duration: 3.2 }];
-      m.view.update(game, hero, 1 / 60, false, width, height);
-      m.players.draw(m.frame);
-      aerial.draw(game, 1, true);
-      m.particles.draw(m.frame);
-      m.beacons.draw(m.frame, m.players.actors);
-      const sign = m.copies("signs").find((s) => s.depth > 2);
-      assert.ok(sign, `no sign at ${z}`);
-      const px = height / (2 * Math.tan(T.MathUtils.degToRad(m.view.camera.fov / 2))) / sign.depth,
-        half = (sign.size * px) / 2,
-        b = back(m);
-      const over = sign.y + half * 0.85 > b.top && sign.y - half * 0.85 < b.low && Math.abs(sign.x - b.x) < half * 0.5;
-      assert.ok(!over, `${width}: circle at ${z.toFixed(1)}`);
-      if (last !== null) assert.ok(Math.abs(sign.y - last) < height * 0.12, `a jump of ${sign.y - last} at ${z.toFixed(1)}`);
-      last = sign.y;
+    for (const kind of ["laser", "trap", "car"] as const) {
+      const m = match(false, width, height),
+        { game, hero } = m,
+        aerial = aerialVisuals(m.scene);
+      let last: number | null = null, handedOff = false, faded = false;
+      // A laser farther than this from the player is no danger to them.
+      const end = kind === "laser" ? hero.z + LASER_RADIUS + 5.9 : 34;
+      for (let z = 14; z < end; z += 0.2) {
+        if (kind === "laser")
+          game.shots = [{ x: 9, z: -8, y: 14, tx: 0.2, tz: z, kind: "laser", remaining: 2, duration: 3.2 }];
+        else if (kind === "trap")
+          game.pickups = [{ x: 5, z, kind: "trap", arm: 0 }];
+        else
+          game.cars = [{ ...car(5, z, "truck"), warning: 0 }];
+        m.view.update(game, hero, 1 / 60, false, width, height);
+        m.players.draw(m.frame);
+        aerial.draw(game, 1, true);
+        m.pickups.draw(m.frame);
+        m.cars.draw(m.frame);
+        m.particles.draw(m.frame);
+        m.beacons.draw(m.frame, m.players.actors);
+        const mesh = m.batch("signs"), values = mesh.geometry.getAttribute("instanceValue");
+        const signs = m.copies("signs").map((sign, i) => ({
+          ...sign, picture: Math.floor(values.getX(i)) % 64, opacity: values.getX(i) % 1,
+        })).filter((sign) => sign.picture !== cell("arrow"));
+        if (kind === "trap" && signs.length === 0) {
+          assert.equal(mesh.count, 0, "a trap has no edge arrow");
+          handedOff = true;
+          continue;
+        }
+        assert.equal(signs.length, 1, `${kind} at ${z.toFixed(1)}`);
+        const [sign] = signs;
+        if (sign!.depth < 2) {
+          assert.notEqual(kind, "trap", "a trap never gets an edge picture");
+          assert.equal(sign!.picture, cell(kind === "car" ? "car" : "laser"));
+          assert.ok(sign!.y < height && sign!.y > height * 0.5);
+          const arrow = m.copies("signs").find((_, i) => Math.floor(values.getX(i)) % 64 === cell("arrow"));
+          assert.ok(arrow && arrow.x >= 17 && arrow.x <= width - 17 && arrow.y <= height - 17);
+          handedOff = true;
+          continue;
+        }
+        assert.ok(!handedOff, "the warning stays on the edge after the pitch has left the view");
+        assert.equal(sign!.picture, cell("bang"));
+        faded ||= sign!.opacity < 0.9;
+        const px = height / (2 * Math.tan(T.MathUtils.degToRad(m.view.camera.fov / 2))) / sign!.depth,
+          half = (sign!.size * px) / 2,
+          b = back(m);
+        const over = sign!.y + half * 0.85 > b.top && sign!.y - half * 0.85 < b.low && Math.abs(sign!.x - b.x) < half * 0.5;
+        assert.ok(!over, `${width}: ${kind} at ${z.toFixed(1)}`);
+        if (last !== null) assert.ok(Math.abs(sign!.y - last) < height * 0.12);
+        last = sign!.y;
+      }
+      assert.ok(handedOff && faded, kind);
     }
   }
+});
+
+test("a danger far behind the player, or a car that still counts down, gives no edge cue", () => {
+  const cues = (add: (m: ReturnType<typeof match>) => void) => {
+    const m = match();
+    add(m);
+    m.draw(2);
+    const values = m.batch("signs").geometry.getAttribute("instanceValue");
+    return m.copies("signs").filter((_, i) => [cell("car"), cell("laser")].includes(Math.floor(values.getX(i)) % 64)).length;
+  };
+  const laser = (behind: number) => (m: ReturnType<typeof match>) =>
+    void m.game.shots.push({ x: 0, z: 0, y: 11, tx: m.hero.x, tz: m.hero.z + behind, kind: "laser", remaining: 3, duration: 3.2 });
+  const truck = (behind: number, warning: number) => (m: ReturnType<typeof match>) =>
+    void m.game.cars.push({ ...car(m.hero.x, m.hero.z + behind, "truck"), warning });
+  assert.equal(cues(laser(9)), 1);
+  assert.equal(cues(laser(30)), 0);
+  assert.equal(cues(truck(12, 0)), 1);
+  assert.equal(cues(truck(30, 0)), 0);
+  assert.equal(cues(truck(12, 2)), 0);
 });
 
 test("a crate that lands on the player turns see-through, and a crate beside does not", () => {

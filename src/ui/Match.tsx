@@ -80,7 +80,10 @@ export function MatchScreen({
     if (next === "powers") match.coach.did("power");
     setSheet(next);
   };
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => {
+    if (sheet === "targets") match.clearLightningTargets();
+    setSheet(null);
+  };
 
   useLayoutEffect(() => {
     steer.current = steering;
@@ -243,7 +246,10 @@ export function MatchScreen({
       {available && sheet === "powers" && (
         <PowerSheet
           match={match}
-          onTargets={() => setSheet("targets")}
+          onTargets={() => {
+            match.clearLightningTargets();
+            setSheet("targets");
+          }}
           onClose={closeSheet}
         />
       )}

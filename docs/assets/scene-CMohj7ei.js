@@ -1,0 +1,1 @@
+export{t as createScene}from"./scene-CXJvTOWw.js";

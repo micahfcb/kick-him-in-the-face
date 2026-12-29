@@ -1,5 +1,6 @@
 import * as T from "three";
 import { ATLAS, cell, COUNTDOWN, paintAtlas, type Picture } from "./action-atlas.ts";
+import type { Frame } from "./frame.ts";
 import { ground } from "../field.ts";
 import { swatch } from "./parts.ts";
 import { Batch } from "./batch.ts";
@@ -430,8 +431,25 @@ function createKit(root: T.Object3D) {
     b.end();
     b.begin();
   };
-  let late = false;
-  const danger = new Set([cell("bang"), cell("flake"), ...COUNTDOWN]);
+  let late = false, groundCount = 0;
+  const bang = cell("bang"), flake = cell("flake");
+  const groundPictures = new Set([bang, ...COUNTDOWN]);
+  type GroundSign = {
+    picture: number; x: number; y: number; z: number; size: number;
+    color: T.Color; opacity: number; spin: number; push: number;
+  };
+  const groundSigns: GroundSign[] = [];
+  const foot = new T.Vector3();
+
+  function groundVisibility({ camera, width, height }: Frame, x: number, z: number) {
+    foot.set(x, ground(x, z), z).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -foot.z;
+    if (depth <= 6) return 0;
+    foot.applyMatrix4(camera.projectionMatrix);
+    if (foot.z >= 1) return 0;
+    const margin = Math.min((1 - Math.abs(foot.x)) * width / 2, (1 - Math.abs(foot.y)) * height / 2);
+    return Math.min(T.MathUtils.smoothstep(depth, 6, 10), T.MathUtils.smoothstep(margin, 24, 72));
+  }
   return {
     cards: near,
     /** In front of everything and without haze: signs at the edge of the screen. */
@@ -439,9 +457,31 @@ function createKit(root: T.Object3D) {
       batch: over.batch,
       /** Over a thing on the pitch. It never lies on the player's head or back. */
       face(picture: number, x: number, y: number, z: number, size: number, color = white, opacity = 1, spin = 0, push = 0) {
-        if (!showDangerSigns() && danger.has(picture)) return;
+        const onGround = groundPictures.has(picture);
+        if (!showDangerSigns() && (onGround || picture === flake)) return;
+        if (late && onGround) {
+          const sign = { picture, x, y, z, size, color, opacity, spin, push };
+          if (groundCount < groundSigns.length) Object.assign(groundSigns[groundCount]!, sign);
+          else groundSigns.push(sign);
+          groundCount++;
+          return;
+        }
         over.face(picture, x, y + aboveHead(x, y, z, size), z, size, color, opacity, spin, push);
       },
+      /** Draw the signs whose place on the pitch is in view. A sign that hands
+       * over to an edge cue stays readable until then. Any other sign fades out. */
+      ground(frame: Frame, handsOver: (x: number, z: number) => boolean) {
+        for (let i = 0; i < groundCount; i++) {
+          const { picture, x, y, z, size, color, opacity, spin, push } = groundSigns[i]!;
+          const visible = groundVisibility(frame, x, z);
+          if (!visible) continue;
+          const alpha = handsOver(x, z) ? 0.55 + 0.45 * visible : visible;
+          over.face(picture, x, y + aboveHead(x, y, z, size), z,
+            size * (0.68 + 0.32 * visible), color, opacity * alpha, spin, push);
+        }
+      },
+      /** This place on the pitch is out of view, so its sign is as well. */
+      outOfView: (frame: Frame, x: number, z: number) => groundVisibility(frame, x, z) === 0,
       /** At a fixed place on the screen. */
       fixed: over.face,
     },
@@ -477,7 +517,10 @@ function createKit(root: T.Object3D) {
     lateSigns() {
       late = true;
     },
-    sendSigns: () => send(over.batch),
+    sendSigns() {
+      send(over.batch);
+      groundCount = 0;
+    },
   };
 }
 export type Kit = ReturnType<typeof createKit>;

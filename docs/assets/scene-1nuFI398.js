@@ -1,1 +1,0 @@
-export{t as createScene}from"./scene-yx6VuUcW.js";

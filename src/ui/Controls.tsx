@@ -3,6 +3,7 @@ import type { PointerEvent } from "react";
 import { unlockAudio } from "../audio.ts";
 import { goalAt, powerBlock, powers } from "../game.ts";
 import type { Power } from "../game.ts";
+import { coachCue } from "../loop/coach.ts";
 import { goalProgress } from "../loop/goal.ts";
 import type { Match } from "../loop/match.ts";
 import { inverseTurn, presentationTurn } from "../orientation.ts";
@@ -31,6 +32,9 @@ export function Controls({
 }) {
   const g = useHud(match);
   const me = g.players[0];
+  const held = useSyncExternalStore(match.input.subscribe, match.input.held);
+  const hint = coachCue(match.coach.hint, held);
+  const showRetapLine = match.coach.hint === "retap" && !held;
   if (!me.alive || g.winner !== null) return null;
   return (
     <footer className="controls">
@@ -53,12 +57,10 @@ export function Controls({
         match={match}
         safe={goalAt(g, me) !== undefined}
         hasBall={me.ball !== null}
-        learned={g.time > 5}
+        learned={g.time > 5 && !showRetapLine}
         keyboardHints={keyboardHints}
       />
-      {match.coach.hint && (
-        <Coach hint={match.coach.hint} wheel={match.wheel} />
-      )}
+      {hint && <Coach hint={hint} wheel={match.wheel} />}
     </footer>
   );
 }

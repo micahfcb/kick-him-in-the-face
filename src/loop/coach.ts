@@ -5,6 +5,11 @@ import type { Game } from "../game.ts";
 const order = ["move", "kick", "chase", "power", "watch"] as const;
 type RegularHint = (typeof order)[number];
 export type Hint = RegularHint | "retap";
+
+/** Once the thumb lifts, show the ordinary tap cue until the kick lands. */
+export function coachCue(hint: Hint | null, held: boolean): Hint | null {
+  return hint === "retap" && !held ? "kick" : hint;
+}
 /** Seconds a player may wait before the picture appears. */
 const patience: Record<RegularHint, number> = {
   move: 2.5,

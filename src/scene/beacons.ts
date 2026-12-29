@@ -41,9 +41,14 @@ export function beaconsView(scene: T.Scene) {
     crown = cell("crown"),
     bolt = cell("bolt");
 
-  function point(frame: Frame, picture: number, target: { x: number; z: number }, danger: boolean) {
-    if (used >= CUES || findEdge(frame, target, spot).inside) return;
-    const { width, elapsed, reduce } = frame;
+  function point(frame: Frame, picture: number, target: { x: number; z: number }, danger: boolean, fromGround = false) {
+    if (used >= CUES) return;
+    const { width, height, elapsed, reduce } = frame;
+    if (findEdge(frame, target, spot).inside) {
+      if (!fromGround) return;
+      // The ground can leave below the frame before its lifted projection.
+      spot.y = height - (width > height ? 92 : Math.min(218, height * 0.3));
+    }
     let { x, y } = spot;
     for (let i = 0; i < used; i++) {
       const other = spots[i]!;
@@ -57,12 +62,18 @@ export function beaconsView(scene: T.Scene) {
     slot.x = x;
     slot.y = y;
     clearOfControls(frame, slot);
-    ({ x, y } = slot);
     const beat = reduce ? 0 : Math.max(0, Math.sin(elapsed * (danger ? 11 : 5)));
     const size = (danger ? 78 : 62) + beat * (danger ? 12 : 5);
     // The arrow sits outside the picture and points at the thing itself.
     const { ax, ay } = spot;
     const reach = size * 0.5 + 11 + beat * 5;
+    if (fromGround) {
+      // Leave room for the whole arrow, even when the danger is far to one side.
+      const half = size * 0.5;
+      slot.x = T.MathUtils.clamp(slot.x, Math.max(half, 18 - ax * reach), width - Math.max(half, 18 + ax * reach));
+      slot.y = T.MathUtils.clamp(slot.y, Math.max(half, 18 - ay * reach), height - Math.max(half, 18 + ay * reach));
+    }
+    ({ x, y } = slot);
     onScreen(kit, frame, arrow, x + ax * reach, y + ay * reach, 36, Math.atan2(-ax, -ay), swatch(danger ? "#ff4a38" : gold));
     onScreen(kit, frame, picture, x, y, size);
   }
@@ -114,13 +125,19 @@ export function beaconsView(scene: T.Scene) {
       if (!show && game.winner === null) {
         if (hero.alive) {
           threats(frame);
+          // Only a danger near the player hands its sign over to the edge.
+          const handsOver: { x: number; z: number }[] = [];
+          const warn = (picture: number, danger: { x: number; z: number }) => {
+            handsOver.push(danger);
+            if (kit.signs.outOfView(frame, danger.x, danger.z)) point(frame, picture, danger, true, true);
+          };
           for (const s of game.shots)
             if (
               s.kind === "laser" &&
               (Math.hypot(s.tx - hero.x, s.tz - hero.z) < LASER_RADIUS + 6 ||
                 laserOnRimPath(game, hero, s))
             ) {
-              point(frame, laser, { x: s.tx, z: s.tz }, true);
+              warn(laser, { x: s.tx, z: s.tz });
               break;
             }
           if (game.ice <= 0) {
@@ -132,14 +149,16 @@ export function beaconsView(scene: T.Scene) {
               best = d;
               near = c;
             }
-            if (near) point(frame, car, near, true);
+            if (near) warn(car, near);
           }
+          kit.signs.ground(frame, (x, z) => handsOver.some((place) => place.x === x && place.z === z));
           used += strikes.marks(frame, CUES - used);
           const crate = game.crates[0];
           if (crate) point(frame, present, crate, false);
           const loose = hero.ball === null && game.players[0]?.alive ? freeBall(game, hero) : undefined;
           if (loose && showLooseBallArrow()) point(frame, ball, loose, false);
         }
+        if (!hero.alive) kit.signs.ground(frame, () => false);
         const unit = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / height;
         for (let i = 1; i < actors.length; i++) {
           const rival = game.players[i],

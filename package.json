@@ -5,7 +5,16 @@
   "type": "module",
   "ghpApp": {
     "tier": 2,
-    "owner": "micahfcb"
+    "owner": "micahfcb",
+    "game": true,
+    "cover": "art/cover.webp",
+    "shots": [
+      "art/shot-5.webp",
+      "art/shot-2.webp",
+      "art/shot-3.webp",
+      "art/shot-1.webp",
+      "art/shot-4.webp"
+    ]
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",

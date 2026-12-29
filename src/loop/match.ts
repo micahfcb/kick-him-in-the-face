@@ -13,6 +13,8 @@ import { createTally } from "./tally.ts";
 export function createMatch(team: number, difficulty: Difficulty) {
   const listeners = new Set<() => void>();
   let version = 0;
+  let lightningPicks: number[] = [];
+  const lightningTargets = () => lightningPicks.filter((id) => match.game.players[id]?.alive);
   const match = {
     game: createGame(1, undefined, team, difficulty) as Game,
     input: createMatchInput(),
@@ -56,10 +58,26 @@ export function createMatch(team: number, difficulty: Difficulty) {
       match.goal = chooseGoal(match.goal, power);
       match.changed();
     },
+    lightningTargets,
+    clearLightningTargets() {
+      lightningPicks = [];
+    },
+    toggleLightningTarget(id: number) {
+      if (id === 0 || !match.game.players[id]?.alive) return;
+      const targets = lightningTargets();
+      lightningPicks = targets.includes(id)
+        ? targets.filter((other) => other !== id)
+        : [...targets.slice(-1), id];
+      match.changed();
+    },
+    zap() {
+      return match.buy("lightning", lightningTargets());
+    },
     /** Buys a power. The game's own event supplies the message and the sound. */
     buy(power: Power, targets?: number[]) {
       const bought = usePower(match.game, power, targets);
       if (bought) {
+        if (power === "lightning") match.clearLightningTargets();
         if (match.goal === power) match.goal = null;
         match.changed();
       }
@@ -88,6 +106,7 @@ export function createMatch(team: number, difficulty: Difficulty) {
     match.fast = match.showCause = false;
     match.message = "";
     match.tally.startRound();
+    match.clearLightningTargets();
     match.coach.resetChase();
     match.input.reset();
     match.changed();

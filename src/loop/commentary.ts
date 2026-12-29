@@ -1,7 +1,7 @@
 import { cities } from "../cities.ts";
 import { powerText } from "../ui/powerText.ts";
 import type { Voice } from "../voice.ts";
-import type { Hint } from "./coach.ts";
+import { coachCue, type Hint } from "./coach.ts";
 import { dangerNear } from "./danger.ts";
 import { goalProgress } from "./goal.ts";
 import type { Match } from "./match.ts";
@@ -74,14 +74,14 @@ export function createCommentary(match: Match, voice: Voice) {
         voice.say(threat === "car" ? "Watch out! Car!" : "Laser! Run!", "danger");
       }
     }
-    if (coach.hint !== hint) {
-      hint = coach.hint;
-      const shown = hint;
+    const shown = coachCue(coach.hint, match.input.held());
+    if (shown !== hint) {
+      hint = shown;
       if (shown)
         want(
           shown === "move" && match.wheel ? "Hold to run!" : hintLines[shown],
           now,
-          () => coach.hint === shown,
+          () => coachCue(coach.hint, match.input.held()) === shown,
         );
     }
     const { goal } = match;

@@ -167,8 +167,8 @@ export function TargetSheet({
   view: { width: number; height: number };
   onClose: () => void;
 }) {
-  const [targets, setTargets] = useState<number[]>([]);
-  const { game } = match;
+  const game = useHud(match);
+  const targets = match.lightningTargets();
   // Fixed while the sheet is open, so no rival moves away from a finger.
   const [rivals] = useState(() => whereabouts(game, view.width, view.height));
   const half = halfView(view.width, view.height);
@@ -177,11 +177,7 @@ export function TargetSheet({
       const { name } = game.players[id];
       voice.say(inView ? name : `${name}, ${side(angle)}`, "reply");
     }
-    setTargets(
-      targets.includes(id)
-        ? targets.filter((other) => other !== id)
-        : [...targets.slice(-1), id],
-    );
+    match.toggleLightningTarget(id);
   };
   return (
     <Modal title="Zap up to 2 rivals" onClose={onClose}>
@@ -193,6 +189,7 @@ export function TargetSheet({
       >
         {rivals.map((rival) => {
           const p = game.players[rival.id];
+          if (!p.alive) return null;
           const picked = targets.includes(p.id);
           return (
             <button
@@ -221,7 +218,7 @@ export function TargetSheet({
         className="btn-primary zap-action"
         disabled={!targets.length}
         onClick={() => {
-          if (!match.buy("lightning", targets)) return;
+          if (!match.zap()) return;
           voice.say(powerText.lightning.label, "reply");
           onClose();
         }}

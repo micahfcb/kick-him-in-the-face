@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { coachCue } from "../src/loop/coach.ts";
 import { createFeedback } from "../src/loop/feedback.ts";
 import { advance, startLoop } from "../src/loop/loop.ts";
 import { createMatch } from "../src/loop/match.ts";
@@ -343,6 +344,65 @@ test("the first long recovery shows one retap hint until a fresh kick", () => {
   give();
   run(match, 0.04);
   assert.equal(match.coach.hint, "power");
+});
+
+test("the held recovery shows lift, then just tap until an immediate or delayed kick", () => {
+  for (const delay of [0, 4]) {
+    const { match, me, drop, give } = calmMatch();
+    const { coach, input } = match;
+    const cue = () => coachCue(coach.hint, input.held());
+    drop();
+    input.pressKick(1);
+    run(match, 0.6);
+    give();
+    run(match, 0.04);
+    assert.equal(cue(), "retap");
+    input.releasePointer(1);
+    assert.equal(cue(), "kick");
+    if (delay) {
+      run(match, delay);
+      assert.equal(cue(), "kick");
+      // A held press that cannot kick keeps the lesson available.
+      me.freeze = 1;
+      input.pressKick(2);
+      run(match, 0.04);
+      assert.equal(cue(), "retap");
+      input.releasePointer(2);
+      assert.equal(cue(), "kick");
+      me.freeze = 0;
+    }
+    input.pressKick(3);
+    run(match, 0.02);
+    assert.notEqual(cue(), "retap");
+    assert.equal(me.ball, null);
+  }
+});
+
+test("Lightning picks survive graphics recovery and charge once for the living targets", (t) => {
+  const { browser, match, canvas, loop } = mount(t);
+  for (const now of [0, 1, 16]) browser.frame(now);
+  const { game } = match;
+  const me = game.players[0];
+  me.energy = 15;
+  game.goals.length = 0;
+  match.toggleLightningTarget(1);
+  match.toggleLightningTarget(2);
+  canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+  browser.frame(32);
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  browser.frame(48);
+  assert.deepEqual(match.lightningTargets(), [1, 2]);
+  game.players[1].alive = false;
+  assert.deepEqual(match.lightningTargets(), [2]);
+  assert.equal(match.zap(), true);
+  assert.equal(match.zap(), false);
+  assert.equal(me.energy, 10, "6 spent and 1 earned for the knockout");
+  const strikes = game.events.filter((event) => event.power === "lightning");
+  assert.deepEqual(strikes.map((event) => event.targets?.map(({ id }) => id)), [[2]]);
+  match.toggleLightningTarget(3);
+  match.clearLightningTargets();
+  assert.deepEqual(match.lightningTargets(), []);
+  loop.dispose();
 });
 
 test("the knockout picture receives the shot that actually hit", () => {
