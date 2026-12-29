@@ -1,5 +1,6 @@
 import { goalAt, LASER_RADIUS } from "../game.ts";
 import type { Game } from "../game.ts";
+import { laserOnRimPath } from "../game/rim.ts";
 
 export type Danger =
   | { kind: "laser" }
@@ -15,7 +16,8 @@ export function dangerNear(g: Game, reach = 24): Danger {
   const laser = g.shots.some(
     (s) =>
       s.kind === "laser" &&
-      Math.hypot(s.tx - me.x, s.tz - me.z) < LASER_RADIUS + 5,
+      (Math.hypot(s.tx - me.x, s.tz - me.z) < LASER_RADIUS + 5 ||
+        laserOnRimPath(g, me, s)),
   );
   if (laser) return { kind: "laser" };
   if (g.ice > 0) return null;

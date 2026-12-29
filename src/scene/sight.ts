@@ -21,7 +21,24 @@ const inverse = new T.Matrix4(),
 /** To the right on the screen, flat on the ground. */
 export const right = { x: 1, z: 0 };
 let watching = false,
-  open = false;
+  open = false,
+  danger = true,
+  looseBall = true;
+
+export function showDangerSigns() {
+  return danger;
+}
+
+export function showLooseBallArrow() {
+  return looseBall;
+}
+
+// The ball cartwheel returns to the turf at 0.74 seconds.
+export const LOOSE_BALL_DELAY = 0.74;
+
+export function letTumbleRead(age: number) {
+  if (age < LOOSE_BALL_DELAY) looseBall = false;
+}
 
 function measure(o: Outline, x: number, y: number, z: number, half: number, height: number) {
   point.set(x, y, z).applyMatrix4(inverse);
@@ -34,20 +51,24 @@ function measure(o: Outline, x: number, y: number, z: number, half: number, heig
   o.high = point.y / Math.max(0.4, -point.z);
 }
 
-/** Call once per frame, before anything asks about the view. */
-export function openSight({ game, hero, show, camera }: Frame) {
-  watching = !show && game.winner === null;
+/** Call before the scene asks about the view. The winner keeps the cutaway
+ * until the ceremony takes over the camera and clears the pitch. */
+export function openSight({ game, hero, show, camera }: Frame, hop = 0) {
+  const focus = game.players[game.winner ?? hero.id] ?? hero;
+  watching = !show;
+  danger = watching && game.winner === null;
+  looseBall = true;
   // A player who is out tumbles in front of everything. See players.ts.
-  open = watching && hero.alive;
-  const y = ground(hero.x, hero.z),
-    size = playerScale(hero);
-  sight.value.set(hero.x, y + 1.15, hero.z, open ? 1 : 0);
+  open = watching && focus.alive;
+  const y = ground(focus.x, focus.z) + hop,
+    size = playerScale(focus);
+  sight.value.set(focus.x, y + 1.15 * size, focus.z, open ? 1 : 0);
   inverse.copy(camera.matrixWorldInverse);
   const e = camera.matrixWorld.elements,
     flat = Math.hypot(e[0]!, e[2]!) || 1;
   right.x = e[0]! / flat;
   right.z = e[2]! / flat;
-  measure(you, hero.x, y, hero.z, 0.5 * size, 2.2 * size);
+  measure(you, focus.x, y, focus.z, 0.5 * size, 2.2 * size);
 }
 
 /** Room between two outlines on the screen, in units at the player's distance.

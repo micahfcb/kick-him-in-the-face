@@ -18,6 +18,8 @@ type Scene = {
 
 /** Start anyway if the graphics driver never reports that it is done. */
 const PREPARE_LIMIT = 10_000;
+const RECOVERY_LIMIT = 4_000;
+export type GraphicsState = "ready" | "lost" | "failed";
 /** Fast forward after a knockout. Costs under 4 ms a frame on a slow tablet. */
 export const FAST = 8;
 const HUD_INTERVAL = 100;
@@ -38,8 +40,9 @@ export function advance(match: Match, dt: number, tilt: number | null) {
   const empty = me.ball === null;
   const current = input.read(tilt, free);
   if (input.steering() || current.auto) coach.did("move");
+  const firstEvent = game.events.length;
+  if (!empty && current.chase && !current.kick) coach.recoveredWhileHeld();
   coach.chasing(current.chase && empty, dt);
-  if (current.kick && !empty && dt > 0) coach.did("kick");
   // An early Kick keeps waiting in the input until the ball is here.
   if (empty) current.kick = false;
   // Simulate through the actual presentation time. step() splits the
@@ -53,7 +56,14 @@ export function advance(match: Match, dt: number, tilt: number | null) {
     current.kick = false;
     remaining -= duration;
   }
-  if (empty) input.waitForBall(dt);
+  if (empty) {
+    input.waitForBall(dt);
+    if (me.ball !== null && current.chase && !input.kickQueued())
+      coach.recoveredWhileHeld();
+  }
+  for (let i = firstEvent; i < game.events.length; i++)
+    if (game.events[i].kind === "kick" && game.events[i].player === 0)
+      coach.kicked();
   coach.update(coachFacts(game), dt);
 }
 
@@ -62,6 +72,8 @@ export function startLoop(
   match: Match,
   {
     createScene,
+    canvas,
+    onGraphics,
     tilt,
     onReady,
     onFinish,
@@ -69,6 +81,8 @@ export function startLoop(
     feedback = createFeedback(match),
   }: {
     createScene: () => Scene;
+    canvas?: EventTarget;
+    onGraphics?: (state: GraphicsState) => void;
     /** The tilt turn from -1 to 1, or null when tilt steering is off. */
     tilt: () => number | null;
     /** The first frame is on the canvas. */
@@ -82,6 +96,9 @@ export function startLoop(
   let frame = 0;
   let opening = 0;
   let last = 0;
+  let lost = false;
+  let restoring = false;
+  let recovery = 0;
   let lastHud = 0;
   let outTime = 0;
   let finishTime = 0;
@@ -109,18 +126,40 @@ export function startLoop(
       game.watch = game.players.find((p) => p.alive && p.id !== 0)?.id ?? 0;
   }
 
+  function loseContext(event: Event) {
+    // Allows the browser to restore the same WebGL context.
+    event.preventDefault();
+    lost = true;
+    restoring = false;
+    last = 0;
+    match.input.reset();
+    onGraphics?.("lost");
+    window.clearTimeout(recovery);
+    recovery = window.setTimeout(() => onGraphics?.("failed"), RECOVERY_LIMIT);
+  }
+
+  function restoreContext() {
+    if (!lost) return;
+    restoring = true;
+    dirty = true;
+  }
+
+  canvas?.addEventListener("webglcontextlost", loseContext);
+  canvas?.addEventListener("webglcontextrestored", restoreContext);
+
   function animate(now: number) {
     frame = requestAnimationFrame(animate);
+    if (lost && !restoring) return;
     const party = finished === match.game && !globalThis.document?.hidden;
     if (!match.running && !dirty && !party) {
       last = now;
       return;
     }
     dirty = false;
-    const dt = last ? Math.min((now - last) / 1000, 0.08) : 0;
+    const dt = last && !restoring ? Math.min((now - last) / 1000, 0.08) : 0;
     last = now;
     try {
-      if (match.running) {
+      if (match.running && !restoring) {
         followSurvivor(dt);
         advance(match, dt * (scene!.tempo?.() ?? 1), tilt());
         feedback(now);
@@ -136,6 +175,11 @@ export function startLoop(
         scene!.celebrate(match.game, dt, { cup: match.game.round === 3 });
       else scene!.draw(match.game, match.running ? dt : 0);
       match.game.events.length = 0;
+      if (restoring) {
+        window.clearTimeout(recovery);
+        restoring = lost = false;
+        onGraphics?.("ready");
+      }
       if (!drawn) {
         drawn = true;
         onReady();
@@ -150,6 +194,7 @@ export function startLoop(
       }
     } catch (error) {
       match.running = false;
+      if (lost) restoring = false;
       finished = null;
       onError("play", error);
     }
@@ -166,15 +211,16 @@ export function startLoop(
         return;
       }
       const begin = () => {
-        clearTimeout(opening);
+        window.clearTimeout(opening);
         if (scene && !frame) frame = requestAnimationFrame(animate);
       };
       frame = 0;
       if (!scene.prepare) return begin();
       opening = window.setTimeout(begin, PREPARE_LIMIT);
       scene.prepare(match.game).then(begin, (error) => {
-        clearTimeout(opening);
-        if (scene) onError("open", error);
+        window.clearTimeout(opening);
+        if (lost) begin();
+        else if (scene) onError("open", error);
       });
     });
   });
@@ -188,7 +234,10 @@ export function startLoop(
     redraw,
     dispose() {
       cancelAnimationFrame(frame);
-      clearTimeout(opening);
+      window.clearTimeout(opening);
+      window.clearTimeout(recovery);
+      canvas?.removeEventListener("webglcontextlost", loseContext);
+      canvas?.removeEventListener("webglcontextrestored", restoreContext);
       window.removeEventListener("resize", redraw);
       scene?.dispose();
       scene = undefined;

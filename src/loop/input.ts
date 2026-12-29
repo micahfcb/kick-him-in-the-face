@@ -61,6 +61,7 @@ export function createMatchInput() {
 
   return {
     held,
+    kickQueued: () => kick,
     /** Changes on every reset, so the steering wheel can start again. */
     resets: () => resets,
     subscribe(listener: () => void) {

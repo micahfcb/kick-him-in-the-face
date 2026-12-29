@@ -2,10 +2,11 @@ import { aim, freeBall, goalAt, inGoal, kickRange, powerBlock, powers } from "..
 import type { Game } from "../game.ts";
 
 /** What a new player must learn, most basic first. */
-export type Hint = "move" | "kick" | "chase" | "power" | "watch";
-const order: Hint[] = ["move", "kick", "chase", "power", "watch"];
+const order = ["move", "kick", "chase", "power", "watch"] as const;
+type RegularHint = (typeof order)[number];
+export type Hint = RegularHint | "retap";
 /** Seconds a player may wait before the picture appears. */
-const patience: Record<Hint, number> = {
+const patience: Record<RegularHint, number> = {
   move: 2.5,
   kick: 3,
   chase: 3,
@@ -38,9 +39,10 @@ export type CoachFacts = {
 export function createCoach() {
   const learned = new Set<Hint>();
   const zero = { move: 0, kick: 0, chase: 0, power: 0, watch: 0 };
-  const waited: Record<Hint, number> = { ...zero };
-  const gap: Record<Hint, number> = { ...zero };
+  const waited: Record<RegularHint, number> = { ...zero };
+  const gap: Record<RegularHint, number> = { ...zero };
   let chased = 0;
+  let needsRetap = false;
   const coach = {
     hint: null as Hint | null,
     did(action: Hint) {
@@ -52,8 +54,19 @@ export function createCoach() {
       chased = holding ? chased + dt : 0;
       if (chased >= CHASE_HOLD) coach.did("chase");
     },
+    resetChase() {
+      chased = 0;
+      needsRetap = false;
+    },
+    recoveredWhileHeld() {
+      if (chased > 0) needsRetap = true;
+    },
+    kicked() {
+      coach.did("kick");
+      if (needsRetap) coach.did("retap");
+    },
     update(facts: CoachFacts, dt: number) {
-      const wanted: Record<Hint, boolean> = {
+      const wanted: Record<RegularHint, boolean> = {
         move: facts.active,
         kick: facts.active && facts.hasBall && facts.linedUp,
         chase: facts.active && !facts.hasBall && facts.looseBall,
@@ -67,10 +80,12 @@ export function createCoach() {
         } else if ((gap[hint] += dt) > GAP) waited[hint] = 0;
       }
       if (waited.watch > patience.watch + WATCH_SHOWN) coach.did("watch");
-      const due = (hint: Hint) =>
+      const due = (hint: RegularHint) =>
         !learned.has(hint) && waited[hint] >= patience[hint];
       // Keep the picture that is on screen until it is done or out of date.
-      if (!coach.hint || !due(coach.hint))
+      if (needsRetap && !learned.has("retap") && facts.active && facts.hasBall)
+        coach.hint = "retap";
+      else if (!coach.hint || coach.hint === "retap" || !due(coach.hint))
         coach.hint = order.find(due) ?? null;
       return coach.hint;
     },

@@ -1,5 +1,34 @@
 import * as T from "three";
-import { POWER_ART, TONES } from "./action-icons.ts";
+import { POWER_IDS, POWER_SHEET } from "./action-icons.ts";
+import { powerCrop } from "../power-art.ts";
+
+/** A loaded image can be drawn synchronously. Some browsers postpone decode()
+ * until the tab is visible, so give it at most one short head start. */
+export function loadPowerSheet(image: HTMLImageElement): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    function finish(result: HTMLImageElement | null) {
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      resolve(result);
+    }
+    // A stalled request must also let the match start with plain bolts.
+    let timer = setTimeout(() => finish(null), 4000);
+    image.onerror = () => finish(null);
+    image.onload = () => {
+      clearTimeout(timer);
+      if (typeof image.decode !== "function" || globalThis.document?.hidden) {
+        finish(image);
+        return;
+      }
+      timer = setTimeout(() => finish(image), 80);
+      image.decode().then(() => finish(image), () => finish(null));
+    };
+    image.src = POWER_SHEET;
+  });
+}
+
+// Decide once before the atlas is painted. A late response never triggers an upload.
+const sheet = typeof Image === "undefined" ? null : await loadPowerSheet(new Image());
 
 const COLUMNS = 8,
   ROWS = 7,
@@ -84,43 +113,6 @@ const soft = (color: string, power: number): Paint => (c) => {
   c.fillStyle = g;
   c.fillRect(0, 0, 128, 128);
 };
-/** Width of the strokes in the power pictures; a plain line has 2.6. The same
- * numbers as `.sticker-art` in `src/ui/paint.css`. */
-const LINES: Record<string, number> = { wide: 6, beam: 10, core: 3.5, hand: 5 };
-/** A power as a sticker, like in the menu: navy, a white edge, a navy line, the art. */
-const power = (id: string): Paint => (c) => {
-  c.save();
-  c.translate(16, 16);
-  c.scale(1.5, 1.5);
-  const paint = (color: string) => {
-    const tone = TONES[color];
-    if (!tone) return color;
-    const g = c.createLinearGradient(16, 2, 46, 62);
-    for (const [at, i] of [[0.26, 0], [0.3, 1], [0.66, 1], [0.7, 2]] as const) g.addColorStop(at, tone[i]!);
-    return g;
-  };
-  // Every pass draws all shapes, wider first. NaN is the picture itself.
-  for (const [color, extra] of [["#0e2336", 14], ["#ffffff", 9], ["#09244c", 4], ["", NaN]] as const)
-    for (const [d, inside, stroke, line = "", move] of POWER_ART[id]!) {
-      const path = new Path2D(d),
-        art = !color,
-        colored = !!line;
-      if (!art && extra < 5 && !colored) continue;
-      c.save();
-      if (move) {
-        c.translate(move[0]!, move[1]!);
-        c.scale(move[2]!, move[2]!);
-      }
-      c.fillStyle = art ? paint(inside || "#fff") : color;
-      c.strokeStyle = art ? paint(stroke || "#09244c") : color;
-      c.lineWidth = (LINES[line] ?? 2.6) + (art ? 0 : extra);
-      if (inside) c.fill(path);
-      if (stroke !== "none") c.stroke(path);
-      c.restore();
-    }
-  c.restore();
-};
-
 const CROWN = "M14 100 8 38l30 24L64 18l26 44 30-24-6 62Z";
 const pictures = {
   star: sticker(star(5, 54, 25)),
@@ -155,10 +147,24 @@ const pictures = {
     for (const [x, y] of [[8, 34], [64, 14], [120, 34]]) sticker(circle(x! * 0.92 + 5, y!, 7), "#fff2b8", 3)(c);
     fill(c, circle(64, 88, 8), "#f35c83");
   },
+  // A stop light with a cut metal rim and a raised white !. Same dark
+  // silhouette on grass and snow. Keep the centre legible even at 18 px.
   bang: (c) => {
-    sticker("M64 10Q70 10 74 17L119 102Q123 114 110 116H18Q5 114 9 102L54 17Q58 10 64 10Z", "#ef3a2d", 5)(c);
-    fill(c, "M54 40H74L70 84H58Z", "#ffffff");
-    fill(c, circle(64, 99, 8), "#ffffff");
+    const shell = "M41 8H87L120 41V87L87 120H41L8 87V41Z";
+    line(c, shell, INK, 11);
+    fill(c, shell, "#a00922");
+    fill(c, "M8 87V41L41 8H87L120 41 108 45 82 21H46L20 46 20 81Z", "#ffbea0");
+    fill(c, "M87 120H41L8 87 21 82 46 105 82 105 108 82 120 87Z", "#7b1025");
+    const lens = c.createLinearGradient(54, 16, 80, 108);
+    lens.addColorStop(0, "#ff5743");
+    lens.addColorStop(0.47, "#ff2b18");
+    lens.addColorStop(0.5, "#ed151e");
+    lens.addColorStop(1, "#d80b28");
+    c.fillStyle = lens;
+    c.fill(new Path2D("M44 16H84L112 44V82L84 110H44L16 82V44Z"));
+    const mark = "M48 26H80L74 74H54Z" + circle(64, 94, 12);
+    line(c, mark, "#b30c23", 5);
+    fill(c, mark, "#ffffff");
   },
   car: badge("#dc2a20", "#f4584a", (c) => {
     fill(c, "M30 92V66Q30 58 38 56L46 38Q48 33 54 33H74Q80 33 82 38L90 56Q98 58 98 66V92H82V84H46V92Z", INK);
@@ -234,12 +240,18 @@ const pictures = {
 } satisfies Record<string, Paint>;
 
 export type Picture = keyof typeof pictures | `power-${string}`;
-const order = [...Object.keys(pictures), ...Object.keys(POWER_ART).map((id) => `power-${id}`)];
+const order = [...Object.keys(pictures), ...POWER_IDS.map((id) => `power-${id}`)];
 const numbers = new Map(order.map((name, i) => [name, i]));
 /** Place of a picture in the sheet. */
 export const cell = (name: Picture) => numbers.get(name)!;
 export const COUNTDOWN = (["one", "two", "three", "four", "five", "six"] as const).map(cell);
 export const ATLAS = { columns: COLUMNS, rows: ROWS, used: order.length };
+
+/** The crop actually copied to each power cell, in atlas order. */
+export function powerAt(index: number) {
+  const name = order[index];
+  return name?.startsWith("power-") ? powerCrop(name.slice(6)) : null;
+}
 
 /** All small pictures of the match in one texture: one upload, one draw. */
 export function paintAtlas() {
@@ -259,8 +271,10 @@ export function paintAtlas() {
     // Keep a border free, so that small copies do not pick up a neighbour.
     c.translate(5, 5);
     c.scale(118 / 128, 118 / 128);
-    if (name.startsWith("power-")) power(name.slice(6))(c);
-    else pictures[name as keyof typeof pictures](c);
+    const crop = powerAt(i);
+    if (!crop) pictures[name as keyof typeof pictures](c);
+    else if (sheet) c.drawImage(sheet, ...crop, 0, 0, SIZE, SIZE);
+    else pictures.bolt(c);
     c.restore();
   });
   const map = new T.CanvasTexture(canvas);

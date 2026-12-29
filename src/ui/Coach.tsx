@@ -4,6 +4,7 @@ const spoken: Record<Hint, string> = {
   move: "Drag the pad up to run.",
   kick: "Tap Kick to shoot.",
   chase: "Hold Chase to get a ball.",
+  retap: "Lift your thumb, then tap Kick.",
   power: "Tap the lightning button to pick a power.",
   watch: "Tap the arrows to go fast.",
 };
@@ -22,6 +23,11 @@ export function Coach({ hint, wheel }: { hint: Hint; wheel?: boolean }) {
         </svg>
       ) : (
         <span className="coach-ring" />
+      )}
+      {hint === "retap" && (
+        <svg className="coach-lift" viewBox="0 0 20 26" aria-hidden="true">
+          <path d="M10 23V4M4 10l6-6 6 6" />
+        </svg>
       )}
       <svg className="coach-hand" viewBox="0 0 64 72" aria-hidden="true">
         {/* The fingertip is at 22,4. */}

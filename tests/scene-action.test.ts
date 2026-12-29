@@ -5,7 +5,10 @@ import * as T from "three";
 import { createGame, type Car, type Game, type Pickup } from "../src/game.ts";
 import { rigValue } from "../src/scene/vehicle-rig.ts";
 import { showView, SLOW_TIME } from "../src/scene/action-show.ts";
-import { POWER_ART } from "../src/scene/action-icons.ts";
+import { COLUMNS, POWER_IDS, POWER_SHEET, ROWS, SIZE } from "../src/scene/action-icons.ts";
+import { ATLAS, cell, loadPowerSheet, powerAt } from "../src/scene/action-atlas.ts";
+import { powerCrop } from "../src/power-art.ts";
+import { powerMenu } from "../src/ui/powerText.ts";
 import { followCamera } from "../src/scene/camera.ts";
 import type { Frame } from "../src/scene/frame.ts";
 import { moodFor } from "../src/scene/mood.ts";
@@ -266,14 +269,39 @@ test("the child and the winner stay inside the free area of both result layouts"
     }
 });
 
+test("a stalled decode or missing power sheet cannot hold kickoff", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const image = { decode: () => new Promise<void>(() => {}) } as HTMLImageElement;
+  const ready = loadPowerSheet(image);
+  assert.equal(image.src, POWER_SHEET);
+  image.onload!(new Event("load"));
+  t.mock.timers.tick(100);
+  assert.equal(await ready, image);
+
+  const missing = loadPowerSheet(image);
+  image.onerror!(new Event("error"));
+  assert.equal(await missing, null);
+
+  const stalled = loadPowerSheet(image);
+  t.mock.timers.tick(4000);
+  assert.equal(await stalled, null);
+});
+
 test("the power pictures on the pitch are the ones from the menu", () => {
-  const source = readFileSync(new URL("../src/PowerIcon.tsx", import.meta.url), "utf8");
-  const clean = (d: string) => d.replace(/\s+/g, " ").trim();
-  const drawn = new Set(Object.values(POWER_ART).flatMap((strokes) => strokes.map(([d]) => clean(d))));
-  assert.equal(Object.keys(POWER_ART).length, 20);
-  const paths = [...source.matchAll(/\sd="([^"]+)"/g)].map((m) => clean(m[1]!));
-  assert.ok(paths.length > 40);
-  for (const d of paths) assert.ok(drawn.has(d), `missing in action-icons.ts: ${d}`);
+  assert.deepEqual(POWER_IDS, powerMenu.map((power) => power.id));
+  assert.equal(new Set(POWER_IDS).size, 20);
+  assert.ok(ATLAS.used <= ATLAS.rows * ATLAS.columns);
+  const sheet = readFileSync(new URL(POWER_SHEET));
+  assert.ok(sheet.length <= 120_000);
+  // Extended WebP stores width and height minus one as little-endian 24-bit integers.
+  assert.equal(sheet.toString("ascii", 8, 16), "WEBPVP8X");
+  assert.equal(sheet.readUIntLE(24, 3) + 1, SIZE * COLUMNS);
+  assert.equal(sheet.readUIntLE(27, 3) + 1, SIZE * ROWS);
+  powerMenu.forEach(({ id }, i) => {
+    const menu = powerCrop(id);
+    assert.deepEqual(menu, [(i % 5) * SIZE, Math.floor(i / 5) * SIZE, SIZE, SIZE], id);
+    assert.deepEqual(powerAt(cell(`power-${id}`)), menu, id);
+  });
 });
 
 test("the state of a vehicle survives its packing into one number", () => {

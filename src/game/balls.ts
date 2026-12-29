@@ -18,6 +18,8 @@ import {
   type Player,
 } from "./types.ts";
 
+const tripleShots = new WeakSet<Ball>();
+
 export function kick(
   g: Game,
   p: Player,
@@ -55,6 +57,8 @@ export function kick(
       giant,
     });
     boomerangs.delete(ball);
+    if (triple) tripleShots.add(ball);
+    else tripleShots.delete(ball);
     state(g).ages[i] = 0;
   };
   launch(b, dir, index);
@@ -244,12 +248,25 @@ export function balls(g: Game, dt: number, hazardDt = dt) {
         else if (collision.player) {
           const p = collision.player;
           stopped ||= p.shield || p.grow > 0 || p.armor > 0 || inGoal(g, p);
-          hit(
+          const power = b.giant ? "thunder"
+            : tripleShots.has(b) ? "triple"
+            : boomerangs.has(b) ? "boomerang"
+            : undefined;
+          const name = power === "thunder" ? "a thunderball"
+            : power === "triple" ? "a triple kick"
+            : power === "boomerang" ? "a boomerang shot"
+            : "a kicked ball";
+          const firstEvent = g.events.length;
+          if (hit(
             g,
             p,
             b.owner,
-            `${g.players[b.owner ?? -1]?.name ?? "A rival"} hit ${p.id === 0 ? "you" : p.name} with ${b.giant ? "a thunderball" : "a kicked ball"}`,
-          );
+            `${g.players[b.owner ?? -1]?.name ?? "A rival"} hit ${p.id === 0 ? "you" : p.name} with ${name}`,
+          ) && power) {
+            // A winning hit can emit a win after the out event.
+            const out = g.events.slice(firstEvent).find((event) => event.kind === "out");
+            if (out) out.shotPower = power;
+          }
         }
         if (stopped) {
           b.x = start.x + (b.x - start.x) * collision.t;

@@ -51,8 +51,8 @@ const WINDUP = 0.5;
 const FIRST_SHOT = 12;
 /** Rivals this close run to a falling crate. */
 const CRATE_PULL = 30;
-/** Closer than this, a ball arrives before anyone can react to the swing. */
-const ELBOW_ROOM = 7.5;
+/** Rivals back up within this distance to give the child room to see the swing. */
+const ELBOW_ROOM = 12;
 
 /** A swing holds the rival in place with its direction fixed. True while it lasts. */
 function swing(g: Game, p: Player, dt: number): boolean {

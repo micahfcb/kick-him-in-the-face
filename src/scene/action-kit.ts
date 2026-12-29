@@ -1,8 +1,9 @@
 import * as T from "three";
-import { ATLAS, cell, paintAtlas, type Picture } from "./action-atlas.ts";
+import { ATLAS, cell, COUNTDOWN, paintAtlas, type Picture } from "./action-atlas.ts";
 import { ground } from "../field.ts";
+import { swatch } from "./parts.ts";
 import { Batch } from "./batch.ts";
-import { aboveHead } from "./sight.ts";
+import { aboveHead, showDangerSigns, showLooseBallArrow } from "./sight.ts";
 import { unlit } from "./toon.ts";
 
 /** Shared drawing tools of all effects, markers and signs. Every view adds its
@@ -27,8 +28,8 @@ const FACE_GLSL = /* glsl */ `
     return m[3].xyz + m[1].xyz * p.y + side / max(length(side), 0.0001) * p.x * m[0].x;
   }`;
 const PLACE = /* glsl */ `
-  if (vMode > 1.5) world = vec4(alongLine(position, instanceMatrix), 1.0);
-  else if (vMode > 0.5) world = vec4(faceViewer(position, instanceMatrix), 1.0);`;
+  if (vMode > 1.5 && vMode < 2.5) world = vec4(alongLine(position, instanceMatrix), 1.0);
+  else if (vMode > 0.5 && vMode < 1.5) world = vec4(faceViewer(position, instanceMatrix), 1.0);`;
 
 /** Mode, a whole number and an opacity in the one spare number of a copy. */
 const code = (mode: number, index: number, opacity: number) =>
@@ -41,7 +42,9 @@ const DECODE = /* glsl */ `
 
 const matrix = new T.Matrix4(),
   spot = new T.Object3D(),
-  white = new T.Color(1, 1, 1);
+  white = new T.Color(1, 1, 1),
+  dangerRed = swatch("#ff3426"),
+  impactCream = swatch("#fff5d6");
 
 /** Numbers for faceViewer(). `push` moves the copy toward the viewer. */
 function facing(x: number, y: number, z: number, w: number, h: number, spin: number, push: number) {
@@ -89,6 +92,7 @@ function onSlope(x: number, y: number, z: number, size: number) {
 
 /** Pictures from the sheet. */
 function cards(parent: T.Object3D, map: T.Texture | null, capacity: number, name: string, over: boolean) {
+  const arrow = cell("arrow"), chevron = cell("chevron");
   const material = unlit({
     transparent: true,
     side: T.DoubleSide,
@@ -132,7 +136,13 @@ function cards(parent: T.Object3D, map: T.Texture | null, capacity: number, name
       push = 0,
       height = size,
     ) {
+      // The downward arrow in the world marks the next loose ball.
+      if (!over && picture === arrow && spin === Math.PI && !showLooseBallArrow()) return;
       batch.add(facing(x, y, z, size, height, spin, push), color, code(1, picture, opacity));
+    },
+    /** A picture placed in a world plane, with no billboard or head clearance. */
+    oriented(picture: number, transform: T.Matrix4, opacity: number) {
+      batch.add(transform, white, code(3, picture, opacity));
     },
     /** Lie on the ground. The top of the picture points along the turn, -z for 0. */
     lie(
@@ -146,6 +156,8 @@ function cards(parent: T.Object3D, map: T.Texture | null, capacity: number, name
       color = white,
       opacity = 1,
     ) {
+      // Ground lanes stop pointing after the winner is chosen.
+      if (picture === chevron && !showDangerSigns()) return;
       batch.add(lying(x, y, z, width, length, turn), color, code(0, picture, opacity));
     },
     /** Stretch along a direction, for sparks and speed lines. */
@@ -226,7 +238,7 @@ function hoops(parent: T.Object3D, name: string) {
       height = 0.07,
       dashed = false,
     ) {
-      if (radius <= 0) return;
+      if (radius <= 0 || (color.equals(dangerRed) && !showDangerSigns())) return;
       const value = byte(1 - width / radius) + 256 * byte(part) + 65536 * byte(opacity);
       if (value < 65536) return;
       batch.add(lying(x, height, z, radius, radius, turn), color, dashed ? -value : value);
@@ -281,6 +293,7 @@ function lights(parent: T.Object3D) {
     batch,
     /** A soft disc that faces the viewer. */
     glow(x: number, y: number, z: number, size: number, color: T.Color, opacity = 1, push = 0) {
+      if (color.equals(dangerRed) && !showDangerSigns()) return;
       batch.add(facing(x, y, z, size, size, 0, push), color, code(1, RADIAL, opacity));
     },
     /** A soft pool of light on the ground. */
@@ -380,6 +393,7 @@ function solids(
   capacity: number,
   glows: number,
 ) {
+  const stars = name === "spikes";
   return new Batch(
     parent,
     geometry,
@@ -389,11 +403,13 @@ function solids(
       haze: false,
       glows,
       hooks: {
-        vertexHead: `attribute float instanceValue; float vMode; ${FACE_GLSL}`,
-        vertex: "vMode = instanceValue;",
+        vertexHead: `attribute float instanceValue; float vMode; ${FACE_GLSL} ${stars ? "varying float vInk;" : ""}`,
+        vertex: stars ? "vMode = 1.0; vInk = step(instanceValue, 1.5) + step(-0.006, position.z);" : "vMode = instanceValue;",
+        surfaceHead: stars ? "varying float vInk;" : "",
+        surface: stars ? "if (vInk < 0.5) discard;" : "",
         // The layers of the bolt keep their order along the view.
-        place: `${PLACE}
-          if (vMode > 1.5) world.xyz += normalize(cameraPosition - world.xyz) * position.z * instanceMatrix[0].x;`,
+        place: stars ? PLACE : `${PLACE}
+          world.xyz += normalize(cameraPosition - world.xyz) * position.z * instanceMatrix[0].x;`,
       },
     }),
     capacity,
@@ -415,6 +431,7 @@ function createKit(root: T.Object3D) {
     b.begin();
   };
   let late = false;
+  const danger = new Set([cell("bang"), cell("flake"), ...COUNTDOWN]);
   return {
     cards: near,
     /** In front of everything and without haze: signs at the edge of the screen. */
@@ -422,6 +439,7 @@ function createKit(root: T.Object3D) {
       batch: over.batch,
       /** Over a thing on the pitch. It never lies on the player's head or back. */
       face(picture: number, x: number, y: number, z: number, size: number, color = white, opacity = 1, spin = 0, push = 0) {
+        if (!showDangerSigns() && danger.has(picture)) return;
         over.face(picture, x, y + aboveHead(x, y, z, size), z, size, color, opacity, spin, push);
       },
       /** At a fixed place on the screen. */
@@ -429,9 +447,14 @@ function createKit(root: T.Object3D) {
     },
     hoops: hoop,
     lights: light,
-    /** A comic star. Its white takes the color. */
-    spike(x: number, y: number, z: number, size: number, color: T.Color, spin = 0, push = 0) {
-      if (size > 0) spikes.add(facing(x, y, z, size, size, spin, push), color, 1);
+    /** One silhouette with a flat color inset and a rim on the impact frame. */
+    spike(x: number, y: number, z: number, size: number, color: T.Color, spin = 0, push = 0, accent?: T.Color, impact = false) {
+      if (size <= 0) return;
+      if (impact)
+        spikes.add(facing(x, y, z, size * 1.15, size * 1.15, spin, push - 0.13), impactCream, 1);
+      spikes.add(facing(x, y, z, size, size, spin, push), color, 1);
+      if (accent)
+        spikes.add(facing(x, y, z, size * 0.69, size * 0.69, spin, push + 0.13), accent, 2);
     },
     bolt(x: number, y: number, z: number, height: number, width: number, color = white) {
       if (width > 0) bolts.add(line(x, y + height / 2, z, 0, height, 0, width), color, 2);

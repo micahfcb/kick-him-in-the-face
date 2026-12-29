@@ -3,15 +3,19 @@ import { test } from "node:test";
 import * as T from "three";
 import { aerialVisuals } from "../src/aerial.ts";
 import { ground } from "../src/field.ts";
-import type { Game, Player } from "../src/game.ts";
+import { LASER_RADIUS, playerScale, type Game, type Player } from "../src/game.ts";
+import { predictRim, trackRim } from "../src/game/rim.ts";
+import { cell } from "../src/scene/action-kit.ts";
 import { arenaView } from "../src/scene/arena.ts";
 import { beaconsView } from "../src/scene/beacons.ts";
 import type { Frame } from "../src/scene/frame.ts";
+import { guidesView } from "../src/scene/guides.ts";
 import { momentsView } from "../src/scene/moments.ts";
 import { moodFor } from "../src/scene/mood.ts";
 import { STEPS } from "../src/scene/quality.ts";
+import { inSight, sight } from "../src/scene/sight.ts";
 import type { ToonMaterial } from "../src/scene/toon.ts";
-import { stage } from "./scene-stage.ts";
+import { car, stage } from "./scene-stage.ts";
 
 /** The match as the scene draws it, with moments and signs. */
 function match(reduce = false, width = 1280, height = 800) {
@@ -63,7 +67,9 @@ function match(reduce = false, width = 1280, height = 800) {
   return { ...s, beacons, hero, frame, draw, copies, width, height };
 }
 const strike = (game: Game, ...hit: Player[]) => {
-  game.events.push({ kind: "power", power: "lightning", x: 0, z: 20, player: 0, source: 0, text: "" });
+  game.events.push({ kind: "power", power: "lightning", x: 0, z: 20, player: 0, source: 0, text: "",
+    targets: hit.map((p) => ({ id: p.id, result: "out" })),
+  });
   for (const p of hit) {
     p.alive = false;
     p.outBy = "ball";
@@ -101,14 +107,16 @@ test("lightning out of view strikes on the screen, on the true side of the rival
     }
 });
 
-test("lightning in view needs no second bolt, but still shows whose jersey it was", () => {
+test("lightning in view shows the jersey after the tumble", () => {
   const m = match(),
     rival = m.game.players[1]!;
   Object.assign(rival, { x: 2, z: -30, color: "#2468ac" });
   strike(m.game, rival);
   m.draw();
   assert.equal(m.copies("bolts").length, 1);
-  m.draw(20);
+  m.draw(33);
+  assert.equal(jerseys(m, rival).length, 0);
+  m.draw(21);
   assert.equal(jerseys(m, rival).length, 1);
 });
 
@@ -154,6 +162,23 @@ test("danger keeps its picture during a strike, and there are never more than th
     arrows = (c: T.Color) => m.copies("signs").filter((s) => Math.abs(s.color.r - c.r) + Math.abs(s.color.g - c.g) < 0.001).length;
   assert.equal(arrows(red), 1, "the kick from behind");
   assert.equal(arrows(gold), 0, "the crate waits");
+});
+
+test("an off-screen rim laser warns before its fixed circle is nearby", () => {
+  const m = match();
+  const { game, hero } = m;
+  game.radius = 50;
+  for (let i = 0; i <= 135; i++) {
+    const angle = i * 0.11 / 49;
+    Object.assign(hero, { x: 49 * Math.cos(angle), z: 49 * Math.sin(angle) });
+    trackRim(game, m.frame.dt);
+  }
+  const target = predictRim(game, hero, 2.75);
+  assert.ok(target && Math.hypot(target.x - hero.x, target.z - hero.z) > LASER_RADIUS + 6);
+  game.shots.push({ x: hero.x, y: 12, z: hero.z, tx: target.x, tz: target.z, kind: "laser", remaining: 3.2, duration: 3.2 });
+  m.draw(30);
+  const signs = m.batch("signs"), codes = signs.geometry.getAttribute("instanceValue");
+  assert.ok(Array.from({ length: signs.count }, (_, i) => Math.floor(codes.getX(i)) % 64).includes(cell("laser")));
 });
 
 test("a rival that hides number 7 turns see-through, and nobody else does", () => {
@@ -346,4 +371,177 @@ test("the burst of a landing stands behind the player", () => {
       at = new T.Vector3(e[12], e[13], e[14]);
     assert.ok(m.view.camera.position.distanceTo(at) - e[4]! > away, "pushed behind the player");
   }
+});
+
+test("the kick crescent follows the right boot on turns and at each player size", () => {
+  for (const [id, scale, yaw, x, z, expectedSize] of [
+    [0, "normal", 0, 0, 20, 1],
+    [0, "grow", 1.4, 0, 0, 1.65],
+    [1, "shrink", -1.7, -4, 14, 0.65],
+  ] as const) {
+    const m = match();
+    const p = m.game.players[id]!;
+    Object.assign(p, { x, z, dx: Math.sin(yaw), dz: -Math.cos(yaw) });
+    if (scale !== "normal") p[scale] = 4;
+    assert.equal(playerScale(p), expectedSize);
+    m.draw(30);
+    assert.ok(Math.abs(m.players.actors[id]!.body.scale.y - expectedSize) < 0.01);
+    m.game.events.push({ kind: "kick", player: id, x, z, text: "" });
+    const cards = m.batch("cards"), matrix = new T.Matrix4(), tip = new T.Vector3(), toe = new T.Vector3();
+    for (let i = 0; i < 8; i++) {
+      m.draw();
+      const codes = cards.geometry.getAttribute("instanceValue");
+      const at = Array.from({ length: cards.count }, (_, j) => j).find((j) =>
+        Math.floor(codes.getX(j)) === 3 * 64 + cell("swoosh"));
+      if (i === 0) {
+        assert.equal(at, undefined, "the leg is still cocked");
+        continue;
+      }
+      assert.notEqual(at, undefined);
+      cards.getMatrixAt(at!, matrix);
+      tip.set(20 / 128 - 0.5, 0.5 - 8 / 128, 0).applyMatrix4(matrix);
+      m.players.actors[id]!.kickingFoot.localToWorld(toe.set(0, -0.045, -0.24));
+      assert.ok(tip.distanceTo(toe) < 0.16, `the crescent ends at the boot: ${tip.distanceTo(toe)}`);
+      assert.equal((cards.material as T.Material).depthTest, true);
+      assert.equal(m.copies("signs").length, 0);
+      const blades = Array.from({ length: cards.count }, (_, j) => Math.floor(codes.getX(j)))
+        .filter((code) => code === 64 + cell("blade"));
+      assert.equal(blades.length, 4, "the boot releases one small handful of grass");
+    }
+    m.draw(12);
+    assert.equal(cards.count, 0);
+  }
+});
+
+test("a simultaneous pair of own knockouts shares one star behind the tumble", () => {
+  for (const reduce of [false, true]) {
+    const m = match(reduce);
+    const a = m.game.players[1]!, b = m.game.players[2]!;
+    Object.assign(a, { x: -4, z: -30, color: "#2468ac" });
+    Object.assign(b, { x: 3, z: 13, color: "#ac6824" });
+    for (const p of [a, b]) {
+      Object.assign(p, { alive: false, outBy: "ball" });
+      m.game.events.push({ kind: "out", player: p.id, source: 0, x: p.x, z: p.z, text: "" });
+    }
+    m.hero.ball = null;
+    Object.assign(m.game.balls[0]!, { x: 4, z: 15, holder: null, owner: null, hot: false });
+    const guides = guidesView(m.scene), cards = m.batch("cards");
+    const stars = m.batch("spikes"), transform = new T.Matrix4();
+    let firstSize: number | undefined;
+    for (let i = 0; i < 45; i++) {
+      m.draw();
+      assert.ok(m.players.actors[1]!.root.visible && m.players.actors[2]!.root.visible);
+      if (i < 44 || reduce) assert.equal(m.batch("particles").count, 0);
+      if (i < 29) {
+        const rim = !reduce && i < 2 ? 1 : 0;
+        assert.equal(stars.count, 2 + rim, "only the featured hit has a two-color star and its short rim");
+        const [star, inset] = m.copies("spikes").slice(rim);
+        assert.equal(star!.color.getHexString(), "2468ac");
+        assert.ok(inset!.size < star!.size && inset!.color.getHexString() !== star!.color.getHexString());
+        assert.deepEqual(inset!.world.toArray(), star!.world.toArray());
+        stars.getMatrixAt(rim, transform);
+        assert.ok(transform.elements[4]! <= -2.4, "the camera-facing star is pushed behind the rival");
+        if (reduce) {
+          firstSize ??= star!.size;
+          assert.equal(star!.size, firstSize, "the reduced-motion star holds still");
+          assert.equal(cards.count, 0, "reduced motion has no flying debris");
+        }
+      }
+      guides.draw(m.frame);
+      m.particles.kit.flush();
+      const codes = cards.geometry.getAttribute("instanceValue");
+      const arrows = Array.from({ length: cards.count }, (_, j) => Math.floor(codes.getX(j)))
+        .filter((code) => code === 64 + cell("arrow"));
+      assert.equal(arrows.length, i === 44 ? 1 : 0, "the world arrow waits for the tumble");
+    }
+  }
+});
+
+test("an off-screen first hit leaves the star for the visible tumble", () => {
+  const m = match(), [a, b] = m.game.players.slice(1, 3) as [Player, Player];
+  Object.assign(a, { x: 42, z: 16, alive: false, color: "#2468ac" });
+  Object.assign(b, { x: -4, z: -30, alive: false, color: "#ac6824" });
+  for (const p of [a, b])
+    m.game.events.push({ kind: "out", x: p.x, z: p.z, player: p.id, source: 0, text: "" });
+  m.draw();
+  assert.equal(m.copies("spikes")[1]!.color.getHexString(), "ac6824");
+  assert.equal(m.batch("spikes").count, 3);
+  m.draw(12);
+  assert.ok(jerseys(m, a).length > 0, "the first rival still gets a jersey at the edge");
+});
+
+test("the knockout reward starts beside the tumble after the cartwheel reads", () => {
+  for (const reduce of [false, true]) {
+    const m = match(reduce), a = m.game.players[1]!, b = m.game.players[2]!;
+    Object.assign(a, { x: 4, z: 10, alive: false, outBy: "ball" });
+    Object.assign(b, { x: -7, z: 4, alive: false, outBy: "ball" });
+    for (const p of [a, b])
+      m.game.events.push({ kind: "out", x: p.x, z: p.z, player: p.id, source: 0, text: "" });
+    const named = (group: string, code: number) => {
+      const batch = m.batch(group), values = batch.geometry.getAttribute("instanceValue");
+      return m.copies(group).filter((_, i) => Math.floor(values.getX(i)) === code);
+    };
+    const bolts = () => named("signs", 64 + cell("bolt"));
+    const trails = () => named("cards", 2 * 64 + cell("streak"));
+    m.draw(36);
+    assert.equal(bolts().length, 0);
+    assert.equal(trails().length, 0);
+    m.draw(9);
+    const [large, small] = bolts();
+    assert.ok(large && small && large.size > small.size);
+    assert.ok(large.world.x < a.x - 2.5 && small.world.x > b.x + 2.5);
+    assert.equal(trails().length, reduce ? 0 : 7);
+    if (!reduce) assert.ok(trails().every((trail) => Math.abs(trail.world.x - a.x) > 2.5));
+  }
+});
+
+test("three Lightning hits each light the grass and keep the beam behind the target", () => {
+  for (const reduce of [false, true]) {
+    const m = match(reduce);
+    const rivals = m.game.players.slice(1, 4);
+    rivals.forEach((p, i) => Object.assign(p, { x: (i - 1) * 8, z: 5 }));
+    strike(m.game, ...rivals);
+    m.draw(9);
+    const bolts = m.copies("bolts");
+    assert.equal(bolts.length, reduce ? 0 : 3);
+    assert.equal(m.batch("lights").count, reduce ? 0 : 6);
+    assert.ok(reduce || m.batch("hoops").count >= 6);
+    for (const b of bolts)
+      assert.ok(b.world.z < 2, "the bolt is past the rival away from the camera");
+    assert.equal(m.batch("spikes").count, 2, "only one target gets the two-color star");
+  }
+});
+
+test("danger signs hide while the winner's sight line stays open", () => {
+  const m = match(),
+    { hero, game, frame, view, particles } = m;
+  game.cars.push(car(hero.x + 0.7, hero.z + 3, "truck"), car(hero.x - 8, hero.z - 10, "van"));
+  const { x, z } = game.cars[0]!;
+  const active = car(hero.x + 6, hero.z + 5, "truck");
+  active.warning = 0;
+  game.cars.push(active);
+  const signs = (finished: boolean) => {
+    m.players.draw(frame);
+    m.cars.draw(frame);
+    particles.draw(frame);
+    m.beacons.draw(frame, m.players.actors);
+    const copies = m.batch("signs"), codes = copies.geometry.getAttribute("instanceValue");
+    const countdown = Array.from({ length: copies.count }, (_, i) => Math.floor(codes.getX(i)) % 64);
+    assert.equal(countdown.includes(cell("two")), !finished);
+    const red = m.copies("hoops").filter((ring) => ring.color.getHexString() === "ff3426");
+    assert.equal(red.length, finished ? 0 : 2, "the red ring and fill disappear");
+  };
+  signs(false);
+  // The cutaway is still active at every stage of the winning jump.
+  game.winner = hero.id;
+  for (let i = 0; i < 90; i++) {
+    frame.elapsed += frame.dt;
+    signs(true);
+    assert.equal(sight.value.w, 1);
+    assert.ok(inSight(view.camera.position, x, ground(x, z), z));
+  }
+  frame.show = { cup: false, age: 0 };
+  signs(true);
+  assert.equal(sight.value.w, 0);
+  assert.equal(m.batch("truck").count, 0);
 });

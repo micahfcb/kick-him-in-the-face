@@ -88,6 +88,7 @@ export function createMatch(team: number, difficulty: Difficulty) {
     match.fast = match.showCause = false;
     match.message = "";
     match.tally.startRound();
+    match.coach.resetChase();
     match.input.reset();
     match.changed();
   }

@@ -21,7 +21,7 @@ function troupe(game: Game = createGame()) {
   const scene = new T.Scene(),
     shadows = shadowMaterials(),
     camera = new T.PerspectiveCamera(50, 1.6, 0.1, 500);
-  const comics = { spawn() {} } as unknown as ReturnType<typeof comicEffects>,
+  const comics: ReturnType<typeof comicEffects> = { spawn() {}, kick() {}, kickGrass() {}, reset() {} },
     particles = { burst() {} } as unknown as Particles;
   const players = playersView(scene, shadows, comics, particles),
     balls = ballsView(scene, footballParts(), shadows, particles);
@@ -89,7 +89,7 @@ test("the next round of a cup keeps every athlete; a new kit frees the old one",
   for (const a of players.actors)
     (a.mesh.material as T.Material).addEventListener("dispose", () => freed++);
   players.actors[0]!.mesh.geometry.addEventListener("dispose", () => sculpts++);
-  players.actors[3]!.knockout = { age: 9, burst: true, landed: true, kind: "ball" };
+  players.actors[3]!.knockout = { age: 9, burst: true, landed: true, scored: false, kind: "ball" };
   players.cast(createGame(2, game).players);
   assert.deepEqual(
     players.actors.map((a) => a.root),

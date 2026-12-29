@@ -1,4 +1,5 @@
 import type { Game } from "../game.ts";
+import { PowerIcon } from "../PowerIcon.tsx";
 import { CompactJersey } from "../Jersey.tsx";
 import type { Knockout } from "../loop/tally.ts";
 import { CausePicture, Star } from "./pictures.tsx";
@@ -20,7 +21,11 @@ export function KnockoutCard({ game, out }: { game: Game; out: Knockout }) {
           <Arrow />
         </>
       )}
-      <CausePicture cause={out.cause} />
+      {out.power ? (
+        <span className="cause"><PowerIcon name={out.power} /></span>
+      ) : (
+        <CausePicture cause={out.cause} />
+      )}
       <Arrow />
       <div className="ko-me">
         <CompactJersey team={game.players[0].team} player={0} />

@@ -25,6 +25,12 @@ type Beat = {
   picture: number;
   opacity: number;
   push: number;
+  /** Minimum size on the first frame of a star. */
+  startScale: number;
+  /** Hold a star at full size for its whole lifetime. */
+  steady: boolean;
+  accent?: string;
+  impact: number;
   /** An icon beside its place: units to the right on the screen. */
   side: number;
   age: number;
@@ -41,7 +47,7 @@ type Options = Partial<Omit<Beat, "kind" | "x" | "y" | "z" | "color">> & {
 const LIMIT = 220;
 const START = {
   vx: 0, vy: 0, vz: 0, fall: 0, drag: 0, size: 1, to: 1, width: 0.5, spin: 0,
-  turn: 0, picture: 0, opacity: 1, push: 0, side: 0, age: 0, ttl: 0.6, home: -1,
+  turn: 0, picture: 0, opacity: 1, push: 0, startScale: 0, steady: false, accent: undefined, impact: 0, side: 0, age: 0, ttl: 0.6, home: -1,
 };
 
 /** Out quickly, a little too far, and back. */
@@ -97,16 +103,17 @@ export function timeline(kit: Kit) {
         break;
       }
       case "spike": {
-        const pop = calm
+        const pop = b.steady ? 1 : calm
           ? Math.min(1, (1 - t) * 3)
           : b.ttl < 0.1
             ? 1
           : t < 0.16
-            ? spring(t / 0.16)
+            ? T.MathUtils.lerp(b.startScale, 1, spring(t / 0.16))
             : t < 0.5
               ? 1 + (t - 0.16) * 0.25
               : Math.max(0, 1.08 * (1 - ((t - 0.5) / 0.5) ** 2));
-        kit.spike(b.x, b.y, b.z, b.size * pop, b.color, b.turn + (calm ? 0 : t * b.spin), b.push - behindBack(b.x, b.y, b.z, b.size));
+        kit.spike(b.x, b.y, b.z, b.size * pop, b.color, b.turn + (calm ? 0 : t * b.spin),
+          b.push - behindBack(b.x, b.y, b.z, b.size), b.accent ? swatch(b.accent) : undefined, !calm && b.age < b.impact);
         break;
       }
       case "ray": {
@@ -214,18 +221,23 @@ export function timeline(kit: Kit) {
       z: number,
       color: string,
       n: number,
-      { speed = 5, up = 5, size = 0.4, from = 0, ...options }: Options & {
+      { speed = 5, up = 5, size = 0.4, from = 0, sides = false, ...options }: Options & {
         speed?: number;
         up?: number;
         /** Start on a circle this wide, to keep the player in view. */
         from?: number;
+        /** Leave either side of a figure in the plane of the screen. */
+        sides?: boolean;
       } = {},
     ) {
       if (calm) n = Math.min(n, 2);
       for (let i = 0; i < n; i++) {
         const a = ((i + Math.random() * 0.8) / n) * Math.PI * 2,
           v = speed * (0.55 + Math.random() * 0.6);
-        add("fleck", x + Math.cos(a) * from, y, z + Math.sin(a) * from, color, {
+        const across = (i % 2 === 0 ? 1 : -1) * (0.9 + 0.24 * Math.sin(a));
+        const dx = sides ? right.x * across : Math.cos(a),
+          dz = sides ? right.z * across : Math.sin(a);
+        add("fleck", x + dx * from, y, z + dz * from, color, {
           picture,
           fall: 13,
           drag: 1.2,
@@ -233,8 +245,8 @@ export function timeline(kit: Kit) {
           time: 0.75,
           ...options,
           size: size * (0.75 + Math.random() * 0.5),
-          vx: Math.cos(a) * v,
-          vz: Math.sin(a) * v,
+          vx: dx * v,
+          vz: dz * v,
           vy: up * (0.6 + Math.random() * 0.7),
           turn: a,
           spin: (Math.random() - 0.5) * 12,
@@ -255,7 +267,7 @@ export function timeline(kit: Kit) {
       }
     },
     /** Glints that fly from a point into a player. */
-    comets(x: number, y: number, z: number, player: number, color: string, n: number, picture: number, trail: number, size = 0.5) {
+    comets(x: number, y: number, z: number, player: number, color: string, n: number, picture: number, trail: number, size = 0.5, delay = 0) {
       if (calm) return;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.6;
@@ -265,6 +277,7 @@ export function timeline(kit: Kit) {
           home: player,
           size,
           time: 0.42 + i * 0.05,
+          delay,
           vx: x,
           vy: y,
           vz: z,

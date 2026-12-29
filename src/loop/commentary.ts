@@ -11,6 +11,7 @@ export const hintLines: Record<Hint, string> = {
   move: "Drag up to run!",
   kick: "Tap to kick!",
   chase: "Hold to get a ball!",
+  retap: "Let go, then tap to kick!",
   power: "Pick a power!",
   watch: "Tap to go fast!",
 };

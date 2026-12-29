@@ -2,7 +2,7 @@ import * as T from "three";
 import { athleteDetail, makeAthlete } from "../athlete.ts";
 import { teams } from "../cities.ts";
 import { reactionPose, stillPose, type Reaction } from "../comedy.ts";
-import type { comicEffects } from "../effects.ts";
+import { KICK_ARC_TIME, type comicEffects } from "../effects.ts";
 import { ground } from "../field.ts";
 import { cupLeader, playerScale, type Player } from "../game.ts";
 import {
@@ -14,12 +14,13 @@ import { Batch } from "./batch.ts";
 import { crownGeometry, dizzyGeometry, standRing } from "./cast-extras.ts";
 import { facePicture } from "./cast-faces.ts";
 import { advance, live, moves, notice, rejoice, tumble, type Moves } from "./cast-motion.ts";
+import { AT } from "./cast-poses.ts";
 import type { Frame } from "./frame.ts";
 import type { Particles } from "./particles.ts";
 import { gold, ringGeometry, ringMaterial, swatch, white } from "./parts.ts";
 import { release } from "./release.ts";
 import type { ShadowMaterials } from "./shadows.ts";
-import { glass, inTheWay, openSight } from "./sight.ts";
+import { glass, inTheWay, letTumbleRead, LOOSE_BALL_DELAY, openSight } from "./sight.ts";
 import { addHooks, inkMaterial, toon, type ToonMaterial } from "./toon.ts";
 
 /** Beyond this distance from the camera an athlete is under 150 pixels tall. */
@@ -27,7 +28,7 @@ const FINE_DISTANCE = 17;
 /** Beyond this one the silhouette line is thinner than half a pixel. */
 const INK_DISTANCE = 58;
 
-type Knockout = { age: number; burst: boolean; landed: boolean; kind: Reaction };
+type Knockout = { age: number; burst: boolean; landed: boolean; scored: boolean; kind: Reaction };
 
 /** One player on screen. `body.scale` and `pose` also drive the dribbled ball. */
 export type Actor = ReturnType<typeof makeAthlete> & {
@@ -37,6 +38,9 @@ export type Actor = ReturnType<typeof makeAthlete> & {
   pose: Moves["pose"];
   nearby: boolean;
   knockout: Knockout | null;
+  kickingFoot: T.Bone;
+  boot: T.Vector3;
+  bootAt: number;
   /** 0 is solid, 1 is see-through: this player hides the one we follow. */
   thin: T.IUniform<number>;
   /** Draw in front of the whole scene. */
@@ -95,7 +99,7 @@ export function playersView(
   const batches = [contacts, rings, puffs, crowns, dizzy];
   const spot = new T.Object3D();
   const gag = stillPose();
-  const center = new T.Vector3();
+  const center = new T.Vector3(), boot = new T.Vector3();
   const sphere = new T.Sphere();
   let victoryStart = -1;
 
@@ -123,6 +127,9 @@ export function playersView(
       pose: memory.pose,
       nearby: true,
       knockout: null,
+      kickingFoot: rig.mesh.skeleton.bones.filter((b) => b.name === "Ankle")[1]!,
+      boot: new T.Vector3(),
+      bootAt: Infinity,
       thin,
       first,
       stand(x, y, z, yaw) {
@@ -173,7 +180,7 @@ export function playersView(
     batch.add(spot.matrix, color, value);
   }
 
-  function fall(m: Actor, p: Player, { dt, reduce, show }: Frame) {
+  function fall(m: Actor, p: Player, { game, dt, reduce, show }: Frame) {
     const base = ground(p.x, p.z);
     let k = m.knockout;
     if (!k) {
@@ -181,9 +188,10 @@ export function playersView(
         age: 0,
         burst: false,
         landed: false,
+        scored: p.id !== 0 && game.events.some((e) => e.kind === "out" && e.player === p.id && e.source === 0),
         kind: p.outBy ?? (p.lifted ? "plane" : "ball"),
       };
-      comics.spawn("impact", p.x, base + 2.6, p.z);
+      if (!k.scored) comics.spawn("impact", p.x, base + 2.6, p.z);
     }
     k.age += Math.max(0, dt);
     reactionPose(k.age, k.kind, reduce, gag);
@@ -211,15 +219,16 @@ export function playersView(
       dizzy.add(spot.matrix);
     }
     if (show) return;
+    if (k.scored) letTumbleRead(k.age);
     if (gag.height < 1.2) mark(contacts, p, 0.035, size * (1 - gag.height * 0.6));
     const progress = Math.min(1, k.age / 0.5);
-    if (progress < 1)
+    if (!reduce && !k.scored && progress < 1)
       mark(puffs, p, 0.09, 1 + progress * 2.2, swatch(p.color), (1 - progress) * 0.85);
-    if (gag.sit > 0.98 && !k.landed) {
+    if (!reduce && gag.sit > 0.98 && !k.landed && (!k.scored || k.age >= LOOSE_BALL_DELAY)) {
       k.landed = true;
       particles.burst(p.x, p.z, "#f4ead0", 7, 0.2);
     }
-    if (gag.t > 0.9 && !k.burst) {
+    if (!reduce && gag.t > 0.9 && !k.burst) {
       particles.burst(p.x, p.z, p.color, 14, k.kind === "plane" ? 9 : 0.8);
       particles.burst(p.x, p.z, white, 6, k.kind === "plane" ? 9 : 0.8);
       k.burst = true;
@@ -254,6 +263,17 @@ export function playersView(
       } else {
         live(m, m.moves, p, game, dt, reduce, near);
         m.apply(m.moves.drag);
+        const age = m.moves.kickTime;
+        if (!show && age < KICK_ARC_TIME) {
+          m.kickingFoot.localToWorld(boot.set(0, -0.045, -0.24));
+          if (age <= m.bootAt || age - m.bootAt > 0.09) m.boot.copy(boot);
+          if (age >= 0.018 || reduce) {
+            if (!reduce && (m.bootAt < 0.018 || age <= m.bootAt)) comics.kickGrass(boot, scale);
+            comics.kick(boot, m.boot, yaw, scale, age, reduce);
+          }
+          if (m.boot.distanceToSquared(boot) > 0.005 * scale * scale) m.boot.copy(boot);
+          m.bootAt = age;
+        }
       }
     }
     mark(contacts, p, 0.035, scale);
@@ -299,6 +319,7 @@ export function playersView(
         old.moves = moves(p.id);
         old.pose = old.moves.pose;
         old.knockout = null;
+        old.bootAt = Infinity;
         old.body.scale.setScalar(1);
         old.body.position.set(0, 0, 0);
         old.body.rotation.set(0, 0, 0);
@@ -311,7 +332,7 @@ export function playersView(
       outline.line.value.z = line;
       outline.line.value.w = edge;
       for (const b of batches) b.begin();
-      const leader = frame.show ? null : cupLeader(game);
+      const leader = frame.show ? null : cupLeader(game), focus = game.winner ?? hero.id;
       for (const p of game.players) {
         const m = actors[p.id]!;
         // Hysteresis keeps shadows stable at the limit.
@@ -331,7 +352,7 @@ export function playersView(
         const { x, y, z } = m.root.position,
           tall = m.body.scale.y;
         const thin = (m.thin.value =
-          p.id === hero.id ? 0 : inTheWay(x, y + m.body.position.y, z, 0.5 * tall, 2.2 * tall));
+          p.id === focus ? 0 : inTheWay(x, y + m.body.position.y, z, 0.5 * tall, 2.2 * tall));
         const far = camera.position.distanceTo(m.root.position) / Math.max(1, m.body.scale.x);
         const { uHaze, uRimPower } = (m.mesh.material as ToonMaterial).toon;
         uHaze.value = haze;
@@ -340,6 +361,11 @@ export function playersView(
         // Through a thin body its line would show the inside.
         m.hull.visible = far < INK_DISTANCE && thin < 0.1;
         if (p.alive && p.id === leader && thin < 0.5) crown(m, camera);
+      }
+      const winner = game.winner === null ? undefined : actors[game.winner];
+      if (winner && !frame.show) {
+        const lift = Math.max(0, winner.stance[AT.hip + 1]!) * winner.body.scale.y;
+        openSight(frame, lift);
       }
       for (const b of batches) b.end();
     },

@@ -2,48 +2,6 @@
    Positions and sizes live in match.css, moments.css and results.css.
    During play only transform and opacity move, and nothing here blurs. */
 
-/* Stickers: white edge, navy line, then the art. */
-.sticker-edge * {
-  fill: #fff;
-  stroke: #fff;
-  stroke-width: 9;
-}
-.sticker-line * {
-  fill: none;
-  stroke: #09244c;
-}
-.sticker-edge .wide {
-  stroke-width: 17;
-}
-.sticker-line .wide {
-  stroke-width: 11;
-}
-.sticker-art .wide {
-  stroke-width: 6;
-}
-.sticker-edge .beam {
-  stroke-width: 22;
-}
-.sticker-line .beam {
-  stroke-width: 15;
-}
-.sticker-art .beam {
-  stroke-width: 10;
-}
-.sticker-line .core {
-  stroke: none;
-}
-.sticker-art .core {
-  stroke-width: 3.5;
-}
-.sticker-art .hand {
-  stroke-width: 5;
-}
-:is(.sticker-edge, .sticker-line) [class][stroke],
-.sticker-edge path[class="hand"] {
-  fill: none;
-}
-
 /* Broadcast panels. */
 .hud .city,
 .hud .score-strip,
@@ -291,7 +249,11 @@
   box-shadow: var(--panel-light);
 }
 
-/* Powers: a sheet of big stickers. */
+/* The portraits use the same crop as the signs above players. */
+.power-icon {
+  display: block;
+  overflow: hidden;
+}
 dialog:has(.compact-powers) {
   width: min(1080px, calc(100 * var(--game-dvw) - 32px));
   height: min(690px, calc(100 * var(--game-dvh) - 20px));
@@ -299,32 +261,33 @@ dialog:has(.compact-powers) {
   border-radius: 24px;
 }
 .power-list.compact-powers {
-  --sticker: clamp(34px, min(16cqh - 22px, 14cqw - 6px), 100px);
+  --portrait: clamp(34px, min(16cqh - 22px, 14cqw - 6px), 100px);
   gap: clamp(4px, 1cqh, 8px);
 }
 .power-list.compact-powers button {
   overflow: visible;
-  border: 2.5px solid var(--line);
-  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
 }
 .power-list.compact-powers .power-icon {
-  width: var(--sticker);
-  height: var(--sticker);
+  width: var(--portrait);
+  height: var(--portrait);
+  transform: translateX(-8%);
 }
 .power-list.compact-powers .power-ready {
   color: #08233a;
-  background: radial-gradient(ellipse 60% 62% at 50% 42%, #a5e8f7, #56bfe0 72%, #3aa3ca);
+  background: radial-gradient(ellipse 86% 102% at 45% 22%, #d6f7ff, #88d9ee 62%, #62b6da);
   border-color: var(--line);
-  box-shadow: inset 0 0 0 2.5px #ffdf6b, inset 0 5px 0 #fff6;
+  box-shadow: inset 0 2px 0 #fff9, inset 0 -3px 0 #25658a40;
 }
 .power-list.compact-powers .power-blocked {
   color: #b9cedb;
-  background: linear-gradient(180deg, #173f59, #12344d);
+  background: radial-gradient(ellipse 80% 95% at 45% 30%, #224f6e, #10304a);
   border-color: var(--line);
   box-shadow: inset 0 2px 0 #ffffff1f;
 }
 .compact-powers .power-blocked:not(.is-goal) .power-icon {
-  opacity: 0.5;
+  opacity: 0.77;
 }
 .power-list.compact-powers .is-goal {
   color: #fff;
@@ -748,19 +711,19 @@ dialog:has(.compact-powers) {
    expensive stays dark blue with empty bolts. */
 .power-list.compact-powers .is-not-now {
   color: #f1f3f5;
-  background: repeating-linear-gradient(-45deg, #68737d 0 12px, #59636d 12px 24px);
+  background: repeating-linear-gradient(-45deg, #536271 0 12px, #4b5865 12px 24px);
 }
-.compact-powers .is-not-now:not(.is-goal) .power-icon {
-  filter: grayscale(0.85);
-  opacity: 0.6;
+.compact-powers .is-not-now .power-icon {
+  filter: grayscale(1);
+  transform: translateX(-22%);
 }
 .obstacle {
   position: absolute;
-  left: 50%;
-  top: calc(50% - 8px);
-  width: calc(var(--sticker) * 0.62);
-  height: calc(var(--sticker) * 0.62);
-  margin: calc(var(--sticker) * -0.31);
+  left: calc(50% + var(--portrait) * 0.35);
+  top: calc(50% + var(--portrait) * 0.09);
+  width: calc(var(--portrait) * 0.5);
+  height: calc(var(--portrait) * 0.5);
+  margin: calc(var(--portrait) * -0.25);
   display: grid;
   place-items: center;
   background: #fff;

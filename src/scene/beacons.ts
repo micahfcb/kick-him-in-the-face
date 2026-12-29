@@ -1,11 +1,13 @@
 import * as T from "three";
 import { ground } from "../field.ts";
 import { cupLeader, freeBall, kickLines, kickThreat, LASER_RADIUS, type Ball } from "../game.ts";
+import { laserOnRimPath } from "../game/rim.ts";
 import { actionKit, cell } from "./action-kit.ts";
 import { clearOfControls, findEdge, newSpot, onScreen } from "./edge.ts";
 import type { Frame } from "./frame.ts";
 import { gold, swatch } from "./parts.ts";
 import type { Actor } from "./players.ts";
+import { showLooseBallArrow } from "./sight.ts";
 import { strikesView } from "./strikes.ts";
 
 const BADGE_SECONDS = 1.4,
@@ -113,7 +115,11 @@ export function beaconsView(scene: T.Scene) {
         if (hero.alive) {
           threats(frame);
           for (const s of game.shots)
-            if (s.kind === "laser" && Math.hypot(s.tx - hero.x, s.tz - hero.z) < LASER_RADIUS + 6) {
+            if (
+              s.kind === "laser" &&
+              (Math.hypot(s.tx - hero.x, s.tz - hero.z) < LASER_RADIUS + 6 ||
+                laserOnRimPath(game, hero, s))
+            ) {
               point(frame, laser, { x: s.tx, z: s.tz }, true);
               break;
             }
@@ -132,7 +138,7 @@ export function beaconsView(scene: T.Scene) {
           const crate = game.crates[0];
           if (crate) point(frame, present, crate, false);
           const loose = hero.ball === null && game.players[0]?.alive ? freeBall(game, hero) : undefined;
-          if (loose) point(frame, ball, loose, false);
+          if (loose && showLooseBallArrow()) point(frame, ball, loose, false);
         }
         const unit = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / height;
         for (let i = 1; i < actors.length; i++) {

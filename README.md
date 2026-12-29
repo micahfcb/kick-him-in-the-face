@@ -22,7 +22,7 @@ Choose **Wheel** before kickoff or while paused. Hold the wheel to run, turn it 
 
 **Energy** buys powers for the current city. Collect a gold present for two energy. A knockout or wreck gives you one energy too. Tap the lightning button to pause and choose a power. Spending energy keeps your score intact. Everyone starts the next city with zero energy and no active powers.
 
-Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. A rival pulls the leg back for half a second before a kick, so step aside. Planes drop traps and aim lasers. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
+Cars count down in amber before turning red. Dodge vehicles and the traps they shoot. A rival pulls the leg back for half a second before a kick, so step aside. Planes drop traps and aim lasers. If you keep running along the edge, a plane aims ahead of you. Move out of the warning circle before the beam lifts you off the pitch. Frozen cars are safe. A shrinking magic circle pulls everyone toward the action. Everyone returns in the next city.
 
 The rolling field stays open. Buildings and landmarks sit beyond the sidelines. Each venue has sunshine, sunset, rain or snow. Clouds drift across the stadium unless you enable reduced motion. Three cyan goals offer shelter. Each gives everyone inside 11 seconds of shared safety from the first entry. Leave to kick. Used goals move, and fewer remain as the ring shrinks.
 
@@ -54,7 +54,7 @@ Hand shots fire when you tap the power. You can fire with or without a football 
 
 ## Development
 
-Use the Node version in `.tool-versions`.
+Use the Node version in `.tool-versions`. `npm run power-icons` also needs `cwebp`.
 
 ```sh
 npm install

@@ -8,6 +8,7 @@ import { checkWinner } from "./knockouts.ts";
 import { controlPlayer } from "./movement.ts";
 import { agePickups, collectPickups, dropGift } from "./pickups.ts";
 import { handPowers } from "./powers.ts";
+import { trackRim } from "./rim.ts";
 import { shrinkRing } from "./ring.ts";
 import { bot } from "./rivals.ts";
 import { activateGoal, inGoal, updateGoal } from "./shelters.ts";
@@ -21,6 +22,7 @@ function tick(g: Game, input: Input, dt: number) {
   const s = state(g),
     seen = g.events.length;
   trackMotion(g, dt);
+  trackRim(g, dt);
   shrinkRing(g, dt);
   updateGoal(g, dt);
   g.ice = Math.max(0, g.ice - dt);

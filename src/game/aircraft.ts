@@ -1,5 +1,6 @@
 import { clamp, direction, distance } from "./geometry.ts";
 import { hit } from "./knockouts.ts";
+import { LASER_STRIKE_TAIL, predictRim } from "./rim.ts";
 import { inGoal, shelters } from "./shelters.ts";
 import { emit, state } from "./state.ts";
 import {
@@ -10,8 +11,11 @@ import {
   type Shot,
 } from "./types.ts";
 
+const LASER_WARNING = 3.2;
+
 const shotOrigins = new WeakMap<Shot, { x: number; z: number; y: number }>();
 const beamFlights = new WeakMap<Shot, Flight>();
+
 const flightStates = new WeakMap<
   Flight,
   { age: number; trap: number; laser: boolean; distance: number }
@@ -100,15 +104,16 @@ export function aircraft(g: Game, dt: number) {
         (a, b) => distance(plane, a) - distance(plane, b),
       )[0];
       if (target) {
+        const point = predictRim(g, target, LASER_WARNING - LASER_STRIKE_TAIL) ?? target;
         const shot: Shot = {
           x: plane.x,
           z: plane.z,
           y: plane.y,
-          tx: target.x,
-          tz: target.z,
+          tx: point.x,
+          tz: point.z,
           kind: "laser",
-          remaining: 3.2,
-          duration: 3.2,
+          remaining: LASER_WARNING,
+          duration: LASER_WARNING,
         };
         beamFlights.set(shot, plane);
         g.shots.push(shot);
@@ -131,7 +136,7 @@ export function projectiles(g: Game, dt: number) {
         shot.z = plane.z;
         shot.y = plane.y;
       }
-      if (shot.remaining <= 0.45) {
+      if (shot.remaining <= LASER_STRIKE_TAIL) {
         for (const p of g.players) {
           if (
             p.alive &&

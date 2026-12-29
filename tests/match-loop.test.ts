@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createFeedback } from "../src/loop/feedback.ts";
 import { advance, startLoop } from "../src/loop/loop.ts";
 import { createMatch } from "../src/loop/match.ts";
+import { balls, kick } from "../src/game/balls.ts";
+import { handPowers } from "../src/game/powers.ts";
 import type { GameEvent } from "../src/game.ts";
 
 /** Runs animation frames and timers by hand. */
@@ -12,22 +14,31 @@ function fakeBrowser(t: { after(f: () => void): void }) {
   const old = names.map((name) => real[name]);
   let queue = new Map<number, (now: number) => void>();
   let id = 0;
+  let clock = 0;
+  const timers = new Map<number, { due: number; run: () => void }>();
   const request = (f: (now: number) => void) => (queue.set(++id, f), id);
   real.requestAnimationFrame = request;
   real.cancelAnimationFrame = (n: number) => queue.delete(n);
   real.window = {
     addEventListener() {},
     removeEventListener() {},
-    setTimeout: (f: () => void) => request(f),
+    setTimeout(run: () => void, delay = 0) {
+      timers.set(++id, { due: clock + delay, run });
+      return id;
+    },
+    clearTimeout: (n: number) => timers.delete(n),
   };
   t.after(() => names.forEach((name, i) => (real[name] = old[i])));
   return {
     frame(now: number) {
+      clock = now;
+      const due = [...timers].filter(([, timer]) => timer.due <= now);
       const now_ = queue;
       queue = new Map();
       now_.forEach((f) => f(now));
+      for (const [n, timer] of due) if (timers.delete(n)) timer.run();
     },
-    waiting: () => queue.size,
+    waiting: () => queue.size + timers.size,
   };
 }
 type Scene = ReturnType<Parameters<typeof startLoop>[1]["createScene"]>;
@@ -39,7 +50,10 @@ function mount(
   const match = createMatch(0, "easy");
   const log: string[] = [];
   const draws: number[] = [];
+  const canvas = new EventTarget();
   const loop = startLoop(match, {
+    canvas,
+    onGraphics: (state) => log.push("graphics " + state),
     createScene: () => {
       log.push("open");
       return {
@@ -54,7 +68,7 @@ function mount(
     onError: (stage) => log.push("error " + stage),
     feedback: () => {},
   });
-  return { browser, match, log, draws, loop };
+  return { browser, match, log, draws, canvas, loop };
 }
 
 test("the stadium opens one painted frame after the loading picture", (t) => {
@@ -300,4 +314,97 @@ test("the cause stays on after the camera moves on, and a tap ends it", (t) => {
     play(0.2);
     assert.equal(match.showCause, false, "and it does not come back");
   }
+});
+
+test("the first long recovery shows one retap hint until a fresh kick", () => {
+  const { match, me, drop, give } = calmMatch();
+  match.coach.did("move");
+  me.energy = 20;
+  run(match, 6.2);
+  assert.equal(match.coach.hint, "power");
+  drop();
+  match.input.pressKick(1);
+  run(match, 0.6);
+  give();
+  run(match, 0.04);
+  assert.equal(match.coach.hint, "retap");
+  assert.notEqual(me.ball, null);
+  assert.equal(match.game.events.filter((event) => event.kind === "kick").length, 0);
+  match.input.releasePointer(1);
+  run(match, 0.02);
+  assert.equal(match.coach.hint, "retap");
+  match.input.pressKick(2);
+  run(match, 0.2);
+  assert.equal(match.game.events.filter((event) => event.kind === "kick").length, 1);
+  assert.equal(match.coach.hint, "power");
+
+  drop();
+  run(match, 0.6);
+  give();
+  run(match, 0.04);
+  assert.equal(match.coach.hint, "power");
+});
+
+test("the knockout picture receives the shot that actually hit", () => {
+  for (const power of [null, "thunder", "triple", "boomerang", "laser", "mini"] as const) {
+    const { match, me } = calmMatch();
+    const { game } = match;
+    const rival = game.players[1];
+    Object.assign(rival, { x: 0, z: 0, freeze: 0, armed: power });
+    Object.assign(me, { x: 0, z: 3, armor: 0 });
+    if (power === "laser") {
+      game.beams.push({ source: 1, target: 0, remaining: 0.01, duration: 0.55 });
+      handPowers(game, 0.02);
+    } else if (power === "mini") {
+      game.minis.push({ source: 1, remaining: 1, x: 0, z: 2, vx: 0, vz: 20 });
+      handPowers(game, 0.05);
+    } else {
+      kick(game, rival, { x: 0, z: 1 });
+      balls(game, 0.08);
+    }
+    for (const event of game.events) match.tally.add(event, game);
+    assert.equal(match.tally.out?.by, rival.id, String(power));
+    assert.equal(match.tally.out?.cause, "ball");
+    assert.equal(match.tally.out?.power, power ?? undefined);
+  }
+});
+
+test("lost graphics stop the clock and clear input until a fresh picture is drawn", (t) => {
+  const { browser, match, log, draws, canvas, loop } = mount(t);
+  for (const now of [0, 1, 16]) browser.frame(now);
+  match.running = true;
+  browser.frame(32);
+  match.input.pressKick(1);
+  match.input.pressPad(2, { x: 0, z: -1 });
+  const lose = () => canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+  const restore = () => canvas.dispatchEvent(new Event("webglcontextrestored"));
+  const before = match.game.time;
+  const drawn = draws.length;
+  assert.equal(lose(), false, "loss must allow browser restoration");
+  assert.equal(match.input.held(), false);
+  assert.equal(match.input.steering(), false);
+  assert.equal(match.input.kickQueued(), false);
+  browser.frame(1032);
+  assert.equal(match.game.time, before);
+  assert.equal(draws.length, drawn);
+  restore();
+  browser.frame(1048);
+  assert.equal(match.game.time, before);
+  assert.equal(draws.at(-1), 0);
+  assert.equal(log.at(-1), "graphics ready");
+  browser.frame(1064);
+  assert.ok(match.game.time > before);
+
+  match.running = false;
+  lose();
+  const paused = match.game.time;
+  browser.frame(5064);
+  assert.equal(log.at(-1), "graphics failed", "a permanent loss offers recovery");
+  restore();
+  browser.frame(5096);
+  browser.frame(5112);
+  assert.equal(match.game.time, paused, "restoration respects an explicit pause");
+  assert.equal(log.at(-1), "graphics ready");
+  loop.dispose();
+  assert.equal(browser.waiting(), 0);
 });

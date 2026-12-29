@@ -3,6 +3,7 @@ import { restartMatchMusic, setMusicState, sound } from "../audio.ts";
 import type { Difficulty } from "../game.ts";
 import { createCommentary } from "../loop/commentary.ts";
 import { createFeedback } from "../loop/feedback.ts";
+import type { GraphicsState } from "../loop/loop.ts";
 import { startLoop } from "../loop/loop.ts";
 import { createMatch } from "../loop/match.ts";
 import { MiniMap } from "../MiniMap.tsx";
@@ -55,6 +56,7 @@ export function MatchScreen({
   const [sheet, setSheet] = useState<MatchSheet>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [graphics, setGraphics] = useState<GraphicsState>("ready");
   /** The best score before this cup, so the results can say "New best!". */
   const [bestBefore, setBestBefore] = useState(saved.best);
   /** The loading picture fades over a match that already takes touches. */
@@ -67,7 +69,8 @@ export function MatchScreen({
   const canvas = useRef<HTMLCanvasElement>(null);
   const loop = useRef<ReturnType<typeof startLoop> | null>(null);
   const steer = useRef(steering);
-  const active = phase === "play" && sheet === null && !error;
+  const available = graphics === "ready" && !error;
+  const active = phase === "play" && sheet === null && available;
 
   // Stop the simulation at once, before React shows the menu.
   const openSheet = (next: MatchSheet) => {
@@ -91,9 +94,9 @@ export function MatchScreen({
   }, []);
   useEffect(() => {
     setMusicState(
-      phase !== "play" || error ? "stopped" : sheet ? "paused" : "playing",
+      phase !== "play" || error ? "stopped" : active ? "playing" : "paused",
     );
-  }, [phase, sheet, error]);
+  }, [phase, active, error]);
   useEffect(() => {
     const feedback = createFeedback(match);
     const comment = createCommentary(match, voice);
@@ -103,6 +106,17 @@ export function MatchScreen({
         comment(now);
       },
       createScene: () => createScene(canvas.current!),
+      canvas: canvas.current!,
+      onGraphics(state) {
+        if (state === "lost") {
+          match.running = false;
+          setMusicState("paused");
+          voice.stop();
+        }
+        if (state === "ready" && match.game.winner === null && document.hidden)
+          setSheet((current) => current ?? "pause");
+        setGraphics(state);
+      },
       tilt: () => (steer.current.mode === "tilt" ? steer.current.read() : null),
       onReady: () => setReady(true),
       onFinish() {
@@ -124,18 +138,23 @@ export function MatchScreen({
       running.dispose();
     };
   }, [match]);
-  useMatchEvents(match, { phase, sheet, error, openSheet });
+  useMatchEvents(match, {
+    phase,
+    sheet,
+    error: error || (available ? "" : "graphics"),
+    openSheet,
+  });
   useWakeLock(active);
   useVoice(
     saved.muted,
-    phase === "result" ? resultLine(match.game, match.tally, bestBefore) : null,
+    phase === "result" && available ? resultLine(match.game, match.tally, bestBefore) : null,
   );
   useEffect(() => {
-    if (!sheet)
+    if (available && !sheet)
       focusMain(
         phase === "play" ? canvas.current : ".result-panel .btn-primary",
       );
-  }, [phase, sheet]);
+  }, [phase, sheet, available]);
   useEffect(() => {
     if (phase === "result" && match.game.round === 3)
       onCupScore(match.game.players[0].score);
@@ -164,48 +183,52 @@ export function MatchScreen({
           tabIndex={-1}
           aria-label="Football survival arena. Drag up to run, sideways to turn, down to back up. Kick with the ball button."
         />
-        <MiniMap match={match} />
-        <Hud
-          match={match}
-          keyboardHints={keyboardHints}
-          finished={phase === "result"}
-          onPause={() => openSheet("pause")}
-        />
-        {phase === "play" && (
+        {available && (
           <>
-            <WatchPanel match={match} />
-            <FieldStatus match={match} />
-            <Controls
+            <MiniMap match={match} />
+            <Hud
               match={match}
-              steerMode={steering.mode}
               keyboardHints={keyboardHints}
-              onPowers={() => openSheet("powers")}
+              finished={phase === "result"}
+              onPause={() => openSheet("pause")}
             />
+            {phase === "play" && (
+              <>
+                <WatchPanel match={match} />
+                <FieldStatus match={match} />
+                <Controls
+                  match={match}
+                  steerMode={steering.mode}
+                  keyboardHints={keyboardHints}
+                  onPowers={() => openSheet("powers")}
+                />
+              </>
+            )}
+            {phase === "result" && (
+              <Results
+                game={match.game}
+                tally={match.tally}
+                bestBefore={bestBefore}
+                onNext={play(match.nextRound)}
+                onReplay={play(() => {
+                  setBestBefore(saved.best);
+                  match.newCup();
+                })}
+                onTeam={() => onLeave("team")}
+              />
+            )}
           </>
         )}
-        {phase === "result" && (
-          <Results
-            game={match.game}
-            tally={match.tally}
-            bestBefore={bestBefore}
-            onNext={play(match.nextRound)}
-            onReplay={play(() => {
-              setBestBefore(saved.best);
-              match.newCup();
-            })}
-            onTeam={() => onLeave("team")}
-          />
-        )}
-        {curtain && !error && (
-          <div className={`loading-screen ${ready ? "is-leaving" : ""}`}>
+        {(!error && (graphics !== "ready" || curtain)) && (
+          <div className={`loading-screen ${available && ready ? "is-leaving" : ""}`}>
             <LoadingPitch done={1} steps={1} />
           </div>
         )}
       </main>
-      {sheet === "help" && (
+      {available && sheet === "help" && (
         <HelpSheet keyboardHints={keyboardHints} onClose={closeSheet} />
       )}
-      {sheet === "pause" && (
+      {available && sheet === "pause" && (
         <PauseSheet
           team={team}
           steering={steering}
@@ -217,14 +240,14 @@ export function MatchScreen({
           onClose={closeSheet}
         />
       )}
-      {sheet === "powers" && (
+      {available && sheet === "powers" && (
         <PowerSheet
           match={match}
           onTargets={() => setSheet("targets")}
           onClose={closeSheet}
         />
       )}
-      {sheet === "targets" && (
+      {available && sheet === "targets" && (
         <TargetSheet
           match={match}
           view={{
@@ -234,7 +257,9 @@ export function MatchScreen({
           onClose={closeSheet}
         />
       )}
-      {error && <Recovery message={error} />}
+      {(error || graphics === "failed") && (
+        <Recovery message={error || "The picture stopped."} />
+      )}
     </>
   );
 }
