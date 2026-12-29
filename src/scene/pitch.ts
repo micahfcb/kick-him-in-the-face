@@ -226,9 +226,9 @@ export function pitchLook() {
         if (uAirMood.y > 0.5) {
           float swept = sweptAt(p) * (1.0 - 0.6 * smoothstep(0.15, 0.7, max(w.x, w.y)));
           weathered = mix(0.9, 0.0, swept);
-          // A thin dusting between the strokes, and dark wet grass where it was swept.
+          // A thin dusting between the strokes, and clean grass where it was swept.
           albedo = mix(albedo, vec3(0.86, 0.94, 1.0), (1.0 - swept) * clamp(0.1 + 0.5 * (noise.y - 0.45) + stroke * 0.5, 0.0, 0.3));
-          albedo *= 1.0 - 0.42 * swept;
+          albedo *= 1.0 - 0.12 * swept;
         }
         albedo = mix(albedo, linePaint, line * (0.95 + 0.5 * min(stroke, 0.0)));
         albedo = turfSnow(albedo, p, weathered * (1.0 - line));
@@ -248,7 +248,9 @@ export function pitchLook() {
       colors.turfLight.value.copy(turf.light);
       colors.turfDark.value.copy(turf.dark);
       colors.turfTip.value.copy(turf.tip);
-      colors.linePaint.value.setRGB(0.93, 0.96, 0.95);
+      // White paint gets lost on snow, so winter pitches use blue.
+      if (weather === "snow") colors.linePaint.value.set("#1743c0");
+      else colors.linePaint.value.setRGB(0.93, 0.96, 0.95);
       // Less golden air over the grass, so that lines and players stay clear.
       material.toon.uHaze.value = weather === "sunset" ? 0.65 : 1;
       // A violet evening sky would paint a shaded white line violet.

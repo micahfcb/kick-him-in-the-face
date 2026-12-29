@@ -146,9 +146,9 @@ test("pitch lines stand out in every weather, and stay neutral in evening shade"
     const mood = moodFor(city), { linePaint, lineShade, turfLight } = look.colors;
     look.paint(mood);
     const line = luma(linePaint.value) + 0.05, grass = luma(turfLight.value) + 0.05;
-    assert.ok(line > grass);
-    // On snow the grass beside a line is swept dark, which this does not see.
-    if (mood.weather !== "snow") assert.ok(line / grass > 2);
+    // Dark lines on snow, white lines everywhere else.
+    assert.equal(line < grass, mood.weather === "snow");
+    assert.ok(Math.max(line / grass, grass / line) > 2);
     assert.equal(lineShade.value, mood.weather === "sunset" ? 1 : 0);
   }
   look.dispose();
